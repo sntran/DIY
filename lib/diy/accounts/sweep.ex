@@ -6,8 +6,9 @@ defmodule DIY.Accounts.Sweep do
   of its link. When the Durable Object sleeps, nothing runs: its next
   start deletes them first.
 
-  An error of the storage (for example a table that is not ready) waits
-  for the next minute: the log tells only the kind of the error.
+  An error or an exit of the storage (for example a table that is not
+  ready) waits for the next minute: the log tells only the kind of the
+  error.
   """
   use GenServer
 
@@ -15,7 +16,8 @@ defmodule DIY.Accounts.Sweep do
 
   @doc """
   Starts the sweep. The option `every` is the time between two sweeps in
-  milliseconds (60,000 by default).
+  milliseconds (60,000 by default). The option `run` is the function of a
+  sweep (`DIY.Accounts.delete_unconfirmed/0` by default), for the tests.
   """
   def start_link(opts),
     do: GenServer.start_link(__MODULE__, opts, name: Keyword.get(opts, :name, __MODULE__))
@@ -23,18 +25,26 @@ defmodule DIY.Accounts.Sweep do
   @impl true
   def init(opts) do
     send(self(), :sweep)
-    {:ok, Keyword.get(opts, :every, 60_000)}
+    run = Keyword.get(opts, :run, &DIY.Accounts.delete_unconfirmed/0)
+    {:ok, {Keyword.get(opts, :every, 60_000), run}}
   end
 
   @impl true
-  def handle_info(:sweep, every) do
+  def handle_info(:sweep, {every, run} = state) do
+    # An error or an exit (for example while DIY.Repo starts again) waits
+    # for the next sweep: the sweep never stops, so the supervisor of the
+    # app never gets many restarts from it.
     try do
-      DIY.Accounts.delete_unconfirmed()
-    rescue
-      error -> Logger.warning("The sweep of the accounts failed (#{inspect(error.__struct__)})")
+      run.()
+    catch
+      kind, reason -> Logger.warning("The sweep of the accounts failed (#{kind(kind, reason)})")
     end
 
     Process.send_after(self(), :sweep, every)
-    {:noreply, every}
+    {:noreply, state}
   end
+
+  # The kind of the error, with no data of an account.
+  defp kind(:error, reason) when is_exception(reason), do: inspect(reason.__struct__)
+  defp kind(kind, _reason), do: inspect(kind)
 end

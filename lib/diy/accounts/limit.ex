@@ -1,34 +1,43 @@
 defmodule DIY.Accounts.Limit do
   @moduledoc """
-  The limits of the emails of the accounts in a day (UTC), in the memory
-  of the VM. An email costs money, and a person must not send many emails
-  to an address that is not theirs: 500 a day for all the persons, 5 a
-  day to one address, and 20 a day from one IP address.
+  The limits of the emails of the accounts in a day (UTC). An email costs
+  money, and a person must not send many emails to an address that is not
+  theirs: 500 a day for all the persons, 5 a day to one address, and 20 a
+  day from one IP address.
 
-  The key of an email address is an HMAC with a random key of the VM:
-  the table keeps no email address, and a list of addresses does not
-  find the key of one. The key of an IP address comes from
-  `DIYWeb.Address`. The counts and the key go when the VM stops.
+  The counts are in the table `email_counts` (`DIY.Accounts.Migration`),
+  not in the memory of the VM: a Durable Object that sleeps, or a new
+  deploy, does not start them again.
 
-  These limits let one person stop the emails of a different address for
-  a day (5 requests), and a few networks stop all the emails for a day.
-  The sign-in has only the links of the emails, so such an attack stops
-  the sign-in of the address for that day. The sessions that are open
-  stay open. A challenge before an email (for example Cloudflare
-  Turnstile) can stop it later.
+  - The counts go up one at a time: all the persons, the IP address, and
+    then the email address. Each step is one statement (an upsert that
+    gives the new count): two requests at the same time cannot both get
+    the last email. At the first count over its limit, the counts that
+    went up go down again, and a row at 0 goes. So a refused try leaves
+    no new row.
+  - Each count deletes the rows of the days before (one statement).
+  - The key of an email address and of an IP address is an HMAC with a
+    key from the secret key base: the table keeps no address.
+
+  These limits let one person stop the sign-in of a different address for
+  a day (5 requests), and 25 networks of 64 bits stop all the new
+  sign-ins for a day. The open sessions stay open. A challenge before an
+  email (for example Cloudflare Turnstile) can stop it later.
   """
-  use GenServer
+  use Ecto.Schema
 
-  @limits %{email_all: 500, email_to: 5, email_from: 20}
+  import Ecto.Query
 
-  @doc false
-  def start_link(_opts), do: GenServer.start_link(__MODULE__, nil, name: __MODULE__)
+  alias DIY.Repo
 
-  @impl true
-  def init(nil) do
-    :ets.new(__MODULE__, [:named_table, :public])
-    :ets.insert(__MODULE__, {:key, :crypto.strong_rand_bytes(32)})
-    {:ok, nil}
+  @limits %{"email_all" => 500, "email_from" => 20, "email_to" => 5}
+
+  @primary_key false
+  schema "email_counts" do
+    field(:kind, :string, primary_key: true)
+    field(:key, :string, primary_key: true)
+    field(:day, :integer, primary_key: true)
+    field(:count, :integer)
   end
 
   @doc """
@@ -39,47 +48,50 @@ defmodule DIY.Accounts.Limit do
   def email(email, address, today \\ Date.utc_today())
   def email(_email, nil, _today), do: {:error, :many}
 
-  def email(email, address, today),
-    do: count([email_all: :all, email_from: address, email_to: hash(email)], today)
-
-  # The counts go up one at a time: all the persons, the IP address, and
-  # then the email address. At the first count over its limit, the counts
-  # that went up go down again, and a row at 0 goes. So a refused try
-  # leaves no new row: the table grows only with the emails that go.
-  defp count(keys, today) do
+  def email(email, address, today) do
     day = Date.to_gregorian_days(today)
-    new_day(day)
-    take(for({kind, key} <- keys, do: {{kind, key, day}, @limits[kind]}), [])
+    Repo.delete_all(from(c in __MODULE__, where: c.day < ^day))
+
+    take(
+      [{"email_all", "all"}, {"email_from", hash(address)}, {"email_to", hash(normal(email))}],
+      day,
+      []
+    )
   end
 
-  defp take([], _taken), do: :ok
+  defp take([], _day, _taken), do: :ok
 
-  defp take([{row, max} | rest], taken) do
-    if :ets.update_counter(__MODULE__, row, 1, {row, 0}) <= max do
-      take(rest, [row | taken])
+  defp take([{kind, key} | rest], day, taken) do
+    row = %__MODULE__{kind: kind, key: key, day: day, count: 1}
+
+    %{count: count} =
+      Repo.insert!(row,
+        on_conflict: [inc: [count: 1]],
+        conflict_target: [:kind, :key, :day],
+        returning: [:count]
+      )
+
+    if count <= @limits[kind] do
+      take(rest, day, [{kind, key} | taken])
     else
-      for row <- [row | taken] do
-        :ets.update_counter(__MODULE__, row, -1)
-        :ets.delete_object(__MODULE__, {row, 0})
-      end
-
+      Enum.each([{kind, key} | taken], &give_back(&1, day))
       {:error, :many}
     end
   end
 
-  # On a new day, the counts of the days before go. Only the first count
-  # of a day reads all the table.
-  defp new_day(day) do
-    if :ets.lookup(__MODULE__, :day) != [{:day, day}] do
-      :ets.select_delete(__MODULE__, [{{{:_, :_, :"$1"}, :_}, [{:"/=", :"$1", day}], [true]}])
-      :ets.insert(__MODULE__, {:day, day})
-    end
+  defp give_back({kind, key}, day) do
+    row = from(c in __MODULE__, where: c.kind == ^kind and c.key == ^key and c.day == ^day)
+    Repo.update_all(row, inc: [count: -1])
+    Repo.delete_all(from(c in row, where: c.count <= 0))
   end
 
-  defp hash(email) do
-    [{:key, key}] = :ets.lookup(__MODULE__, :key)
+  defp normal(email), do: email |> String.trim() |> String.downcase()
 
-    :crypto.mac(:hmac, :sha256, key, String.downcase(String.trim(email)))
+  defp hash(text) do
+    secret = Application.fetch_env!(:diy, DIYWeb.Endpoint)[:secret_key_base]
+    key = :crypto.mac(:hmac, :sha256, secret, "diy email limit")
+
+    :crypto.mac(:hmac, :sha256, key, text)
     |> binary_part(0, 16)
     |> Base.url_encode64(padding: false)
   end

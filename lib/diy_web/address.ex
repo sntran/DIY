@@ -2,7 +2,7 @@ defmodule DIYWeb.Address do
   @moduledoc """
   The key of the address of a person, for the limit of the short links
   (`DIY.Links.allow/2`) and of the emails of the accounts
-  (`DIY.Accounts.Limit`). A LiveView reads the address of its WebSocket
+  (`DIY.Accounts.Limit`, which hashes the key again). A LiveView reads the address of its WebSocket
   (`peer_data`). On Cloudflare, beam.com gives the connection the address
   of the client (`cf-connecting-ip`).
 

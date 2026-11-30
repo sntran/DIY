@@ -60,7 +60,4 @@ defmodule DIY.Accounts.User do
         add_error(changeset, :email, dgettext_noop("errors", "This is your email address now.")),
       else: changeset
   end
-
-  @doc "The change that confirms the email address of an account: now."
-  def confirm_changeset(user), do: change(user, confirmed_at: DateTime.utc_now(:second))
 end

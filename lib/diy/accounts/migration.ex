@@ -1,7 +1,7 @@
 defmodule DIY.Accounts.Migration do
   @moduledoc """
   The tables of the accounts (`DIY.Accounts`): the users, their tokens,
-  and their saved houses. Like `DIY.Links.Migration`, it is a module that
+  their saved houses, and the counts of the emails of a day. Like `DIY.Links.Migration`, it is a module that
   the boot runs (`DIY.Links.migrate/1`), and it makes only what is not
   there: each statement commits alone in the storage of a Durable Object.
   """
@@ -40,5 +40,16 @@ defmodule DIY.Accounts.Migration do
     end
 
     create_if_not_exists(unique_index(:saved_houses, [:user_id, :data]))
+
+    # The counts of the emails of a day (DIY.Accounts.Limit). The key is
+    # an HMAC: the table keeps no email address and no IP address.
+    create_if_not_exists table(:email_counts, primary_key: false) do
+      add(:kind, :string, primary_key: true)
+      add(:key, :string, primary_key: true)
+      add(:day, :integer, primary_key: true)
+      add(:count, :integer, null: false)
+    end
+
+    create_if_not_exists(index(:email_counts, [:day]))
   end
 end

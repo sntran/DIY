@@ -11,11 +11,6 @@ defmodule DIYWeb.UserLive.LoginTest do
 
   @moduletag :db
 
-  setup do
-    :ets.match_delete(DIY.Accounts.Limit, {{:_, :_, :_}, :_})
-    :ok
-  end
-
   defp ask(view, email) do
     view |> form("#login-email", user: %{email: email}) |> render_submit()
   end

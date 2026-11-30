@@ -62,7 +62,7 @@ defmodule DIYWeb.AboutHTML do
                 "It keeps the houses that you save, with the same data as their links. The server keeps them until you delete them or the account."
               )}
               {gettext(
-                "When nobody opens the link of a new account, the app deletes the email address after 15 minutes."
+                "When nobody opens the link of a new account, the app deletes the email address about 15 minutes after the last link, or when the app starts again."
               )}
               {gettext(
                 "The app sends an email only for a link to sign in or to change your address. Cloudflare Email Service sends it."
@@ -105,7 +105,7 @@ defmodule DIYWeb.AboutHTML do
             </li>
             <li>
               {gettext(
-                "The app runs on Cloudflare. It sets a cookie for the safety of its forms, and a cookie for the language that you choose."
+                "The app runs on Cloudflare. It sets a cookie for the safety of its forms and for your sign-in, and a cookie for the language that you choose."
               )}
               {gettext(
                 "When you stay signed in, it sets a cookie that ends about 14 days after your last visit."

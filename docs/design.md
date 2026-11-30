@@ -54,7 +54,8 @@ app before the person tries it:
     houses, until the person deletes them or the account. It has no
     password. The app sends an email only
     for a link to sign in or to change the address. An account that
-    nobody confirms goes after 15 minutes.
+    nobody confirms goes about 15 minutes after its last link, or when
+    the app starts again.
   - The house is saved only on the device. The server uses it while
     the page is open, but it does not save it.
   - A share link holds the house and the months of the meter. It holds
@@ -70,7 +71,7 @@ app before the person tries it:
     only on the device. A request to Pecron goes through the server,
     which does not keep the key.
   - The app runs on Cloudflare, and it sets two cookies: the safety of
-    the forms, and the language. "Stay signed in" sets a third cookie,
+    the forms and the sign-in, and the language. "Stay signed in" sets a third cookie,
     which ends about 14 days after the last visit.
 - where the numbers come from: the order of the prices (`DIY.Prices`),
   and the EFL of a plan for the worksheet;
@@ -112,10 +113,13 @@ Phoenix 1.8 (`DIY.Accounts`, `DIYWeb.UserAuth`), with these changes:
   a link. An address with no account gets a new account, and the first
   link confirms it. The answer is the same for each address, so the
   page does not tell who has an account. An account that nobody confirms
-  goes after 15 minutes: the app does not keep the address of a person
-  who did not ask for an account. A sweep runs each minute and at each
-  start of the VM (`DIY.Accounts.Sweep`); a sleeping Durable Object runs
-  nothing, so its next start deletes them first. The page of the account
+  goes about 15 minutes after its last link: the app does not keep the
+  address of a person who did not ask for an account. A sweep runs each
+  minute and at each start of the VM (`DIY.Accounts.Sweep`); a sleeping
+  Durable Object runs nothing, so its next start deletes them first. The
+  sweep checks and deletes in one statement, and a link confirms only an
+  account with no confirmation: an account that a link confirms at the
+  same time stays. The page of the account
   also gives the same answer when a different account has the new
   address, and the same address in other letters is the address of the
   account.
@@ -140,32 +144,36 @@ Phoenix 1.8 (`DIY.Accounts`, `DIYWeb.UserAuth`), with these changes:
   `DIY.Mailer.Cloudflare`). It needs no secret. The sender is
   `noreply@mkfifo.com`, a domain of the account. The emails are text, in
   the language of the page.
-- **The limits** (`DIY.Accounts.Limit`), in the memory of the VM: 500
+- **The limits** (`DIY.Accounts.Limit`), in the table `email_counts`,
+  so a Durable Object that sleeps does not start them again: 500
   emails a day for all the persons, 5 a day to one address, and 20 a day
   from one IP address. A try that a limit refuses counts nothing and
   adds no row: the counts go up one at a time (all the persons, the IP
-  address, the email address), and a row at 0 goes. Only the first count
-  of a day deletes the counts of the day before. The
-  key of an email address is an HMAC with a random key of the VM. These
-  limits let one person stop the sign-in of a different address for a
-  day, and a few networks stop all the new sign-ins for a day. The open
+  address, the email address), each with one upsert, and a row at 0
+  goes. Each count deletes the rows of the days before. The keys are
+  HMACs with a key from the secret key base: the table keeps no address.
+  These limits let one person stop the sign-in of a different address
+  for a day, and 25 networks of 64 bits stop all the new sign-ins for a
+  day. The open
   sessions stay open. A challenge before an email (for example
   Cloudflare Turnstile) can stop that later.
 - **The tables** are in `DIY.Accounts.Migration`. The boot runs it with
   the migration of the short links (`DIY.Links.migrate/1`). The storage
   commits each statement alone, so each change with more than one
-  statement does its steps in a safe order: the confirmation first,
-  then the tokens go; for an account that nobody confirms, and for a
-  delete of an account, the tokens first, then the houses, then the
-  account.
+  statement does its steps in a safe order: for a first link, the
+  confirmation, then the token of the link, then the other tokens; for
+  an account that nobody confirms, the account, then the tokens of no
+  account; for a delete of an account, the tokens, then the houses,
+  then the account.
 - **A recent sign-in** (20 minutes) is necessary to change the email
   address, or to delete the account. Each send checks it again, because
   a page can stay open. The page of the account shows the saved houses
   at all times, and a link to sign in again for the rest.
 - **A session** ends 13 to 14 days after the last visit: a token of 1
-  day gets a new token, and the old token goes. Each new token of a
-  browser ends its old token, so a sign-out ends all the sessions of the
-  browser. "Stay signed in" stays only for the same person: a different
+  day gets a new token. Each new token of a browser takes the place of
+  its old token: the old token of the same person ends in 5 minutes, so
+  a request at the same time still works, and a sign-out ends both at
+  once. The remember-me cookie is `secure`. "Stay signed in" stays only for the same person: a different
   person on the same browser gets the box again.
 - **The open pages of an account** listen to one topic
   (`users_sessions:ID`). A sign-out, a delete of the account or a first

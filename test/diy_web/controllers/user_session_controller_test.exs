@@ -10,7 +10,6 @@ defmodule DIYWeb.UserSessionControllerTest do
   @moduletag :db
 
   setup do
-    :ets.match_delete(DIY.Accounts.Limit, {{:_, :_, :_}, :_})
     %{unconfirmed_user: unconfirmed_user_fixture(), user: user_fixture()}
   end
 

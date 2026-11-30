@@ -46,4 +46,16 @@ defmodule DIY.Accounts.SweepErrorTest do
 
     assert log =~ "The sweep of the accounts failed (DBConnection.OwnershipError)"
   end
+
+  test "an exit, for example while the database starts again, waits for the next sweep too" do
+    log =
+      capture_log(fn ->
+        run = fn -> exit(:noproc) end
+        pid = start_supervised!({Sweep, name: :sweep_exit, every: 60_000, run: run})
+        :sys.get_state(pid)
+        assert Process.alive?(pid)
+      end)
+
+    assert log =~ "The sweep of the accounts failed (:exit)"
+  end
 end

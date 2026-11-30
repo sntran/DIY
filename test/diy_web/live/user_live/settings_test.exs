@@ -12,7 +12,6 @@ defmodule DIYWeb.UserLive.SettingsTest do
   @moduletag :db
 
   setup %{conn: conn} do
-    :ets.match_delete(DIY.Accounts.Limit, {{:_, :_, :_}, :_})
     user = user_fixture()
     # The email of the fixture, which made the account.
     assert_email_sent()

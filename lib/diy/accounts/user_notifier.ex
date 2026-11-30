@@ -43,7 +43,7 @@ defmodule DIY.Accounts.UserNotifier do
 
     #{url}
 
-    #{gettext("The link ends in 15 minutes. If you did not ask for an account, do not open the link. Then the app deletes this email address after 15 minutes.")}
+    #{gettext("The link ends in 15 minutes. If you did not ask for an account, do not open the link. Then the app deletes this email address after the link ends.")}
     """)
   end
 

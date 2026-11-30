@@ -1250,11 +1250,6 @@ msgstr ""
 msgid "Open an issue on GitHub"
 msgstr ""
 
-#: lib/diy_web/controllers/about_html.ex:107
-#, elixir-autogen, elixir-format
-msgid "The app runs on Cloudflare. It sets a cookie for the safety of its forms, and a cookie for the language that you choose."
-msgstr ""
-
 #: lib/diy_web/controllers/about_html.ex:99
 #, elixir-autogen, elixir-format
 msgid "The app saves your keys for Home Assistant and for the maker of a power station only on this device."
@@ -1419,8 +1414,8 @@ msgstr ""
 msgid "Sign in to Small Steps Home"
 msgstr ""
 
-#: lib/diy_web/user_auth.ex:210
-#: lib/diy_web/user_auth.ex:232
+#: lib/diy_web/user_auth.ex:228
+#: lib/diy_web/user_auth.ex:250
 #, elixir-autogen, elixir-format
 msgid "Sign in to see this page."
 msgstr ""
@@ -1567,16 +1562,6 @@ msgstr ""
 msgid "Sign in again to change your email address."
 msgstr ""
 
-#: lib/diy/accounts/user_notifier.ex:46
-#, elixir-autogen, elixir-format
-msgid "The link ends in 15 minutes. If you did not ask for an account, do not open the link. Then the app deletes this email address after 15 minutes."
-msgstr ""
-
-#: lib/diy_web/controllers/about_html.ex:64
-#, elixir-autogen, elixir-format
-msgid "When nobody opens the link of a new account, the app deletes the email address after 15 minutes."
-msgstr ""
-
 #: lib/diy_web/controllers/about_html.ex:58
 #, elixir-autogen, elixir-format
 msgid "An account is your choice. It keeps your email address, and it has no password."
@@ -1596,4 +1581,19 @@ msgstr ""
 #: lib/diy_web/controllers/about_html.ex:110
 #, elixir-autogen, elixir-format
 msgid "When you stay signed in, it sets a cookie that ends about 14 days after your last visit."
+msgstr ""
+
+#: lib/diy_web/controllers/about_html.ex:107
+#, elixir-autogen, elixir-format
+msgid "The app runs on Cloudflare. It sets a cookie for the safety of its forms and for your sign-in, and a cookie for the language that you choose."
+msgstr ""
+
+#: lib/diy/accounts/user_notifier.ex:46
+#, elixir-autogen, elixir-format
+msgid "The link ends in 15 minutes. If you did not ask for an account, do not open the link. Then the app deletes this email address after the link ends."
+msgstr ""
+
+#: lib/diy_web/controllers/about_html.ex:64
+#, elixir-autogen, elixir-format
+msgid "When nobody opens the link of a new account, the app deletes the email address about 15 minutes after the last link, or when the app starts again."
 msgstr ""

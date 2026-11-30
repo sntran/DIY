@@ -13,8 +13,6 @@ defmodule DIY.Application do
       # links of today (DIY.Links).
       DIY.Repo,
       DIY.Links.Guard,
-      # The counts of the emails of the accounts.
-      DIY.Accounts.Limit,
       # The delete of the accounts that nobody confirmed. The tests start
       # their own (config/test.exs).
       sweep(),

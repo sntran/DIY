@@ -265,6 +265,24 @@ defmodule DIY.AccountsTest do
     end
   end
 
+  describe "retire_session_token/1" do
+    test "the old token works for 5 minutes more, and a token that ends sooner keeps its end" do
+      user = user_fixture()
+      token = Accounts.generate_user_session_token(user)
+      assert Accounts.retire_session_token(token) == :ok
+      assert Accounts.get_user_by_session_token(token)
+
+      offset_user_token(token, -14 * 24 * 60 + 4, :minute)
+      Accounts.retire_session_token(token)
+      %{inserted_at: before} = Repo.get_by(UserToken, token: token)
+      Accounts.retire_session_token(token)
+      assert Repo.get_by(UserToken, token: token).inserted_at == before
+
+      offset_user_token(token, -14 * 24 * 60 - 1, :minute)
+      refute Accounts.get_user_by_session_token(token)
+    end
+  end
+
   describe "delete_user_session_token/1" do
     test "deletes the token" do
       user = user_fixture()

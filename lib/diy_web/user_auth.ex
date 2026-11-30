@@ -7,9 +7,10 @@ defmodule DIYWeb.UserAuth do
     14 days. A token of more than 1 day gets a new token at the next
     request, and the old token goes. So the session ends 13 to 14 days
     after the last visit.
-  - A new token always takes the place of the old token of the browser,
-    and the old token goes: a sign-out ends all the sessions of the
-    browser.
+  - A new token always takes the place of the old token of the browser.
+    The old token of the same person ends in 5 minutes, so a request at
+    the same time still works; the session keeps it, and a sign-out ends
+    both at once. The old token of a different person ends at once.
   - The open pages of an account listen to one topic
     (`users_sessions:ID`). A sign-out closes them all; a page of a
     session that still has its token opens again at once.
@@ -30,6 +31,7 @@ defmodule DIYWeb.UserAuth do
   @remember_me_cookie "_diy_remember_me"
   @remember_me_options [
     sign: true,
+    secure: true,
     max_age: UserToken.session_days() * 24 * 60 * 60,
     same_site: "Lax"
   ]
@@ -67,8 +69,9 @@ defmodule DIYWeb.UserAuth do
   close, and the session starts again with no data.
   """
   def log_out_user(conn) do
-    token = get_session(conn, :user_token)
-    token && Accounts.delete_user_session_token(token)
+    for key <- [:user_token, :old_user_token],
+        token = get_session(conn, key),
+        do: Accounts.delete_user_session_token(token)
 
     if live_socket_id = get_session(conn, :live_socket_id),
       do: DIYWeb.Endpoint.broadcast(live_socket_id, "disconnect", %{})
@@ -128,7 +131,7 @@ defmodule DIYWeb.UserAuth do
     remember_me = same? and get_session(conn, :user_remember_me) == true
     token = Accounts.generate_user_session_token(user)
 
-    if old_token, do: Accounts.delete_user_session_token(old_token)
+    conn = end_old_token(conn, old_token, same?)
     if old_topic && !same?, do: DIYWeb.Endpoint.broadcast(old_topic, "disconnect", %{})
 
     conn
@@ -136,6 +139,21 @@ defmodule DIYWeb.UserAuth do
     |> put_session(:user_token, token)
     |> put_topic(user.id)
     |> remember(token, params, remember_me)
+  end
+
+  # The old token of the same person ends in 5 minutes: a request that
+  # comes at the same time with it still works. The session keeps it, so
+  # a sign-out ends it at once. The token of a different person ends now.
+  defp end_old_token(conn, nil, _same?), do: conn
+
+  defp end_old_token(conn, old_token, true) do
+    Accounts.retire_session_token(old_token)
+    put_session(conn, :old_user_token, old_token)
+  end
+
+  defp end_old_token(conn, old_token, false) do
+    Accounts.delete_user_session_token(old_token)
+    conn
   end
 
   defp same_user?(conn, user),

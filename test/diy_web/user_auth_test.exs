@@ -142,10 +142,8 @@ defmodule DIYWeb.UserAuthTest do
       assert_receive %Phoenix.Socket.Broadcast{event: "disconnect"}
     end
 
-    test "a new sign-in of the same person ends the old token of the browser", %{
-      conn: conn,
-      user: user
-    } do
+    test "a new sign-in of the same person ends the old token in 5 minutes, and a sign-out ends both",
+         %{conn: conn, user: user} do
       old_token = Accounts.generate_user_session_token(user)
 
       conn =
@@ -154,8 +152,18 @@ defmodule DIYWeb.UserAuthTest do
         |> assign(:current_scope, Scope.for_user(user))
         |> UserAuth.log_in_user(user)
 
+      new_token = get_session(conn, :user_token)
+      assert get_session(conn, :old_user_token) == old_token
+      # A request at the same time with the old token still works.
+      assert Accounts.get_user_by_session_token(old_token)
+      assert Accounts.get_user_by_session_token(new_token)
+
+      build_conn()
+      |> init_test_session(%{user_token: new_token, old_user_token: old_token})
+      |> UserAuth.log_out_user()
+
       refute Accounts.get_user_by_session_token(old_token)
-      assert Accounts.get_user_by_session_token(get_session(conn, :user_token))
+      refute Accounts.get_user_by_session_token(new_token)
     end
   end
 
@@ -259,8 +267,11 @@ defmodule DIYWeb.UserAuthTest do
       assert %{value: new_signed_token, max_age: max_age} = conn.resp_cookies[@remember_me_cookie]
       assert new_signed_token != signed_token
       assert max_age == @remember_me_cookie_max_age
-      # The old token goes: a sign-out then ends the session.
-      refute Accounts.get_user_by_session_token(token)
+      # The old token ends in 5 minutes, and the session keeps it for a
+      # sign-out.
+      assert get_session(conn, :old_user_token) == token
+      offset_user_token(token, -14 * 24 * 60 + 4, :minute)
+      assert Accounts.get_user_by_session_token(token)
     end
   end
 

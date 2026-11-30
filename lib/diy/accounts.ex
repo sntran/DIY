@@ -147,7 +147,7 @@ defmodule DIY.Accounts do
   defp login(found) do
     case found do
       {%User{confirmed_at: nil} = user, token} ->
-        if take_token(token), do: confirm(user), else: {:error, :not_found}
+        confirm(user, token)
 
       {user, token} ->
         if take_token(token), do: {:ok, {user, []}}, else: {:error, :not_found}
@@ -155,6 +155,19 @@ defmodule DIY.Accounts do
       nil ->
         {:error, :not_found}
     end
+  end
+
+  @doc """
+  Ends the session of an old token in 5 minutes, when a new token takes
+  its place: a request that comes at the same time with the old token
+  still works. A token that ends sooner keeps its end.
+  """
+  def retire_session_token(token) do
+    days = UserToken.session_days()
+    ends = DateTime.add(DateTime.utc_now(:second), 5 * 60 - days * 24 * 60 * 60)
+    tokens = from(t in UserToken, where: t.token == ^token and t.context == "session")
+    Repo.update_all(from(t in tokens, where: t.inserted_at > ^ends), set: [inserted_at: ends])
+    :ok
   end
 
   @doc "Ends the session of a token."
@@ -221,8 +234,9 @@ defmodule DIY.Accounts do
 
   @doc """
   Deletes the accounts with no confirmed address and no link of the last
-  15 minutes: first their tokens, then the accounts. A stop between the
-  two leaves an account with no token, which the next call deletes.
+  15 minutes, and then the tokens of no account. A stop between the two
+  leaves tokens of no account, which nothing can use (the queries join
+  the account), and which the next call deletes.
   `DIY.Accounts.Sweep` calls it each minute, and each new account and
   each sign-in call it too. It gives the count of the accounts that went.
   """
@@ -234,18 +248,19 @@ defmodule DIY.Accounts do
         where: t.user_id == parent_as(:user).id and t.inserted_at > ago(^minutes, "minute")
       )
 
-    ids =
-      Repo.all(
+    # One statement checks and deletes: an account that a link confirms
+    # at the same time stays.
+    {count, _} =
+      Repo.delete_all(
         from(u in User,
           as: :user,
           where: is_nil(u.confirmed_at) and u.inserted_at < ago(^minutes, "minute"),
-          where: not exists(recent),
-          select: u.id
+          where: not exists(recent)
         )
       )
 
-    Repo.delete_all(from(t in UserToken, where: t.user_id in ^ids))
-    {count, _} = Repo.delete_all(from(u in User, where: u.id in ^ids))
+    owner = from(u in User, where: u.id == parent_as(:token).user_id)
+    Repo.delete_all(from(t in UserToken, as: :token, where: not exists(owner)))
     count
   end
 
@@ -263,16 +278,27 @@ defmodule DIY.Accounts do
   defp take_token(token),
     do: Repo.delete_all(from(t in UserToken, where: t.id == ^token.id)) == {1, nil}
 
-  # The first link of an account confirms it (its token went first), and
-  # then all its other tokens go: no session from before the confirmation
-  # stays. After a stop between the statements, the account has its
-  # confirmation and some old tokens; a session token of before ends in
-  # 14 days, and an account with no confirmation cannot have one.
-  defp confirm(user) do
-    with {:ok, user} <- Repo.update(User.confirm_changeset(user)) do
-      tokens = Repo.all_by(UserToken, user_id: user.id)
-      Repo.delete_all(from(t in UserToken, where: t.user_id == ^user.id))
-      {:ok, {user, tokens}}
-    end
+  # The first link of an account confirms it, then its token goes, then
+  # all its other tokens go: no session from before the confirmation
+  # stays. Each step is safe when other statements come between:
+  #
+  # - The confirmation changes only an account with no confirmation, so
+  #   the sweep cannot delete the account after it (`delete_unconfirmed/0`).
+  # - Of two clicks of one link, only the request that deletes the token
+  #   signs in.
+  # - When the sweep deleted the account first, the link gives nothing.
+  defp confirm(user, token) do
+    now = DateTime.utc_now(:second)
+    unconfirmed = from(u in User, where: u.id == ^user.id and is_nil(u.confirmed_at))
+    Repo.update_all(unconfirmed, set: [confirmed_at: now, updated_at: now])
+
+    user = take_token(token) && Repo.get(User, user.id)
+    if user, do: end_tokens(user), else: {:error, :not_found}
+  end
+
+  defp end_tokens(user) do
+    tokens = Repo.all_by(UserToken, user_id: user.id)
+    Repo.delete_all(from(t in UserToken, where: t.user_id == ^user.id))
+    {:ok, {user, tokens}}
   end
 end
