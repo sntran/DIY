@@ -52,16 +52,24 @@ defmodule DIY.Links do
   def boot(opts \\ []), do: ready(migrate(opts), opts)
 
   @doc """
-  Runs the migration of the table. It can run again after a start that
-  stopped in it. It gives `:ok`, or `:error` with a line in the log.
+  Runs the migrations of the tables of the app: the table of the short
+  links, then the tables of the accounts (`DIY.Accounts.Migration`). It
+  can run again after a start that stopped in it. It gives `:ok`, or
+  `:error` with a line in the log.
   """
   @spec migrate(keyword()) :: :ok | :error
   def migrate(opts \\ []) do
-    Ecto.Migrator.run(Repo, [{1, Migration}], :up, [all: true, log: false] ++ opts)
+    Ecto.Migrator.run(
+      Repo,
+      [{1, Migration}, {2, DIY.Accounts.Migration}],
+      :up,
+      [all: true, log: false] ++ opts
+    )
+
     :ok
   catch
     kind, reason ->
-      Logger.error("The table of the short links is not ready (#{kind(kind, reason)})")
+      Logger.error("The tables of the app are not ready (#{kind(kind, reason)})")
       :error
   end
 

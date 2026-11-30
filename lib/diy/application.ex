@@ -8,10 +8,14 @@ defmodule DIY.Application do
   @impl true
   def start(_type, _args) do
     children = [
-      # The database of the short links. The guard runs the migration of
-      # their table, and keeps their counts of today (DIY.Links).
+      # The database of the short links and of the accounts. The guard runs
+      # the migrations of the tables, and keeps the counts of the short
+      # links of today (DIY.Links).
       DIY.Repo,
       DIY.Links.Guard,
+      # The delete of the accounts that nobody confirmed. The tests start
+      # their own (config/test.exs).
+      sweep(),
       {Phoenix.PubSub, name: DIY.PubSub},
       # The data of the public services: the weather and the utility areas.
       DIY.Cache,
@@ -19,10 +23,16 @@ defmodule DIY.Application do
       DIYWeb.Endpoint
     ]
 
+    children = Enum.reject(children, &is_nil/1)
+
     # See https://elixir.hexdocs.pm/Supervisor.html
     # for other strategies and supported options
     opts = [strategy: :one_for_one, name: DIY.Supervisor]
     Supervisor.start_link(children, opts)
+  end
+
+  defp sweep do
+    if Application.get_env(:diy, DIY.Accounts.Sweep, true), do: DIY.Accounts.Sweep
   end
 
   # Tell Phoenix to update the endpoint configuration

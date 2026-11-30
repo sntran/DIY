@@ -94,7 +94,7 @@ defmodule DIY.LinksTest do
   end
 
   @tag :tmp_dir
-  test "the migration makes the table in a new database, and a second run changes nothing",
+  test "the migrations make the tables in a new database, and a second run changes nothing",
        %{tmp_dir: dir} do
     {:ok, repo} =
       Repo.start_link(
@@ -105,20 +105,20 @@ defmodule DIY.LinksTest do
       )
 
     run = fn ->
-      Ecto.Migrator.run(Repo, [{1, DIY.Links.Migration}], :up,
+      Ecto.Migrator.run(Repo, [{1, DIY.Links.Migration}, {2, DIY.Accounts.Migration}], :up,
         all: true,
         dynamic_repo: repo,
         log: false
       )
     end
 
-    assert run.() == [1]
+    assert run.() == [1, 2]
     assert run.() == []
 
-    # A boot that stopped after the table, before the version of the
-    # migration: the next boot runs it again with no error.
+    # A boot that stopped after the tables, before the versions of the
+    # migrations: the next boot runs them again with no error.
     Ecto.Adapters.SQL.query!(repo, "DELETE FROM schema_migrations")
-    assert run.() == [1]
+    assert run.() == [1, 2]
 
     # The dynamic repo is of this process only.
     Repo.put_dynamic_repo(repo)
@@ -131,7 +131,7 @@ defmodule DIY.LinksTest do
     GenServer.stop(repo)
 
     log = capture_log(fn -> assert Links.migrate(dynamic_repo: repo) == :error end)
-    assert log =~ "The table of the short links is not ready ("
+    assert log =~ "The tables of the app are not ready ("
   end
 
   # The steps of a visit (specs/Links.tla): other requests can come

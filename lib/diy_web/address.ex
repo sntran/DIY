@@ -1,7 +1,8 @@
 defmodule DIYWeb.Address do
   @moduledoc """
   The key of the address of a person, for the limit of the short links
-  (`DIY.Links.allow/2`). A LiveView reads the address of its WebSocket
+  (`DIY.Links.allow/2`) and of the emails of the accounts
+  (`DIY.Accounts.Limit`, which hashes the key again). A LiveView reads the address of its WebSocket
   (`peer_data`). On Cloudflare, beam.com gives the connection the address
   of the client (`cf-connecting-ip`).
 
@@ -14,6 +15,19 @@ defmodule DIYWeb.Address do
     memory of the VM.
   """
   import Bitwise
+
+  @doc """
+  The key of the address of the WebSocket of a LiveView, at its mount. The
+  first render has no WebSocket and no events: it has no key (nil).
+  """
+  @spec socket_key(Phoenix.LiveView.Socket.t()) :: String.t() | nil
+  def socket_key(socket) do
+    case Phoenix.LiveView.connected?(socket) &&
+           Phoenix.LiveView.get_connect_info(socket, :peer_data) do
+      %{address: ip} -> key(ip)
+      _none -> nil
+    end
+  end
 
   @doc "The key of an IP address."
   @spec key(:inet.ip_address()) :: String.t()

@@ -391,6 +391,16 @@ defmodule DIYWeb.ShareLiveTest do
       data = link_data()
       assert DIYWeb.Endpoint.log_level(%Plug.Conn{path_info: ["s", data]}) == false
       assert DIYWeb.Endpoint.log_level(%Plug.Conn{path_info: ["settings"]}) == :info
+
+      # The links of the emails of the accounts have a token.
+      assert DIYWeb.Endpoint.log_level(%Plug.Conn{path_info: ["users", "log-in", "abc"]}) ==
+               false
+
+      assert DIYWeb.Endpoint.log_level(%Plug.Conn{
+               path_info: ["users", "settings", "confirm-email", "abc"]
+             }) == false
+
+      assert DIYWeb.Endpoint.log_level(%Plug.Conn{path_info: ["users", "log-in"]}) == :info
       assert DIYWeb.Endpoint.log_level(%Plug.Conn{path_info: []}) == :info
 
       level = Logger.level()

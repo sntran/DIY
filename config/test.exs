@@ -1,5 +1,12 @@
 import Config
 
+# The tests start no sweep of the accounts at the start of the app: the
+# database is in the sandbox. A test starts its own sweep.
+config :diy, DIY.Accounts.Sweep, false
+
+# The tests keep the emails in the test process (Swoosh.TestAssertions).
+config :diy, DIY.Mailer, adapter: Swoosh.Adapters.Test
+
 # The database of the short links (DIY.Links). Each test that uses it
 # checks out a connection of the sandbox (DIY.DataCase).
 config :diy, DIY.Repo,

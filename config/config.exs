@@ -7,6 +7,21 @@
 # General application configuration
 import Config
 
+# The scope of a person with an account (DIY.Accounts.Scope), for the
+# generators of Phoenix.
+config :diy, :scopes,
+  user: [
+    default: true,
+    module: DIY.Accounts.Scope,
+    assign_key: :current_scope,
+    access_path: [:user, :id],
+    schema_key: :user_id,
+    schema_type: :id,
+    schema_table: :users,
+    test_data_fixture: DIY.AccountsFixtures,
+    test_setup_helper: :register_and_log_in_user
+  ]
+
 config :diy,
   namespace: DIY,
   ecto_repos: [DIY.Repo],
@@ -67,10 +82,21 @@ config :logger, :default_formatter,
 # Use Jason for JSON parsing in Phoenix
 config :phoenix, :json_library, Jason
 
-# The logs of Phoenix and LiveView show no password and no shared house.
-# The parameter `data` of the link of a shared house is the house
-# (docs/design.md, "The link").
-config :phoenix, :filter_parameters, ["password", "data"]
+# The emails of the accounts (DIY.Mailer). In development, the log shows
+# each email. The adapter of production is in config/runtime.exs. No
+# adapter of the app uses the HTTP client of Swoosh.
+config :diy, DIY.Mailer, adapter: Swoosh.Adapters.Logger, log_full_email: true
+config :swoosh, :api_client, false
+
+# The sender of the emails. Cloudflare Email Service sends only from a
+# domain of the account: mkfifo.com.
+config :diy, :mail_from, {"Small Steps Home", "noreply@mkfifo.com"}
+
+# The logs of Phoenix and LiveView show no password, no shared house and
+# no token. The parameter `data` of the link of a shared house is the
+# house (docs/design.md, "The link"). The parameter `token` signs in to an
+# account (DIY.Accounts).
+config :phoenix, :filter_parameters, ["password", "data", "token"]
 
 # Import environment specific config. This must remain at the bottom
 # of this file so it overrides the configuration defined above.

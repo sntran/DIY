@@ -46,6 +46,24 @@ if config_env() == :prod do
   # is not used. Else `.release.json` of beam.com gives DATABASE_PATH.
   config :diy, DIY.Repo, database: System.get_env("DATABASE_PATH", "/tmp/diy.db"), pool_size: 1
 
+  # The emails of the accounts (DIY.Mailer.Cloudflare). In the Worker,
+  # each email goes to the port /env/SENDMAIL (sendmail.js), with the
+  # binding EMAIL of Cloudflare Email Service. It needs no secret.
+  # SENDMAIL_PORT changes the port, and an empty value turns it off.
+  # Without the port, SENDMAIL_URL and SENDMAIL_TOKEN give the REST API of
+  # Cloudflare Email Service.
+  config :diy, DIY.Mailer,
+    adapter: DIY.Mailer.Cloudflare,
+    port: System.get_env("SENDMAIL_PORT", "/env/SENDMAIL"),
+    url: System.get_env("SENDMAIL_URL"),
+    token: System.get_env("SENDMAIL_TOKEN")
+
+  # The address of the links in the emails (DIYWeb.UserAuth.mail_url/1):
+  # never the host of a request. A Preview sets MAIL_URL to "": then the
+  # links have the host of the endpoint (the host of the first request).
+  mail_url = System.get_env("MAIL_URL", "https://diy.mkfifo.com")
+  config :diy, :mail_url, if(mail_url == "", do: nil, else: mail_url)
+
   # The secret key base is used to sign/encrypt cookies and other secrets.
   # A default value is used in config/dev.exs and config/test.exs but you
   # want to use a different value for prod and you most likely don't want

@@ -18,8 +18,9 @@ defmodule DIY.MixProject do
       # DIY.Picture.NIF, so its line never runs.
       test_coverage: [
         summary: [threshold: 100],
-        # DIY.Repo has only the code that `use Ecto.Repo` makes.
-        ignore_modules: [DIYWeb.ConnCase, DIY.Picture.NIF, DIY.Repo]
+        # DIY.Repo and DIY.Mailer have only the code that `use Ecto.Repo`
+        # and `use Swoosh.Mailer` make.
+        ignore_modules: [DIYWeb.ConnCase, DIY.Picture.NIF, DIY.Repo, DIY.Mailer]
       ],
       # RELEASE_ERTS=false: a release with no ERTS, for beam.com (see
       # scripts/edge-com.sh).
@@ -90,7 +91,11 @@ defmodule DIY.MixProject do
       # version of that NIF ("Linked NIFs" in `beam.com --version`).
       {:ecto_sql, "~> 3.13"},
       {:ecto_sqlite3, "~> 0.26"},
+      # The forms of the changesets of the accounts.
+      {:phoenix_ecto, "~> 4.6"},
       {:exqlite, "0.41.0"},
+      # The emails of the accounts (DIY.Mailer).
+      {:swoosh, "~> 1.16"},
       {:bandit, "~> 1.14"}
     ]
   end

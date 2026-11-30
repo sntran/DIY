@@ -46,12 +46,26 @@ defmodule DIYWeb.AboutHTML do
           <ul class="list-disc space-y-1 pl-5">
             <li>
               {gettext(
-                "You need no account. The app asks for no name, no email, no password and no street address."
+                "You need no account. Without an account, the app asks for no name, no email, no password and no street address."
               )}
             </li>
             <li>
               {gettext(
-                "Your house is saved only in the browser of this device. The server uses it while the page is open, but it does not save it."
+                "Without an account, your house is saved only in the browser of this device. The server uses it while the page is open, but it does not save it."
+              )}
+            </li>
+            <li id="about-account">
+              {gettext(
+                "An account is your choice. It keeps your email address, and it has no password."
+              )}
+              {gettext(
+                "It keeps the houses that you save, with the same data as their links. The server keeps them until you delete them or the account. They are not locked: the server can read them."
+              )}
+              {gettext(
+                "When nobody opens the link of a new account, the app deletes the email address about 15 minutes after the last link, or when the app starts again."
+              )}
+              {gettext(
+                "The app sends an email only for a link to sign in or to change your address. Cloudflare Email Service sends it."
               )}
             </li>
             <li>
@@ -62,7 +76,7 @@ defmodule DIYWeb.AboutHTML do
             </li>
             <li>
               {gettext(
-                "Only a short link makes the server save a copy of the house. The server keeps it for one year after the last visit of the link."
+                "A short link also makes the server save a copy of the house. The server keeps it for one year after the last visit of the link."
               )}
               {gettext("The copy is locked with a key that only the link has.")}
             </li>
@@ -91,7 +105,10 @@ defmodule DIYWeb.AboutHTML do
             </li>
             <li>
               {gettext(
-                "The app runs on Cloudflare. It sets a cookie for the safety of its forms, and a cookie for the language that you choose."
+                "The app runs on Cloudflare. It sets a cookie for the safety of its forms and for your sign-in, and a cookie for the language that you choose."
+              )}
+              {gettext(
+                "When you stay signed in, it sets a cookie that ends about 14 days after your last visit."
               )}
             </li>
           </ul>

@@ -82,7 +82,7 @@ defmodule DIY.Links.GuardTest do
 
     # The migration of the start fails.
     log = capture_log(fn -> Links.boot(dynamic_repo: dead) end)
-    assert log =~ "The table of the short links is not ready"
+    assert log =~ "The tables of the app are not ready"
     assert [{:ready, false, at, [dynamic_repo: ^dead]}] = :ets.lookup(Guard, :ready)
 
     assert Links.create(data(), @day) == {:error, :storage}

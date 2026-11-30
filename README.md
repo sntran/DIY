@@ -8,7 +8,8 @@ The user builds a model of the house. Each item that the user adds, and the
 place of the house, turn on the features that apply. A user never sees a
 feature that does not apply to the house.
 
-The build stays on the device of the user. The server keeps no copy. See
+The build stays on the device of the user. The server keeps no copy,
+except a short link or a house that the user saves in an account. See
 [`docs/design.md`](docs/design.md).
 
 ## Progress

@@ -60,9 +60,12 @@ defmodule DIYWeb.Endpoint do
   plug DIYWeb.Router
 
   @doc """
-  The level of the log of a request: none for the link of a shared house
-  and for the link of plans.
+  The level of the log of a request: none for the link of a shared house,
+  for the link of plans, and for the links of the emails of the accounts
+  (their paths have a token).
   """
   def log_level(%Plug.Conn{path_info: [link | _]}) when link in ["s", "p"], do: false
+  def log_level(%Plug.Conn{path_info: ["users", "log-in", _token]}), do: false
+  def log_level(%Plug.Conn{path_info: ["users", "settings", "confirm-email", _token]}), do: false
   def log_level(_conn), do: :info
 end

@@ -1,0 +1,58 @@
+## "msgid"s in this file come from POT (.pot) files.
+###
+### Do not add, change, or remove "msgid"s manually here as
+### they're tied to the ones in the corresponding POT file
+### (with the same domain).
+###
+### Use "mix gettext.extract --merge" or "mix gettext.merge"
+### to merge POT files into PO files.
+msgid ""
+msgstr ""
+"Language: es\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: lib/diy/accounts/user.ex:51
+#, elixir-autogen, elixir-format
+msgid "An account has this email address."
+msgstr "Una cuenta ya tiene este correo."
+
+#: lib/diy/accounts/user.ex:39
+#, elixir-autogen, elixir-format
+msgid "An email address has one @ and no spaces."
+msgstr "Un correo tiene una @ y no tiene espacios."
+
+#: lib/diy/accounts/saved_house.ex:38
+#: lib/diy/accounts/saved_house.ex:47
+#, elixir-autogen, elixir-format
+msgid "The house is not complete."
+msgstr "La casa no está completa."
+
+#: lib/diy/accounts/user.ex:43
+#, elixir-autogen, elixir-format
+msgid "This email address is too long."
+msgstr "Este correo es demasiado largo."
+
+#: lib/diy/accounts/user.ex:60
+#, elixir-autogen, elixir-format
+msgid "This is your email address now."
+msgstr "Este ya es su correo."
+
+#: lib/diy/accounts/saved_house.ex:33
+#, elixir-autogen, elixir-format
+msgid "Type a name."
+msgstr "Escriba un nombre."
+
+#: lib/diy/accounts/user.ex:37
+#, elixir-autogen, elixir-format
+msgid "Type your email address."
+msgstr "Escriba su correo electrónico."
+
+#: lib/diy/accounts/saved_house.ex:36
+#, elixir-autogen, elixir-format
+msgid "Use 80 characters or fewer."
+msgstr "Use 80 caracteres o menos."
+
+#: lib/diy/accounts/saved_house.ex:42
+#, elixir-autogen, elixir-format
+msgid "This house is in your account."
+msgstr "Esta casa ya está en su cuenta."

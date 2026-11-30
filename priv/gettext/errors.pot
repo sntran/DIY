@@ -1,0 +1,58 @@
+## This file is a PO Template file.
+##
+## "msgid"s here are often extracted from source code.
+## Add new messages manually only if they're dynamic
+## messages that can't be statically extracted.
+##
+## Run "mix gettext.extract" to bring this file up to
+## date. Leave "msgstr"s empty as changing them here has no
+## effect: edit them in PO (.po) files instead.
+#
+msgid ""
+msgstr ""
+
+#: lib/diy/accounts/user.ex:51
+#, elixir-autogen, elixir-format
+msgid "An account has this email address."
+msgstr ""
+
+#: lib/diy/accounts/user.ex:39
+#, elixir-autogen, elixir-format
+msgid "An email address has one @ and no spaces."
+msgstr ""
+
+#: lib/diy/accounts/saved_house.ex:38
+#: lib/diy/accounts/saved_house.ex:47
+#, elixir-autogen, elixir-format
+msgid "The house is not complete."
+msgstr ""
+
+#: lib/diy/accounts/user.ex:43
+#, elixir-autogen, elixir-format
+msgid "This email address is too long."
+msgstr ""
+
+#: lib/diy/accounts/user.ex:60
+#, elixir-autogen, elixir-format
+msgid "This is your email address now."
+msgstr ""
+
+#: lib/diy/accounts/saved_house.ex:33
+#, elixir-autogen, elixir-format
+msgid "Type a name."
+msgstr ""
+
+#: lib/diy/accounts/user.ex:37
+#, elixir-autogen, elixir-format
+msgid "Type your email address."
+msgstr ""
+
+#: lib/diy/accounts/saved_house.ex:36
+#, elixir-autogen, elixir-format
+msgid "Use 80 characters or fewer."
+msgstr ""
+
+#: lib/diy/accounts/saved_house.ex:42
+#, elixir-autogen, elixir-format
+msgid "This house is in your account."
+msgstr ""
