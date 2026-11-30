@@ -1,14 +1,16 @@
 defmodule DIY.Accounts do
   @moduledoc """
   The accounts (docs/design.md, "An account"). A person signs in with a
-  link that the app sends by email, or with a password that the person
-  adds in the page of the account. An account keeps saved houses
+  link that the app sends by email: an account has no password. An
+  account keeps saved houses
   (`DIY.Accounts.SavedHouse`): the `DATA` of the link of a shared house
   (`DIY.Share`). So a person can open a house again on any device, with
   no long link to keep.
 
-  The code comes from `mix phx.gen.auth` of Phoenix 1.8 (with Argon2),
-  with these changes:
+  The code comes from `mix phx.gen.auth` of Phoenix 1.8, with these
+  changes:
+
+  - No passwords: only the links of the emails.
 
   - The tables are in `DIY.Accounts.Migration`: the boot makes them.
   - One page signs in and makes an account: an address with no account
@@ -34,16 +36,6 @@ defmodule DIY.Accounts do
   def get_user_by_email(email) when is_binary(email), do: Repo.get_by(User, email: email)
 
   @doc """
-  The account with this email address and this password, or nil. The
-  time of the answer is the same with no account (`User.valid_password?/2`).
-  """
-  def get_user_by_email_and_password(email, password)
-      when is_binary(email) and is_binary(password) do
-    user = Repo.one(from(u in User.with_hash(), where: u.email == ^email))
-    if User.valid_password?(user, password), do: %{user | hashed_password: nil}
-  end
-
-  @doc """
   The account of an email address. An address with no account gets a
   new account, which its first link confirms. A bad address gives the
   changeset with the errors.
@@ -63,7 +55,7 @@ defmodule DIY.Accounts do
 
   @doc """
   True when the person signed in in the last `minutes` (20 by default):
-  only then can the person change the email address or the password, or
+  only then can the person change the email address, or
   delete the account.
   """
   def sudo_mode?(user, minutes \\ -20)
@@ -92,21 +84,6 @@ defmodule DIY.Accounts do
     else
       _ -> {:error, :invalid}
     end
-  end
-
-  @doc "The changeset of a new password (`User.password_changeset/3`)."
-  def change_user_password(user, attrs \\ %{}, opts \\ []),
-    do: User.password_changeset(user, attrs, opts)
-
-  @doc """
-  Sets a new password. All the tokens of the account go: each session
-  ends. It gives the account and the tokens, so that the open pages of
-  these sessions close (`DIYWeb.UserAuth.disconnect_sessions/1`).
-  """
-  def update_user_password(user, attrs) do
-    user
-    |> User.password_changeset(attrs)
-    |> update_user_and_delete_all_tokens()
   end
 
   @doc """
@@ -159,9 +136,6 @@ defmodule DIY.Accounts do
   - An account with a confirmed address: the token goes.
   - An account with no confirmed address: the link confirms it, and all
     its tokens go.
-  - An account with no confirmed address and a password: an error. The
-    app never makes such an account, and a link must not sign in to it:
-    the person who set the password can be a different person.
   """
   def login_user_by_magic_link(token) do
     case UserToken.verify_magic_link_token_query(token) do
@@ -173,11 +147,7 @@ defmodule DIY.Accounts do
   defp login(found) do
     case found do
       {%User{confirmed_at: nil} = user, _token} ->
-        if Repo.exists?(
-             from(u in User, where: u.id == ^user.id and not is_nil(u.hashed_password))
-           ),
-           do: {:error, :unconfirmed_password},
-           else: user |> User.confirm_changeset() |> update_user_and_delete_all_tokens()
+        confirm(user)
 
       # Two clicks of one link: only the request that deletes the token
       # signs in.
@@ -286,15 +256,14 @@ defmodule DIY.Accounts do
     :ok
   end
 
-  # The new values first, then the tokens go: after a stop between the
-  # statements, the old sessions stay, and the next change ends them. All
-  # the tokens of the account go, also a token of a sign-in between the
-  # read and the delete.
-  defp update_user_and_delete_all_tokens(changeset) do
-    with {:ok, user} <- Repo.update(changeset) do
+  # The first link of an account confirms it, and then all its tokens go:
+  # no session from before the confirmation stays. After a stop between
+  # the statements, the next link deletes them.
+  defp confirm(user) do
+    with {:ok, user} <- Repo.update(User.confirm_changeset(user)) do
       tokens = Repo.all_by(UserToken, user_id: user.id)
       Repo.delete_all(from(t in UserToken, where: t.user_id == ^user.id))
-      {:ok, {%{user | hashed_password: nil}, tokens}}
+      {:ok, {user, tokens}}
     end
   end
 end

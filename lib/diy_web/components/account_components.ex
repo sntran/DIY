@@ -12,7 +12,7 @@ defmodule DIYWeb.AccountComponents do
   attr :field, Phoenix.HTML.FormField, required: true
   attr :label, :string, required: true
   attr :type, :string, default: "text"
-  attr :rest, :global, include: ~w(autocomplete required readonly minlength maxlength)
+  attr :rest, :global, include: ~w(autocomplete required readonly)
 
   def field(assigns) do
     errors = if Phoenix.Component.used_input?(assigns.field), do: assigns.field.errors, else: []
@@ -25,7 +25,7 @@ defmodule DIYWeb.AccountComponents do
         type={@type}
         id={@field.id}
         name={@field.name}
-        value={if @type != "password", do: @field.value}
+        value={@field.value}
         spellcheck="false"
         aria-invalid={@errors != [] && "true"}
         aria-describedby={@errors != [] && "#{@field.id}-error"}

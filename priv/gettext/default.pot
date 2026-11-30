@@ -1290,17 +1290,12 @@ msgstr ""
 msgid "When you share a house, the link holds the house and the months of your meter. It holds the ZIP code too, if you keep it."
 msgstr ""
 
-#: lib/diy_web/live/user_live/settings.ex:96
-#, elixir-autogen, elixir-format
-msgid "A password is not necessary: you can always sign in with a link by email."
-msgstr ""
-
-#: lib/diy_web/live/user_live/login.ex:37
+#: lib/diy_web/live/user_live/login.ex:30
 #, elixir-autogen, elixir-format
 msgid "An account keeps your saved houses. Then you can open them on each device, with no long link."
 msgstr ""
 
-#: lib/diy_web/live/user_live/settings.ex:84
+#: lib/diy_web/live/user_live/settings.ex:82
 #, elixir-autogen, elixir-format
 msgid "Change the email address"
 msgstr ""
@@ -1315,7 +1310,7 @@ msgstr ""
 msgid "Delete"
 msgstr ""
 
-#: lib/diy_web/live/user_live/settings.ex:129
+#: lib/diy_web/live/user_live/settings.ex:97
 #, elixir-autogen, elixir-format
 msgid "Delete my account"
 msgstr ""
@@ -1325,23 +1320,22 @@ msgstr ""
 msgid "Delete this saved house?"
 msgstr ""
 
-#: lib/diy_web/live/user_live/settings.ex:118
+#: lib/diy_web/live/user_live/settings.ex:86
 #, elixir-autogen, elixir-format
 msgid "Delete your account"
 msgstr ""
 
-#: lib/diy_web/live/user_live/settings.ex:126
+#: lib/diy_web/live/user_live/settings.ex:94
 #, elixir-autogen, elixir-format
 msgid "Delete your account and its saved houses?"
 msgstr ""
 
-#: lib/diy_web/live/user_live/login.ex:46
-#: lib/diy_web/live/user_live/login.ex:68
+#: lib/diy_web/live/user_live/login.ex:39
 #, elixir-autogen, elixir-format
 msgid "Email address"
 msgstr ""
 
-#: lib/diy_web/live/user_live/login.ex:53
+#: lib/diy_web/live/user_live/login.ex:46
 #, elixir-autogen, elixir-format
 msgid "If you have no account, the link makes one. The link ends in 15 minutes."
 msgstr ""
@@ -1361,14 +1355,9 @@ msgstr ""
 msgid "Make your account of Small Steps Home"
 msgstr ""
 
-#: lib/diy_web/live/user_live/settings.ex:80
+#: lib/diy_web/live/user_live/settings.ex:78
 #, elixir-autogen, elixir-format
 msgid "New email address"
-msgstr ""
-
-#: lib/diy_web/live/user_live/settings.ex:101
-#, elixir-autogen, elixir-format
-msgid "New password"
 msgstr ""
 
 #: lib/diy_web/live/user_live/settings.ex:43
@@ -1391,11 +1380,6 @@ msgstr ""
 msgid "Open this link to use this email address for your account of Small Steps Home:"
 msgstr ""
 
-#: lib/diy_web/live/user_live/login.ex:76
-#, elixir-autogen, elixir-format
-msgid "Password"
-msgstr ""
-
 #: lib/diy_web/components/share.ex:144
 #, elixir-autogen, elixir-format
 msgid "Save to my account"
@@ -1406,32 +1390,26 @@ msgstr ""
 msgid "Saved on %{date}"
 msgstr ""
 
-#: lib/diy_web/live/user_live/login.ex:51
+#: lib/diy_web/live/user_live/login.ex:44
 #, elixir-autogen, elixir-format
 msgid "Send me a link"
-msgstr ""
-
-#: lib/diy_web/live/user_live/settings.ex:114
-#, elixir-autogen, elixir-format
-msgid "Set the password"
 msgstr ""
 
 #: lib/diy_web/components/layouts.ex:52
 #: lib/diy_web/live/user_live/confirmation.ex:22
 #: lib/diy_web/live/user_live/confirmation.ex:38
-#: lib/diy_web/live/user_live/login.ex:29
-#: lib/diy_web/live/user_live/login.ex:89
+#: lib/diy_web/live/user_live/login.ex:24
 #, elixir-autogen, elixir-format
 msgid "Sign in"
 msgstr ""
 
-#: lib/diy_web/live/user_live/login.ex:29
-#: lib/diy_web/live/user_live/settings.ex:65
+#: lib/diy_web/live/user_live/login.ex:24
+#: lib/diy_web/live/user_live/settings.ex:63
 #, elixir-autogen, elixir-format
 msgid "Sign in again"
 msgstr ""
 
-#: lib/diy_web/controllers/user_session_controller.ex:119
+#: lib/diy_web/controllers/user_session_controller.ex:56
 #, elixir-autogen, elixir-format
 msgid "Sign in again to delete your account."
 msgstr ""
@@ -1447,18 +1425,12 @@ msgstr ""
 msgid "Sign in to see this page."
 msgstr ""
 
-#: lib/diy_web/live/user_live/login.ex:58
-#, elixir-autogen, elixir-format
-msgid "Sign in with a password"
-msgstr ""
-
 #: lib/diy_web/live/user_live/settings.ex:58
 #, elixir-autogen, elixir-format
 msgid "Sign out"
 msgstr ""
 
 #: lib/diy_web/live/user_live/confirmation.ex:34
-#: lib/diy_web/live/user_live/login.ex:87
 #, elixir-autogen, elixir-format
 msgid "Stay signed in on this device for 14 days"
 msgstr ""
@@ -1468,26 +1440,16 @@ msgstr ""
 msgid "The app cannot save the house now. Try again later."
 msgstr ""
 
-#: lib/diy_web/live/user_live/login.ex:141
-#: lib/diy_web/live/user_live/settings.ex:232
+#: lib/diy_web/live/user_live/login.ex:95
+#: lib/diy_web/live/user_live/settings.ex:197
 #, elixir-autogen, elixir-format
 msgid "The app cannot send the email now. Try again later."
 msgstr ""
 
-#: lib/diy_web/live/user_live/settings.ex:120
-#, elixir-autogen, elixir-format
-msgid "The app deletes your email address, your password and your saved houses."
-msgstr ""
-
-#: lib/diy_web/live/user_live/login.ex:136
-#: lib/diy_web/live/user_live/settings.ex:224
+#: lib/diy_web/live/user_live/login.ex:90
+#: lib/diy_web/live/user_live/settings.ex:189
 #, elixir-autogen, elixir-format
 msgid "The app sent too many emails today. Try again tomorrow."
-msgstr ""
-
-#: lib/diy_web/controllers/user_session_controller.ex:45
-#, elixir-autogen, elixir-format
-msgid "The email address or the password is not correct."
 msgstr ""
 
 #: lib/diy_web/components/share.ex:147
@@ -1505,35 +1467,19 @@ msgstr ""
 msgid "The link ends in 7 days. If you did not ask for this change, do not open the link."
 msgstr ""
 
-#: lib/diy_web/live/user_live/settings.ex:110
-#, elixir-autogen, elixir-format
-msgid "The new password again"
-msgstr ""
-
-#: lib/diy_web/controllers/user_session_controller.ex:29
+#: lib/diy_web/controllers/user_session_controller.ex:27
 #: lib/diy_web/live/user_live/confirmation.ex:54
-#: lib/diy_web/live/user_live/settings.ex:149
+#: lib/diy_web/live/user_live/settings.ex:117
 #, elixir-autogen, elixir-format
 msgid "This link ended, or it is not correct. Ask for a new link."
 msgstr ""
 
-#: lib/diy_web/live/user_live/login.ex:32
-#: lib/diy_web/live/user_live/settings.ex:62
-#, elixir-autogen, elixir-format
-msgid "To change your email address or your password, or to delete your account, sign in again."
-msgstr ""
-
-#: lib/diy_web/controllers/user_session_controller.ex:48
-#, elixir-autogen, elixir-format
-msgid "Too many tries today. Use a link by email."
-msgstr ""
-
-#: lib/diy_web/live/user_live/login.ex:124
+#: lib/diy_web/live/user_live/login.ex:78
 #, elixir-autogen, elixir-format
 msgid "We sent a link to %{email}. Open the link to sign in."
 msgstr ""
 
-#: lib/diy_web/live/user_live/settings.ex:207
+#: lib/diy_web/live/user_live/settings.ex:172
 #, elixir-autogen, elixir-format
 msgid "We sent a link to the new address. Open it to change the address."
 msgstr ""
@@ -1543,13 +1489,12 @@ msgstr ""
 msgid "You are signed in as %{email}."
 msgstr ""
 
-#: lib/diy_web/controllers/user_session_controller.ex:22
-#: lib/diy_web/controllers/user_session_controller.ex:39
+#: lib/diy_web/controllers/user_session_controller.ex:20
 #, elixir-autogen, elixir-format
 msgid "You are signed in."
 msgstr ""
 
-#: lib/diy_web/controllers/user_session_controller.ex:99
+#: lib/diy_web/controllers/user_session_controller.ex:36
 #, elixir-autogen, elixir-format
 msgid "You are signed out."
 msgstr ""
@@ -1566,7 +1511,7 @@ msgstr ""
 msgid "Your account"
 msgstr ""
 
-#: lib/diy_web/controllers/user_session_controller.ex:115
+#: lib/diy_web/controllers/user_session_controller.ex:52
 #, elixir-autogen, elixir-format
 msgid "Your account and its saved houses are deleted."
 msgstr ""
@@ -1576,34 +1521,19 @@ msgstr ""
 msgid "Your account has 20 saved houses. Delete one, then try again."
 msgstr ""
 
-#: lib/diy_web/live/user_live/settings.ex:76
+#: lib/diy_web/live/user_live/settings.ex:74
 #, elixir-autogen, elixir-format
 msgid "Your email address"
 msgstr ""
 
-#: lib/diy_web/live/user_live/settings.ex:143
+#: lib/diy_web/live/user_live/settings.ex:111
 #, elixir-autogen, elixir-format
 msgid "Your email address is changed."
-msgstr ""
-
-#: lib/diy_web/controllers/user_session_controller.ex:75
-#, elixir-autogen, elixir-format
-msgid "Your new password is set."
-msgstr ""
-
-#: lib/diy_web/live/user_live/settings.ex:94
-#, elixir-autogen, elixir-format
-msgid "Your password"
 msgstr ""
 
 #: lib/diy_web/live/user_live/settings.ex:27
 #, elixir-autogen, elixir-format
 msgid "Your saved houses"
-msgstr ""
-
-#: lib/diy_web/controllers/about_html.ex:58
-#, elixir-autogen, elixir-format
-msgid "An account is your choice. It keeps your email address, and a hash of your password if you add one."
 msgstr ""
 
 #: lib/diy_web/controllers/about_html.ex:61
@@ -1631,14 +1561,9 @@ msgstr ""
 msgid "Then you need no link to open it again."
 msgstr ""
 
-#: lib/diy_web/live/user_live/settings.ex:216
+#: lib/diy_web/live/user_live/settings.ex:181
 #, elixir-autogen, elixir-format
 msgid "Sign in again to change your email address."
-msgstr ""
-
-#: lib/diy_web/controllers/user_session_controller.ex:91
-#, elixir-autogen, elixir-format
-msgid "Sign in again to change your password."
 msgstr ""
 
 #: lib/diy/accounts/user_notifier.ex:46
@@ -1654,4 +1579,20 @@ msgstr ""
 #: lib/diy_web/controllers/about_html.ex:110
 #, elixir-autogen, elixir-format
 msgid "When you stay signed in, it sets a cookie that ends 14 days after your last visit."
+msgstr ""
+
+#: lib/diy_web/controllers/about_html.ex:58
+#, elixir-autogen, elixir-format
+msgid "An account is your choice. It keeps your email address, and it has no password."
+msgstr ""
+
+#: lib/diy_web/live/user_live/settings.ex:88
+#, elixir-autogen, elixir-format
+msgid "The app deletes your email address and your saved houses."
+msgstr ""
+
+#: lib/diy_web/live/user_live/login.ex:27
+#: lib/diy_web/live/user_live/settings.ex:62
+#, elixir-autogen, elixir-format
+msgid "To change your email address, or to delete your account, sign in again."
 msgstr ""

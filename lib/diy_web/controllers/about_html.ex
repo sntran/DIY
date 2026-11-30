@@ -56,7 +56,7 @@ defmodule DIYWeb.AboutHTML do
             </li>
             <li id="about-account">
               {gettext(
-                "An account is your choice. It keeps your email address, and a hash of your password if you add one."
+                "An account is your choice. It keeps your email address, and it has no password."
               )}
               {gettext(
                 "It keeps the houses that you save, with the same data as their links. The server keeps them until you delete them or the account."

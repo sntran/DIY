@@ -92,14 +92,10 @@ config :swoosh, :api_client, false
 # domain of the account: mkfifo.com.
 config :diy, :mail_from, {"Small Steps Home", "noreply@mkfifo.com"}
 
-# The hash of a password (DIY.Accounts.User). The defaults of argon2 need
-# 64 MiB, and an isolate of Cloudflare has 128 MB. These costs need
-# 16 MiB and 3 passes (the minimum of OWASP for 12 MiB).
-config :argon2_elixir, t_cost: 3, m_cost: 14, parallelism: 1
-
-# The logs of Phoenix and LiveView show no password and no shared house.
-# The parameter `data` of the link of a shared house is the house
-# (docs/design.md, "The link").
+# The logs of Phoenix and LiveView show no password, no shared house and
+# no token. The parameter `data` of the link of a shared house is the
+# house (docs/design.md, "The link"). The parameter `token` signs in to an
+# account (DIY.Accounts).
 config :phoenix, :filter_parameters, ["password", "data", "token"]
 
 # Import environment specific config. This must remain at the bottom

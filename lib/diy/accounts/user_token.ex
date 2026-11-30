@@ -45,7 +45,7 @@ defmodule DIY.Accounts.UserToken do
   @doc """
   A new token of a session, and its row. The cookie is signed, so the
   row keeps the token, not a hash. The row lets the app end a session:
-  a new password ends all the sessions of the account.
+  a sign-out ends it, and a delete of the account ends all of them.
   """
   def build_session_token(user) do
     token = :crypto.strong_rand_bytes(@rand_size)

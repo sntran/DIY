@@ -27,17 +27,8 @@ defmodule DIY.Accounts.LimitTest do
     assert Limit.email("y@example.com", "ip999", @day) == {:error, :many}
   end
 
-  test "a password try counts 20 a day for an address, and 100 for an IP address" do
-    for _ <- 1..20, do: :ok = Limit.password("a@example.com", "ip1", @day)
-    assert Limit.password("a@example.com", "ip2", @day) == {:error, :many}
-
-    for n <- 1..80, do: :ok = Limit.password("#{n}@example.com", "ip1", @day)
-    assert Limit.password("z@example.com", "ip1", @day) == {:error, :many}
-  end
-
   test "with no IP address, nothing goes" do
     assert Limit.email("a@example.com", nil, @day) == {:error, :many}
-    assert Limit.password("a@example.com", nil, @day) == {:error, :many}
   end
 
   property "a refused email counts nothing: an address gets 5 emails in any order of tries" do

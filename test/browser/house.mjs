@@ -476,14 +476,11 @@ async function build(context, name) {
   await connected(page)
 
   // The page to sign in (DIY.Accounts), from the link at the foot of each
-  // page, with its form of a password open too.
+  // page.
   await page.click("#account-link")
   await page.waitForSelector("html[lang=en] h1:has-text('Sign in')")
   await connected(page)
   await check(page, `${name} sign in`)
-  await page.click("#login-password-box summary")
-  await page.waitForSelector("#login-password")
-  await check(page, `${name} sign in with a password`)
   await page.click("header a[href='/']")
   await page.waitForSelector("#door-my-house")
   await connected(page)

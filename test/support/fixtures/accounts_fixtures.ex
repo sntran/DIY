@@ -9,7 +9,6 @@ defmodule DIY.AccountsFixtures do
   alias DIY.Accounts
 
   def unique_user_email, do: "user#{System.unique_integer()}@example.com"
-  def valid_user_password, do: "hello world!"
 
   def unconfirmed_user_fixture do
     {:ok, user} = Accounts.user_for_email(unique_user_email())
@@ -27,13 +26,6 @@ defmodule DIY.AccountsFixtures do
 
     {:ok, {user, _expired_tokens}} =
       Accounts.login_user_by_magic_link(token)
-
-    user
-  end
-
-  def set_password(user) do
-    {:ok, {user, _expired_tokens}} =
-      Accounts.update_user_password(user, %{password: valid_user_password()})
 
     user
   end

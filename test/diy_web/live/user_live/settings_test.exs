@@ -137,24 +137,6 @@ defmodule DIYWeb.UserLive.SettingsTest do
       html = view |> form("#email-form", user: %{email: "b@example.com"}) |> render_submit()
       assert html =~ "The app cannot send the email now."
     end
-
-    test "the password form goes to the controller, and the page never gets the password", %{
-      conn: conn,
-      user: user
-    } do
-      {:ok, view, html} = live(conn, ~p"/users/settings")
-      assert html =~ ~s(minlength="12")
-      refute html =~ ~s(phx-submit="update_password")
-
-      form =
-        form(view, "#password-form",
-          user: %{password: "new valid password", password_confirmation: "new valid password"}
-        )
-
-      conn = submit_form(form, conn)
-      assert redirected_to(conn) == ~p"/users/settings"
-      assert Accounts.get_user_by_email_and_password(user.email, "new valid password")
-    end
   end
 
   describe "the link to change the address" do

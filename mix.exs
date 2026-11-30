@@ -94,10 +94,6 @@ defmodule DIY.MixProject do
       # The forms of the changesets of the accounts.
       {:phoenix_ecto, "~> 4.6"},
       {:exqlite, "0.41.0"},
-      # The hash of a password of an account (DIY.Accounts). beam.com
-      # always uses its own NIF of argon2: the version must be the version
-      # of that NIF.
-      {:argon2_elixir, "4.1.3"},
       # The emails of the accounts (DIY.Mailer).
       {:swoosh, "~> 1.16"},
       {:bandit, "~> 1.14"}

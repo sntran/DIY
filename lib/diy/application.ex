@@ -13,7 +13,7 @@ defmodule DIY.Application do
       # links of today (DIY.Links).
       DIY.Repo,
       DIY.Links.Guard,
-      # The counts of the emails and of the password tries of the accounts.
+      # The counts of the emails of the accounts.
       DIY.Accounts.Limit,
       {Phoenix.PubSub, name: DIY.PubSub},
       # The data of the public services: the weather and the utility areas.

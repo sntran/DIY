@@ -106,7 +106,6 @@ defmodule DIYWeb.Router do
       live "/users/settings/confirm-email/:token", UserLive.Settings, :confirm_email
     end
 
-    post "/users/update-password", UserSessionController, :update_password
     delete "/users/account", UserSessionController, :delete_account
   end
 end

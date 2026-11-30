@@ -20,11 +20,11 @@ defmodule DIYWeb.UserLive.LoginTest do
     view |> form("#login-email", user: %{email: email}) |> render_submit()
   end
 
-  test "the page tells what an account does, and has the two ways to sign in", %{conn: conn} do
+  test "the page tells what an account does, and has only the link by email", %{conn: conn} do
     {:ok, _view, html} = live(conn, ~p"/users/log-in")
     assert html =~ "An account keeps your saved houses."
     assert html =~ "Send me a link"
-    assert html =~ "Sign in with a password"
+    refute html =~ "password"
   end
 
   test "an address with an account gets the email to sign in", %{conn: conn} do
@@ -75,29 +75,6 @@ defmodule DIYWeb.UserLive.LoginTest do
     on_exit(fn -> Application.put_env(:diy, DIY.Mailer, adapter: Swoosh.Adapters.Test) end)
     {:ok, view, _html} = live(conn, ~p"/users/log-in")
     assert ask(view, "new@example.com") =~ "The app cannot send the email now."
-  end
-
-  test "a password sign-in sends the form to the controller", %{conn: conn} do
-    user = user_fixture() |> set_password()
-    {:ok, view, _html} = live(conn, ~p"/users/log-in")
-
-    form =
-      form(view, "#login-password",
-        user: %{email: user.email, password: valid_user_password(), remember_me: true}
-      )
-
-    conn = submit_form(form, conn)
-    assert redirected_to(conn) == ~p"/users/settings"
-  end
-
-  test "the email of a failed password try is in the box again", %{conn: conn} do
-    conn =
-      post(conn, ~p"/users/log-in", %{
-        "user" => %{"email" => "who@example.com", "password" => "x"}
-      })
-
-    {:ok, _view, html} = live(recycle(conn), ~p"/users/log-in")
-    assert html =~ ~s(value="who@example.com")
   end
 
   test "a person who is signed in signs in again, with the address in the box", %{conn: conn} do

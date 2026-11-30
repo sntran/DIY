@@ -50,9 +50,9 @@ app before the person tries it:
 - who made it. The app is free, with no ads, and it sells nothing;
 - the data of a person:
   - The app needs no account, and it asks for no street address.
-  - An account is a choice. It keeps the email address, a hash of the
-    password when the person adds one, and the saved houses, until the
-    person deletes them or the account. The app sends an email only
+  - An account is a choice. It keeps the email address and the saved
+    houses, until the person deletes them or the account. It has no
+    password. The app sends an email only
     for a link to sign in or to change the address. An account that
     nobody confirms goes after 15 minutes.
   - The house is saved only on the device. The server uses it while
@@ -97,13 +97,16 @@ A person can keep a house in an account, and then open it on any device
 with no long link to keep. This is a request of the owner (November
 2026): "a simple account system with `phx.gen.auth`, so a user can keep
 track of their house without knowing the long share URL". The owner
-chose a list of saved houses, not a sync of the build, and a sign-in by
-a link of an email or by a password with Argon2.
+chose a list of saved houses, not a sync of the build. Then the owner
+chose a sign-in only by a link of an email, with no passwords: "That
+simplifies a lot."
 
-The code comes from `mix phx.gen.auth Accounts User users --live
---hashing-lib argon2` of Phoenix 1.8 (`DIY.Accounts`,
-`DIYWeb.UserAuth`), with these changes:
+The code comes from `mix phx.gen.auth Accounts User users --live` of
+Phoenix 1.8 (`DIY.Accounts`, `DIYWeb.UserAuth`), with these changes:
 
+- **No passwords.** A person signs in only with a link by email. So the
+  app keeps no hash, needs no NIF of Argon2 or bcrypt, and has no limit
+  of password tries.
 - **One page signs in and makes an account** (`/users/log-in`,
   `DIYWeb.UserLive.Login`). The person types an email address and gets
   a link. An address with no account gets a new account, and the first
@@ -111,12 +114,14 @@ The code comes from `mix phx.gen.auth Accounts User users --live
   page does not tell who has an account. An account that nobody confirms
   goes after 15 minutes: the app does not keep the address of a person
   who did not ask for an account. The page of the account also gives the
-  same answer when a different account has the new address. A password is a choice: the
-  page of the account adds it, and the same page then signs in with it.
+  same answer when a different account has the new address.
 - **The link does not sign in when it opens** (`/users/log-in/TOKEN`,
   `DIYWeb.UserLive.Confirmation`): a program that reads emails can open
   it first. The person clicks a button. The link ends in 15 minutes, and
-  it works once.
+  it works once. The form of the button, with the box "Stay signed in",
+  is a plain form to `DIYWeb.UserSessionController`, with no event of
+  the page: a render of the page cannot clear the box before the form
+  goes.
 - **The links of the emails start with the address of the app**
   (`MAIL_URL`, by default https://diy.mkfifo.com;
   `DIYWeb.UserAuth.mail_url/1`), not with the host of a request. So a
@@ -133,34 +138,25 @@ The code comes from `mix phx.gen.auth Accounts User users --live
   the language of the page.
 - **The limits** (`DIY.Accounts.Limit`), in the memory of the VM: 500
   emails a day for all the persons, 5 a day to one address, and 20 a day
-  from one IP address; 20 password tries a day for one address, and 100
   from one IP address. A try that a limit refuses counts nothing. The
   key of an email address is an HMAC with a random key of the VM. These
-  limits let one person stop the emails to a different address for a
-  day, and a few networks stop all the emails for a day. A challenge
-  before an email (for example Cloudflare Turnstile) can stop that
-  later.
-- **Argon2 with low costs**: 16 MiB and 3 passes (the minimum of OWASP
-  for 12 MiB). The defaults need 64 MiB, and an isolate has 128 MB.
-  beam.com links the NIF of `argon2_elixir` 4.1.3, so the version is
-  fixed.
+  limits let one person stop the sign-in of a different address for a
+  day, and a few networks stop all the new sign-ins for a day. The open
+  sessions stay open. A challenge before an email (for example
+  Cloudflare Turnstile) can stop that later.
 - **The tables** are in `DIY.Accounts.Migration`. The boot runs it with
   the migration of the short links (`DIY.Links.migrate/1`). The storage
   commits each statement alone, so each change with more than one
-  statement does its steps in a safe order: the new password first,
-  then the tokens go; for a delete of an account, the tokens first, then
-  the houses, then the account.
+  statement does its steps in a safe order: the confirmation first,
+  then the tokens go; for an account that nobody confirms, and for a
+  delete of an account, the tokens first, then the houses, then the
+  account.
 - **A recent sign-in** (20 minutes) is necessary to change the email
-  address or the password, or to delete the account. Each send checks
-  it again, because a page can stay open.
-- **The forms with a password, or with "Stay signed in"** are plain
-  forms to `DIYWeb.UserSessionController`, with no event of the page.
-  So the state of a page never has a password, and a render of the page
-  cannot clear a box before the form goes.
+  address, or to delete the account. Each send checks it again, because
+  a page can stay open. The page of the account shows the saved houses
+  at all times, and a link to sign in again for the rest.
 - **A session** ends 14 days after the last visit. A token of 7 days
-  gets a new token, and the old token goes. The page of the
-  account shows the saved houses at all times, and a link to sign in
-  again for the rest.
+  gets a new token, and the old token goes.
 - **Delete my account** deletes the tokens, the saved houses and the
   account.
 

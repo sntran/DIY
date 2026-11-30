@@ -3,7 +3,7 @@ defmodule DIYWeb.UserLive.Settings do
   The page of the account (`/users/settings`): the saved houses
   (`DIY.Accounts.list_houses/1`), and the button to sign out. After a
   recent sign-in (`DIY.Accounts.sudo_mode?/2`), it also changes the email
-  address and the password, and deletes the account. The link of the
+  address, and deletes the account. The link of the
   email to change the address comes back here
   (`/users/settings/confirm-email/TOKEN`).
   """
@@ -59,9 +59,7 @@ defmodule DIYWeb.UserLive.Settings do
         </.link>
 
         <p :if={!@sudo} id="sign-in-again" class="text-sm">
-          {gettext(
-            "To change your email address or your password, or to delete your account, sign in again."
-          )}
+          {gettext("To change your email address, or to delete your account, sign in again.")}
           <.link navigate={~p"/users/log-in"} class="link">{gettext("Sign in again")}</.link>
         </p>
 
@@ -84,40 +82,10 @@ defmodule DIYWeb.UserLive.Settings do
             <button class="btn btn-sm">{gettext("Change the email address")}</button>
           </.form>
 
-          <.form
-            for={@password_form}
-            id="password-form"
-            action={~p"/users/update-password"}
-            method="post"
-            class="space-y-2"
-          >
-            <h2 class="text-lg font-bold">{gettext("Your password")}</h2>
-            <p class="text-xs opacity-70">
-              {gettext("A password is not necessary: you can always sign in with a link by email.")}
-            </p>
-            <AccountComponents.field
-              field={@password_form[:password]}
-              type="password"
-              label={gettext("New password")}
-              autocomplete="new-password"
-              minlength="12"
-              maxlength="72"
-              required
-            />
-            <AccountComponents.field
-              field={@password_form[:password_confirmation]}
-              type="password"
-              label={gettext("The new password again")}
-              autocomplete="new-password"
-              required
-            />
-            <button class="btn btn-sm">{gettext("Set the password")}</button>
-          </.form>
-
           <div class="space-y-2">
             <h2 class="text-lg font-bold">{gettext("Delete your account")}</h2>
             <p class="text-xs opacity-70">
-              {gettext("The app deletes your email address, your password and your saved houses.")}
+              {gettext("The app deletes your email address and your saved houses.")}
             </p>
             <.link
               id="delete-account"
@@ -164,9 +132,6 @@ defmodule DIYWeb.UserLive.Settings do
        :email_form,
        to_form(Accounts.change_user_email(user, %{}, validate_unique: false))
      )
-     # A plain form to DIYWeb.UserSessionController: the page never gets
-     # the password, and a render cannot clear its boxes.
-     |> assign(:password_form, to_form(%{}, as: "user", id: "password"))
      |> assign(:address, DIYWeb.Address.socket_key(socket))}
   end
 
