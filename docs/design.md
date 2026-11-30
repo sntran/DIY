@@ -71,7 +71,7 @@ app before the person tries it:
     which does not keep the key.
   - The app runs on Cloudflare, and it sets two cookies: the safety of
     the forms, and the language. "Stay signed in" sets a third cookie,
-    which ends 14 days after the last visit.
+    which ends about 14 days after the last visit.
 - where the numbers come from: the order of the prices (`DIY.Prices`),
   and the EFL of a plan for the worksheet;
 - the public code on GitHub, and its issues for a question.
@@ -113,8 +113,12 @@ Phoenix 1.8 (`DIY.Accounts`, `DIYWeb.UserAuth`), with these changes:
   link confirms it. The answer is the same for each address, so the
   page does not tell who has an account. An account that nobody confirms
   goes after 15 minutes: the app does not keep the address of a person
-  who did not ask for an account. The page of the account also gives the
-  same answer when a different account has the new address.
+  who did not ask for an account. A sweep runs each minute and at each
+  start of the VM (`DIY.Accounts.Sweep`); a sleeping Durable Object runs
+  nothing, so its next start deletes them first. The page of the account
+  also gives the same answer when a different account has the new
+  address, and the same address in other letters is the address of the
+  account.
 - **The link does not sign in when it opens** (`/users/log-in/TOKEN`,
   `DIYWeb.UserLive.Confirmation`): a program that reads emails can open
   it first. The person clicks a button. The link ends in 15 minutes, and
@@ -138,7 +142,10 @@ Phoenix 1.8 (`DIY.Accounts`, `DIYWeb.UserAuth`), with these changes:
   the language of the page.
 - **The limits** (`DIY.Accounts.Limit`), in the memory of the VM: 500
   emails a day for all the persons, 5 a day to one address, and 20 a day
-  from one IP address. A try that a limit refuses counts nothing. The
+  from one IP address. A try that a limit refuses counts nothing and
+  adds no row: the counts go up one at a time (all the persons, the IP
+  address, the email address), and a row at 0 goes. Only the first count
+  of a day deletes the counts of the day before. The
   key of an email address is an HMAC with a random key of the VM. These
   limits let one person stop the sign-in of a different address for a
   day, and a few networks stop all the new sign-ins for a day. The open
@@ -155,8 +162,15 @@ Phoenix 1.8 (`DIY.Accounts`, `DIYWeb.UserAuth`), with these changes:
   address, or to delete the account. Each send checks it again, because
   a page can stay open. The page of the account shows the saved houses
   at all times, and a link to sign in again for the rest.
-- **A session** ends 14 days after the last visit. A token of 7 days
-  gets a new token, and the old token goes.
+- **A session** ends 13 to 14 days after the last visit: a token of 1
+  day gets a new token, and the old token goes. Each new token of a
+  browser ends its old token, so a sign-out ends all the sessions of the
+  browser. "Stay signed in" stays only for the same person: a different
+  person on the same browser gets the box again.
+- **The open pages of an account** listen to one topic
+  (`users_sessions:ID`). A sign-out, a delete of the account or a first
+  link closes them; a page of a session that still has its token opens
+  again at once.
 - **Delete my account** deletes the tokens, the saved houses and the
   account.
 

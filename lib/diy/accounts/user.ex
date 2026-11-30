@@ -33,8 +33,9 @@ defmodule DIY.Accounts.User do
   def email_changeset(user, attrs, opts \\ []) do
     user
     |> cast(attrs, [:email])
+    |> update_change(:email, &String.trim/1)
     |> validate_required([:email], message: dgettext_noop("errors", "Type your email address."))
-    |> validate_format(:email, ~r/^[^@,;\s]+@[^@,;\s]+$/,
+    |> validate_format(:email, ~r/\A[^@,;\s]+@[^@,;\s]+\z/,
       message: dgettext_noop("errors", "An email address has one @ and no spaces.")
     )
     |> validate_length(:email,

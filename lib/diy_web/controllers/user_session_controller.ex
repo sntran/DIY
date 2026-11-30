@@ -11,7 +11,7 @@ defmodule DIYWeb.UserSessionController do
   alias DIYWeb.UserAuth
 
   @doc "Signs in with the token of a link."
-  def create(conn, %{"user" => %{"token" => token} = params}) do
+  def create(conn, %{"user" => %{"token" => token} = params}) when is_binary(token) do
     case Accounts.login_user_by_magic_link(token) do
       {:ok, {user, tokens}} ->
         UserAuth.disconnect_sessions(tokens)
@@ -28,6 +28,13 @@ defmodule DIYWeb.UserSessionController do
         )
         |> redirect(to: ~p"/users/log-in")
     end
+  end
+
+  # A form with no token: the same answer as a bad token.
+  def create(conn, _params) do
+    conn
+    |> put_flash(:error, gettext("This link ended, or it is not correct. Ask for a new link."))
+    |> redirect(to: ~p"/users/log-in")
   end
 
   @doc "Signs out."

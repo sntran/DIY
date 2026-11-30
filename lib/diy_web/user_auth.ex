@@ -4,9 +4,15 @@ defmodule DIYWeb.UserAuth do
 
   - The cookie of the session (`_diy_key`) has the token of the session.
   - With "Stay signed in", the cookie `_diy_remember_me` has it too, for
-    14 days. A token of more than 7 days gets a new token at the next
-    request, and the old token goes. So the session ends 14 days after
-    the last visit.
+    14 days. A token of more than 1 day gets a new token at the next
+    request, and the old token goes. So the session ends 13 to 14 days
+    after the last visit.
+  - A new token always takes the place of the old token of the browser,
+    and the old token goes: a sign-out ends all the sessions of the
+    browser.
+  - The open pages of an account listen to one topic
+    (`users_sessions:ID`). A sign-out closes them all; a page of a
+    session that still has its token opens again at once.
   - A LiveView gets `:current_scope` (`on_mount/4`): the scope of the
     person, or nil.
   - The links of the emails start with the address of the app
@@ -29,7 +35,7 @@ defmodule DIYWeb.UserAuth do
   ]
 
   # A session token of this age gets a new token at the next request.
-  @reissue_days 7
+  @reissue_days 1
 
   # The pages to sign in and of the account. They are plain paths: the
   # check of a verified path runs when the module compiles, and the count
@@ -82,7 +88,8 @@ defmodule DIYWeb.UserAuth do
          {user, inserted_at} <- Accounts.get_user_by_session_token(token) do
       conn
       |> assign(:current_scope, Scope.for_user(user))
-      |> reissue(user, token, inserted_at)
+      |> put_topic(user.id)
+      |> reissue(user, inserted_at)
     else
       nil -> assign(conn, :current_scope, nil)
     end
@@ -95,44 +102,50 @@ defmodule DIYWeb.UserAuth do
       conn = fetch_cookies(conn, signed: [@remember_me_cookie])
 
       if token = conn.cookies[@remember_me_cookie],
-        do: {token, conn |> put_token_in_session(token) |> put_session(:user_remember_me, true)}
+        do:
+          {token, conn |> put_session(:user_token, token) |> put_session(:user_remember_me, true)}
     end
   end
 
-  # The new token takes the place of the old one: the old token goes, so
-  # a sign-out ends the session.
-  defp reissue(conn, user, token, inserted_at) do
-    if DateTime.diff(DateTime.utc_now(:second), inserted_at, :day) >= @reissue_days do
-      conn = create_or_extend_session(conn, user, %{})
-      Accounts.delete_user_session_token(token)
-      conn
-    else
-      conn
-    end
+  defp reissue(conn, user, inserted_at) do
+    if DateTime.diff(DateTime.utc_now(:second), inserted_at, :day) >= @reissue_days,
+      do: create_or_extend_session(conn, user, %{}),
+      else: conn
   end
 
   # A new token in the session, and in the cookie "remember me" when the
   # person asks for it. A new sign-in starts a new session, with no data
   # of the old one: so a session that a different person made cannot
   # become the session of the account.
+  #
+  # The old token of the browser goes. When the person changes, the open
+  # pages of the person before close. "Stay signed in" stays only for the
+  # same person.
   defp create_or_extend_session(conn, user, params) do
+    old_token = get_session(conn, :user_token)
+    old_topic = get_session(conn, :live_socket_id)
+    same? = same_user?(conn, user)
+    remember_me = same? and get_session(conn, :user_remember_me) == true
     token = Accounts.generate_user_session_token(user)
-    remember_me = get_session(conn, :user_remember_me)
+
+    if old_token, do: Accounts.delete_user_session_token(old_token)
+    if old_topic && !same?, do: DIYWeb.Endpoint.broadcast(old_topic, "disconnect", %{})
 
     conn
-    |> renew_session(user)
-    |> put_token_in_session(token)
+    |> renew_session(same?)
+    |> put_session(:user_token, token)
+    |> put_topic(user.id)
     |> remember(token, params, remember_me)
   end
 
+  defp same_user?(conn, user),
+    do: match?(%Scope{user: %{id: id}} when id == user.id, conn.assigns[:current_scope])
+
   # The same person keeps the session: the open tabs keep their token of
   # forgery.
-  defp renew_session(conn, user)
-       when is_struct(conn.assigns.current_scope, Scope) and
-              conn.assigns.current_scope.user.id == user.id,
-       do: conn
+  defp renew_session(conn, true), do: conn
 
-  defp renew_session(conn, _user) do
+  defp renew_session(conn, _same?) do
     delete_csrf_token()
 
     conn
@@ -152,20 +165,28 @@ defmodule DIYWeb.UserAuth do
     |> put_resp_cookie(@remember_me_cookie, token, @remember_me_options)
   end
 
-  defp put_token_in_session(conn, token) do
-    conn
-    |> put_session(:user_token, token)
-    |> put_session(:live_socket_id, topic(token))
+  # The topic of the open pages of the account (`live_socket_id`). The
+  # session changes only when the topic changes.
+  defp put_topic(conn, user_id) do
+    topic = topic(user_id)
+
+    if get_session(conn, :live_socket_id) == topic,
+      do: conn,
+      else: put_session(conn, :live_socket_id, topic)
   end
 
-  @doc "Closes the open pages of the sessions of these tokens."
+  @doc """
+  Closes the open pages of the accounts of these tokens. A page of a
+  session that still has its token opens again at once.
+  """
   def disconnect_sessions(tokens) do
-    Enum.each(tokens, fn %{token: token} ->
-      DIYWeb.Endpoint.broadcast(topic(token), "disconnect", %{})
-    end)
+    tokens
+    |> Enum.map(& &1.user_id)
+    |> Enum.uniq()
+    |> Enum.each(&DIYWeb.Endpoint.broadcast(topic(&1), "disconnect", %{}))
   end
 
-  defp topic(token), do: "users_sessions:#{Base.url_encode64(token)}"
+  defp topic(user_id), do: "users_sessions:#{user_id}"
 
   @doc """
   The hooks of a LiveView:

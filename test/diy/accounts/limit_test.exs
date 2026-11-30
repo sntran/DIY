@@ -27,6 +27,26 @@ defmodule DIY.Accounts.LimitTest do
     assert Limit.email("y@example.com", "ip999", @day) == {:error, :many}
   end
 
+  test "a refused try adds no row: the table grows only with the emails that go" do
+    for n <- 1..20, do: :ok = Limit.email("#{n}@example.com", "ip1", @day)
+    rows = :ets.info(Limit, :size)
+
+    for n <- 1..1_000, do: {:error, :many} = Limit.email("other#{n}@example.com", "ip1", @day)
+    assert :ets.info(Limit, :size) == rows
+
+    # A refused try of the limit of all the persons adds no row either.
+    for n <- 1..480, do: :ok = Limit.email("#{n}@example.com", "ip#{n + 1}", @day)
+    rows = :ets.info(Limit, :size)
+    for n <- 1..100, do: {:error, :many} = Limit.email("new#{n}@example.com", "new#{n}", @day)
+    assert :ets.info(Limit, :size) == rows
+  end
+
+  test "a new day deletes the counts of the days before" do
+    :ok = Limit.email("a@example.com", "ip1", @day)
+    :ok = Limit.email("a@example.com", "ip1", Date.add(@day, 1))
+    refute :ets.match_object(Limit, {{:_, :_, Date.to_gregorian_days(@day)}, :_}) != []
+  end
+
   test "with no IP address, nothing goes" do
     assert Limit.email("a@example.com", nil, @day) == {:error, :many}
   end

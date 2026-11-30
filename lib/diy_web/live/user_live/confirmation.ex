@@ -24,7 +24,11 @@ defmodule DIYWeb.UserLive.Confirmation do
         <p class="text-sm">{@user.email}</p>
         <.form for={@form} id="confirm-form" action={~p"/users/log-in"} class="space-y-2">
           <input type="hidden" name={@form[:token].name} value={@form[:token].value} />
-          <label :if={!@current_scope} class="flex items-center gap-2 text-sm">
+          <%!-- A different person on this browser gets the box too. --%>
+          <label
+            :if={!(@current_scope && @current_scope.user.id == @user.id)}
+            class="flex items-center gap-2 text-sm"
+          >
             <input
               type="checkbox"
               name={@form[:remember_me].name}

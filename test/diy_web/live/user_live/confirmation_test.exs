@@ -47,10 +47,16 @@ defmodule DIYWeb.UserLive.ConfirmationTest do
     assert get_session(conn, :user_token)
   end
 
-  test "a person who is signed in gets no box to stay signed in", %{conn: conn} do
+  test "the same person who is signed in gets no box to stay signed in; a different person gets it",
+       %{conn: conn} do
     user = user_fixture()
-    {:ok, _view, html} = conn |> log_in_user(user) |> live(~p"/users/log-in/#{token(user)}")
+    conn = log_in_user(conn, user)
+    {:ok, _view, html} = live(conn, ~p"/users/log-in/#{token(user)}")
     refute html =~ "Stay signed in"
+
+    other = user_fixture()
+    {:ok, _view, html} = live(conn, ~p"/users/log-in/#{token(other)}")
+    assert html =~ "Stay signed in"
   end
 
   test "a bad token goes to the page to sign in", %{conn: conn} do

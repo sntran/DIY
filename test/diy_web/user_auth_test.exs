@@ -26,7 +26,7 @@ defmodule DIYWeb.UserAuthTest do
     test "stores the user token in the session", %{conn: conn, user: user} do
       conn = UserAuth.log_in_user(conn, user)
       assert token = get_session(conn, :user_token)
-      assert get_session(conn, :live_socket_id) == "users_sessions:#{Base.url_encode64(token)}"
+      assert get_session(conn, :live_socket_id) == "users_sessions:#{user.id}"
       assert redirected_to(conn) == ~p"/users/settings"
       assert Accounts.get_user_by_session_token(token)
     end
@@ -96,7 +96,10 @@ defmodule DIYWeb.UserAuthTest do
       assert redirected_to(conn) == ~p"/users/settings"
     end
 
-    test "writes a cookie if remember_me was set in previous session", %{conn: conn, user: user} do
+    test "writes a cookie if the same person had remember_me in the session", %{
+      conn: conn,
+      user: user
+    } do
       conn = conn |> fetch_cookies() |> UserAuth.log_in_user(user, %{"remember_me" => "true"})
       assert get_session(conn, :user_token) == conn.cookies[@remember_me_cookie]
       assert get_session(conn, :user_remember_me) == true
@@ -107,15 +110,52 @@ defmodule DIYWeb.UserAuthTest do
         |> Map.replace!(:secret_key_base, DIYWeb.Endpoint.config(:secret_key_base))
         |> fetch_cookies()
         |> init_test_session(%{user_remember_me: true})
+        |> assign(:current_scope, Scope.for_user(user))
 
-      # the conn is already logged in and has the remember_me cookie set,
-      # now we log in again and even without explicitly setting remember_me,
-      # the cookie should be set again
+      # The same person signs in again with no remember_me: the cookie is
+      # set again.
       conn = conn |> UserAuth.log_in_user(user, %{})
       assert %{value: signed_token, max_age: max_age} = conn.resp_cookies[@remember_me_cookie]
       assert signed_token != get_session(conn, :user_token)
       assert max_age == @remember_me_cookie_max_age
       assert get_session(conn, :user_remember_me) == true
+    end
+
+    test "a different person does not get the remember_me of the person before, whose pages close",
+         %{conn: conn, user: user} do
+      other = user_fixture()
+      old_token = Accounts.generate_user_session_token(other)
+      DIYWeb.Endpoint.subscribe("users_sessions:#{other.id}")
+
+      conn =
+        conn
+        |> put_session(:user_token, old_token)
+        |> put_session(:user_remember_me, true)
+        |> put_session(:live_socket_id, "users_sessions:#{other.id}")
+        |> assign(:current_scope, Scope.for_user(other))
+        |> fetch_cookies()
+        |> UserAuth.log_in_user(user, %{})
+
+      refute conn.resp_cookies[@remember_me_cookie]
+      refute get_session(conn, :user_remember_me)
+      refute Accounts.get_user_by_session_token(old_token)
+      assert_receive %Phoenix.Socket.Broadcast{event: "disconnect"}
+    end
+
+    test "a new sign-in of the same person ends the old token of the browser", %{
+      conn: conn,
+      user: user
+    } do
+      old_token = Accounts.generate_user_session_token(user)
+
+      conn =
+        conn
+        |> put_session(:user_token, old_token)
+        |> assign(:current_scope, Scope.for_user(user))
+        |> UserAuth.log_in_user(user)
+
+      refute Accounts.get_user_by_session_token(old_token)
+      assert Accounts.get_user_by_session_token(get_session(conn, :user_token))
     end
   end
 
@@ -185,8 +225,7 @@ defmodule DIYWeb.UserAuthTest do
       assert get_session(conn, :user_token) == user_token
       assert get_session(conn, :user_remember_me)
 
-      assert get_session(conn, :live_socket_id) ==
-               "users_sessions:#{Base.url_encode64(user_token)}"
+      assert get_session(conn, :live_socket_id) == "users_sessions:#{user.id}"
     end
 
     test "does not authenticate if data is missing", %{conn: conn, user: user} do
@@ -363,24 +402,21 @@ defmodule DIYWeb.UserAuthTest do
   end
 
   describe "disconnect_sessions/1" do
-    test "broadcasts disconnect messages for each token" do
-      tokens = [%{token: "token1"}, %{token: "token2"}]
+    test "broadcasts one disconnect message for each account of the tokens" do
+      tokens = [
+        %{token: "token1", user_id: 1},
+        %{token: "token2", user_id: 1},
+        %{token: "t", user_id: 2}
+      ]
 
-      for %{token: token} <- tokens do
-        DIYWeb.Endpoint.subscribe("users_sessions:#{Base.url_encode64(token)}")
-      end
+      DIYWeb.Endpoint.subscribe("users_sessions:1")
+      DIYWeb.Endpoint.subscribe("users_sessions:2")
 
       UserAuth.disconnect_sessions(tokens)
 
-      assert_receive %Phoenix.Socket.Broadcast{
-        event: "disconnect",
-        topic: "users_sessions:dG9rZW4x"
-      }
-
-      assert_receive %Phoenix.Socket.Broadcast{
-        event: "disconnect",
-        topic: "users_sessions:dG9rZW4y"
-      }
+      assert_receive %Phoenix.Socket.Broadcast{event: "disconnect", topic: "users_sessions:1"}
+      assert_receive %Phoenix.Socket.Broadcast{event: "disconnect", topic: "users_sessions:2"}
+      refute_receive %Phoenix.Socket.Broadcast{event: "disconnect", topic: "users_sessions:1"}
     end
   end
 end

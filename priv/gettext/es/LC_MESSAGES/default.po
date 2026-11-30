@@ -1340,7 +1340,7 @@ msgstr "Correo electrónico"
 msgid "If you have no account, the link makes one. The link ends in 15 minutes."
 msgstr "Si no tiene una cuenta, el enlace crea una. El enlace vence en 15 minutos."
 
-#: lib/diy_web/live/user_live/confirmation.ex:39
+#: lib/diy_web/live/user_live/confirmation.ex:43
 #, elixir-autogen, elixir-format
 msgid "Make my account and sign in"
 msgstr "Crear mi cuenta e iniciar sesión"
@@ -1397,7 +1397,7 @@ msgstr "Enviarme un enlace"
 
 #: lib/diy_web/components/layouts.ex:52
 #: lib/diy_web/live/user_live/confirmation.ex:22
-#: lib/diy_web/live/user_live/confirmation.ex:38
+#: lib/diy_web/live/user_live/confirmation.ex:42
 #: lib/diy_web/live/user_live/login.ex:24
 #, elixir-autogen, elixir-format
 msgid "Sign in"
@@ -1409,7 +1409,7 @@ msgstr "Iniciar sesión"
 msgid "Sign in again"
 msgstr "Iniciar sesión de nuevo"
 
-#: lib/diy_web/controllers/user_session_controller.ex:56
+#: lib/diy_web/controllers/user_session_controller.ex:63
 #, elixir-autogen, elixir-format
 msgid "Sign in again to delete your account."
 msgstr "Inicie sesión de nuevo para borrar su cuenta."
@@ -1419,8 +1419,8 @@ msgstr "Inicie sesión de nuevo para borrar su cuenta."
 msgid "Sign in to Small Steps Home"
 msgstr "Inicie sesión en Small Steps Home"
 
-#: lib/diy_web/user_auth.ex:189
-#: lib/diy_web/user_auth.ex:211
+#: lib/diy_web/user_auth.ex:210
+#: lib/diy_web/user_auth.ex:232
 #, elixir-autogen, elixir-format
 msgid "Sign in to see this page."
 msgstr "Inicie sesión para ver esta página."
@@ -1430,7 +1430,7 @@ msgstr "Inicie sesión para ver esta página."
 msgid "Sign out"
 msgstr "Cerrar sesión"
 
-#: lib/diy_web/live/user_live/confirmation.ex:34
+#: lib/diy_web/live/user_live/confirmation.ex:38
 #, elixir-autogen, elixir-format
 msgid "Stay signed in on this device for 14 days"
 msgstr "Mantener la sesión en este dispositivo por 14 días"
@@ -1441,13 +1441,13 @@ msgid "The app cannot save the house now. Try again later."
 msgstr "La aplicación no puede guardar la casa ahora. Inténtelo más tarde."
 
 #: lib/diy_web/live/user_live/login.ex:95
-#: lib/diy_web/live/user_live/settings.ex:197
+#: lib/diy_web/live/user_live/settings.ex:204
 #, elixir-autogen, elixir-format
 msgid "The app cannot send the email now. Try again later."
 msgstr "La aplicación no puede enviar el correo ahora. Inténtelo más tarde."
 
 #: lib/diy_web/live/user_live/login.ex:90
-#: lib/diy_web/live/user_live/settings.ex:189
+#: lib/diy_web/live/user_live/settings.ex:196
 #, elixir-autogen, elixir-format
 msgid "The app sent too many emails today. Try again tomorrow."
 msgstr "La aplicación envió demasiados correos hoy. Inténtelo mañana."
@@ -1468,7 +1468,8 @@ msgid "The link ends in 7 days. If you did not ask for this change, do not open 
 msgstr "El enlace vence en 7 días. Si no pidió este cambio, no abra el enlace."
 
 #: lib/diy_web/controllers/user_session_controller.ex:27
-#: lib/diy_web/live/user_live/confirmation.ex:54
+#: lib/diy_web/controllers/user_session_controller.ex:36
+#: lib/diy_web/live/user_live/confirmation.ex:58
 #: lib/diy_web/live/user_live/settings.ex:117
 #, elixir-autogen, elixir-format
 msgid "This link ended, or it is not correct. Ask for a new link."
@@ -1479,7 +1480,7 @@ msgstr "Este enlace venció o no es correcto. Pida un enlace nuevo."
 msgid "We sent a link to %{email}. Open the link to sign in."
 msgstr "Enviamos un enlace a %{email}. Abra el enlace para iniciar sesión."
 
-#: lib/diy_web/live/user_live/settings.ex:172
+#: lib/diy_web/live/user_live/settings.ex:179
 #, elixir-autogen, elixir-format
 msgid "We sent a link to the new address. Open it to change the address."
 msgstr "Enviamos un enlace al nuevo correo. Ábralo para cambiar el correo."
@@ -1494,7 +1495,7 @@ msgstr "Inició sesión como %{email}."
 msgid "You are signed in."
 msgstr "Inició sesión."
 
-#: lib/diy_web/controllers/user_session_controller.ex:36
+#: lib/diy_web/controllers/user_session_controller.ex:43
 #, elixir-autogen, elixir-format
 msgid "You are signed out."
 msgstr "Cerró sesión."
@@ -1511,7 +1512,7 @@ msgstr "No tiene casas guardadas. Para guardar una casa, abra la página Casa, h
 msgid "Your account"
 msgstr "Su cuenta"
 
-#: lib/diy_web/controllers/user_session_controller.ex:52
+#: lib/diy_web/controllers/user_session_controller.ex:59
 #, elixir-autogen, elixir-format
 msgid "Your account and its saved houses are deleted."
 msgstr "Su cuenta y sus casas guardadas están borradas."
@@ -1561,7 +1562,7 @@ msgstr "Inicie sesión para guardar esta casa."
 msgid "Then you need no link to open it again."
 msgstr "Así no necesita un enlace para abrirla de nuevo."
 
-#: lib/diy_web/live/user_live/settings.ex:181
+#: lib/diy_web/live/user_live/settings.ex:188
 #, elixir-autogen, elixir-format
 msgid "Sign in again to change your email address."
 msgstr "Inicie sesión de nuevo para cambiar su correo."
@@ -1575,11 +1576,6 @@ msgstr "El enlace vence en 15 minutos. Si no pidió una cuenta, no abra el enlac
 #, elixir-autogen, elixir-format
 msgid "When nobody opens the link of a new account, the app deletes the email address after 15 minutes."
 msgstr "Si nadie abre el enlace de una cuenta nueva, la aplicación borra el correo después de 15 minutos."
-
-#: lib/diy_web/controllers/about_html.ex:110
-#, elixir-autogen, elixir-format
-msgid "When you stay signed in, it sets a cookie that ends 14 days after your last visit."
-msgstr "Si mantiene la sesión, pone una cookie que vence 14 días después de su última visita."
 
 #: lib/diy_web/controllers/about_html.ex:58
 #, elixir-autogen, elixir-format
@@ -1596,3 +1592,8 @@ msgstr "La aplicación borra su correo y sus casas guardadas."
 #, elixir-autogen, elixir-format
 msgid "To change your email address, or to delete your account, sign in again."
 msgstr "Para cambiar su correo o para borrar su cuenta, inicie sesión de nuevo."
+
+#: lib/diy_web/controllers/about_html.ex:110
+#, elixir-autogen, elixir-format
+msgid "When you stay signed in, it sets a cookie that ends about 14 days after your last visit."
+msgstr "Si mantiene la sesión, pone una cookie que vence unos 14 días después de su última visita."

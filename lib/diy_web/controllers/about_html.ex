@@ -108,7 +108,7 @@ defmodule DIYWeb.AboutHTML do
                 "The app runs on Cloudflare. It sets a cookie for the safety of its forms, and a cookie for the language that you choose."
               )}
               {gettext(
-                "When you stay signed in, it sets a cookie that ends 14 days after your last visit."
+                "When you stay signed in, it sets a cookie that ends about 14 days after your last visit."
               )}
             </li>
           </ul>

@@ -11,12 +11,12 @@
 msgid ""
 msgstr ""
 
-#: lib/diy/accounts/user.ex:50
+#: lib/diy/accounts/user.ex:51
 #, elixir-autogen, elixir-format
 msgid "An account has this email address."
 msgstr ""
 
-#: lib/diy/accounts/user.ex:38
+#: lib/diy/accounts/user.ex:39
 #, elixir-autogen, elixir-format
 msgid "An email address has one @ and no spaces."
 msgstr ""
@@ -27,12 +27,12 @@ msgstr ""
 msgid "The house is not complete."
 msgstr ""
 
-#: lib/diy/accounts/user.ex:42
+#: lib/diy/accounts/user.ex:43
 #, elixir-autogen, elixir-format
 msgid "This email address is too long."
 msgstr ""
 
-#: lib/diy/accounts/user.ex:59
+#: lib/diy/accounts/user.ex:60
 #, elixir-autogen, elixir-format
 msgid "This is your email address now."
 msgstr ""
@@ -42,7 +42,7 @@ msgstr ""
 msgid "Type a name."
 msgstr ""
 
-#: lib/diy/accounts/user.ex:36
+#: lib/diy/accounts/user.ex:37
 #, elixir-autogen, elixir-format
 msgid "Type your email address."
 msgstr ""

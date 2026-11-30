@@ -1338,7 +1338,7 @@ msgstr "Địa chỉ email"
 msgid "If you have no account, the link makes one. The link ends in 15 minutes."
 msgstr "Nếu bạn chưa có tài khoản, liên kết sẽ tạo một tài khoản. Liên kết hết hạn sau 15 phút."
 
-#: lib/diy_web/live/user_live/confirmation.ex:39
+#: lib/diy_web/live/user_live/confirmation.ex:43
 #, elixir-autogen, elixir-format
 msgid "Make my account and sign in"
 msgstr "Tạo tài khoản và đăng nhập"
@@ -1395,7 +1395,7 @@ msgstr "Gửi cho tôi một liên kết"
 
 #: lib/diy_web/components/layouts.ex:52
 #: lib/diy_web/live/user_live/confirmation.ex:22
-#: lib/diy_web/live/user_live/confirmation.ex:38
+#: lib/diy_web/live/user_live/confirmation.ex:42
 #: lib/diy_web/live/user_live/login.ex:24
 #, elixir-autogen, elixir-format
 msgid "Sign in"
@@ -1407,7 +1407,7 @@ msgstr "Đăng nhập"
 msgid "Sign in again"
 msgstr "Đăng nhập lại"
 
-#: lib/diy_web/controllers/user_session_controller.ex:56
+#: lib/diy_web/controllers/user_session_controller.ex:63
 #, elixir-autogen, elixir-format
 msgid "Sign in again to delete your account."
 msgstr "Hãy đăng nhập lại để xóa tài khoản."
@@ -1417,8 +1417,8 @@ msgstr "Hãy đăng nhập lại để xóa tài khoản."
 msgid "Sign in to Small Steps Home"
 msgstr "Đăng nhập vào Small Steps Home"
 
-#: lib/diy_web/user_auth.ex:189
-#: lib/diy_web/user_auth.ex:211
+#: lib/diy_web/user_auth.ex:210
+#: lib/diy_web/user_auth.ex:232
 #, elixir-autogen, elixir-format
 msgid "Sign in to see this page."
 msgstr "Hãy đăng nhập để xem trang này."
@@ -1428,7 +1428,7 @@ msgstr "Hãy đăng nhập để xem trang này."
 msgid "Sign out"
 msgstr "Đăng xuất"
 
-#: lib/diy_web/live/user_live/confirmation.ex:34
+#: lib/diy_web/live/user_live/confirmation.ex:38
 #, elixir-autogen, elixir-format
 msgid "Stay signed in on this device for 14 days"
 msgstr "Giữ đăng nhập trên thiết bị này trong 14 ngày"
@@ -1439,13 +1439,13 @@ msgid "The app cannot save the house now. Try again later."
 msgstr "Ứng dụng chưa thể lưu ngôi nhà lúc này. Hãy thử lại sau."
 
 #: lib/diy_web/live/user_live/login.ex:95
-#: lib/diy_web/live/user_live/settings.ex:197
+#: lib/diy_web/live/user_live/settings.ex:204
 #, elixir-autogen, elixir-format
 msgid "The app cannot send the email now. Try again later."
 msgstr "Ứng dụng chưa thể gửi email lúc này. Hãy thử lại sau."
 
 #: lib/diy_web/live/user_live/login.ex:90
-#: lib/diy_web/live/user_live/settings.ex:189
+#: lib/diy_web/live/user_live/settings.ex:196
 #, elixir-autogen, elixir-format
 msgid "The app sent too many emails today. Try again tomorrow."
 msgstr "Hôm nay ứng dụng đã gửi quá nhiều email. Hãy thử lại vào ngày mai."
@@ -1466,7 +1466,8 @@ msgid "The link ends in 7 days. If you did not ask for this change, do not open 
 msgstr "Liên kết hết hạn sau 7 ngày. Nếu bạn không yêu cầu thay đổi này, đừng mở liên kết."
 
 #: lib/diy_web/controllers/user_session_controller.ex:27
-#: lib/diy_web/live/user_live/confirmation.ex:54
+#: lib/diy_web/controllers/user_session_controller.ex:36
+#: lib/diy_web/live/user_live/confirmation.ex:58
 #: lib/diy_web/live/user_live/settings.ex:117
 #, elixir-autogen, elixir-format
 msgid "This link ended, or it is not correct. Ask for a new link."
@@ -1477,7 +1478,7 @@ msgstr "Liên kết này đã hết hạn hoặc không đúng. Hãy yêu cầu 
 msgid "We sent a link to %{email}. Open the link to sign in."
 msgstr "Chúng tôi đã gửi một liên kết đến %{email}. Hãy mở liên kết để đăng nhập."
 
-#: lib/diy_web/live/user_live/settings.ex:172
+#: lib/diy_web/live/user_live/settings.ex:179
 #, elixir-autogen, elixir-format
 msgid "We sent a link to the new address. Open it to change the address."
 msgstr "Chúng tôi đã gửi một liên kết đến địa chỉ mới. Hãy mở nó để đổi địa chỉ."
@@ -1492,7 +1493,7 @@ msgstr "Bạn đang đăng nhập với %{email}."
 msgid "You are signed in."
 msgstr "Bạn đã đăng nhập."
 
-#: lib/diy_web/controllers/user_session_controller.ex:36
+#: lib/diy_web/controllers/user_session_controller.ex:43
 #, elixir-autogen, elixir-format
 msgid "You are signed out."
 msgstr "Bạn đã đăng xuất."
@@ -1509,7 +1510,7 @@ msgstr "Bạn chưa lưu ngôi nhà nào. Để lưu một ngôi nhà, hãy mở
 msgid "Your account"
 msgstr "Tài khoản của bạn"
 
-#: lib/diy_web/controllers/user_session_controller.ex:52
+#: lib/diy_web/controllers/user_session_controller.ex:59
 #, elixir-autogen, elixir-format
 msgid "Your account and its saved houses are deleted."
 msgstr "Tài khoản và các ngôi nhà đã lưu đã bị xóa."
@@ -1559,7 +1560,7 @@ msgstr "Đăng nhập để lưu ngôi nhà này."
 msgid "Then you need no link to open it again."
 msgstr "Khi đó bạn không cần liên kết để mở lại."
 
-#: lib/diy_web/live/user_live/settings.ex:181
+#: lib/diy_web/live/user_live/settings.ex:188
 #, elixir-autogen, elixir-format
 msgid "Sign in again to change your email address."
 msgstr "Hãy đăng nhập lại để đổi địa chỉ email."
@@ -1573,11 +1574,6 @@ msgstr "Liên kết hết hạn sau 15 phút. Nếu bạn không yêu cầu tài
 #, elixir-autogen, elixir-format
 msgid "When nobody opens the link of a new account, the app deletes the email address after 15 minutes."
 msgstr "Nếu không ai mở liên kết của tài khoản mới, ứng dụng sẽ xóa địa chỉ email sau 15 phút."
-
-#: lib/diy_web/controllers/about_html.ex:110
-#, elixir-autogen, elixir-format
-msgid "When you stay signed in, it sets a cookie that ends 14 days after your last visit."
-msgstr "Khi bạn giữ đăng nhập, ứng dụng đặt một cookie hết hạn 14 ngày sau lần truy cập cuối."
 
 #: lib/diy_web/controllers/about_html.ex:58
 #, elixir-autogen, elixir-format
@@ -1594,3 +1590,8 @@ msgstr "Ứng dụng sẽ xóa địa chỉ email và các ngôi nhà đã lưu 
 #, elixir-autogen, elixir-format
 msgid "To change your email address, or to delete your account, sign in again."
 msgstr "Để đổi địa chỉ email hoặc để xóa tài khoản, hãy đăng nhập lại."
+
+#: lib/diy_web/controllers/about_html.ex:110
+#, elixir-autogen, elixir-format
+msgid "When you stay signed in, it sets a cookie that ends about 14 days after your last visit."
+msgstr "Khi bạn giữ đăng nhập, ứng dụng đặt một cookie hết hạn khoảng 14 ngày sau lần truy cập cuối."

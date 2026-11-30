@@ -11,12 +11,12 @@ msgstr ""
 "Language: es\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: lib/diy/accounts/user.ex:50
+#: lib/diy/accounts/user.ex:51
 #, elixir-autogen, elixir-format
 msgid "An account has this email address."
 msgstr "Una cuenta ya tiene este correo."
 
-#: lib/diy/accounts/user.ex:38
+#: lib/diy/accounts/user.ex:39
 #, elixir-autogen, elixir-format
 msgid "An email address has one @ and no spaces."
 msgstr "Un correo tiene una @ y no tiene espacios."
@@ -27,12 +27,12 @@ msgstr "Un correo tiene una @ y no tiene espacios."
 msgid "The house is not complete."
 msgstr "La casa no está completa."
 
-#: lib/diy/accounts/user.ex:42
+#: lib/diy/accounts/user.ex:43
 #, elixir-autogen, elixir-format
 msgid "This email address is too long."
 msgstr "Este correo es demasiado largo."
 
-#: lib/diy/accounts/user.ex:59
+#: lib/diy/accounts/user.ex:60
 #, elixir-autogen, elixir-format
 msgid "This is your email address now."
 msgstr "Este ya es su correo."
@@ -42,7 +42,7 @@ msgstr "Este ya es su correo."
 msgid "Type a name."
 msgstr "Escriba un nombre."
 
-#: lib/diy/accounts/user.ex:36
+#: lib/diy/accounts/user.ex:37
 #, elixir-autogen, elixir-format
 msgid "Type your email address."
 msgstr "Escriba su correo electrónico."

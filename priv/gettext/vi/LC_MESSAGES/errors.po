@@ -11,12 +11,12 @@ msgstr ""
 "Language: vi\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: lib/diy/accounts/user.ex:50
+#: lib/diy/accounts/user.ex:51
 #, elixir-autogen, elixir-format
 msgid "An account has this email address."
 msgstr "Đã có tài khoản dùng địa chỉ email này."
 
-#: lib/diy/accounts/user.ex:38
+#: lib/diy/accounts/user.ex:39
 #, elixir-autogen, elixir-format
 msgid "An email address has one @ and no spaces."
 msgstr "Địa chỉ email có một dấu @ và không có khoảng trắng."
@@ -27,12 +27,12 @@ msgstr "Địa chỉ email có một dấu @ và không có khoảng trắng."
 msgid "The house is not complete."
 msgstr "Ngôi nhà chưa đầy đủ."
 
-#: lib/diy/accounts/user.ex:42
+#: lib/diy/accounts/user.ex:43
 #, elixir-autogen, elixir-format
 msgid "This email address is too long."
 msgstr "Địa chỉ email này quá dài."
 
-#: lib/diy/accounts/user.ex:59
+#: lib/diy/accounts/user.ex:60
 #, elixir-autogen, elixir-format
 msgid "This is your email address now."
 msgstr "Đây đã là địa chỉ email của bạn."
@@ -42,7 +42,7 @@ msgstr "Đây đã là địa chỉ email của bạn."
 msgid "Type a name."
 msgstr "Hãy nhập tên."
 
-#: lib/diy/accounts/user.ex:36
+#: lib/diy/accounts/user.ex:37
 #, elixir-autogen, elixir-format
 msgid "Type your email address."
 msgstr "Hãy nhập địa chỉ email."

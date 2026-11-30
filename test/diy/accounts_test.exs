@@ -29,6 +29,11 @@ defmodule DIY.AccountsTest do
 
       {:error, changeset} = Accounts.user_for_email(String.duplicate("db", 100))
       assert "This email address is too long." in errors_on(changeset).email
+
+      # A line end inside is not an address; spaces at the ends go.
+      {:error, changeset} = Accounts.user_for_email("a@b.com\nx")
+      assert errors_on(changeset).email == ["An email address has one @ and no spaces."]
+      assert {:ok, %User{email: "c@d.com"}} = Accounts.user_for_email(" c@d.com\n")
     end
 
     test "an address with an account gives that account, in any case of the letters" do
@@ -230,13 +235,22 @@ defmodule DIY.AccountsTest do
     test "confirms the account and deletes all its tokens" do
       user = unconfirmed_user_fixture()
       refute user.confirmed_at
-      {encoded_token, hashed_token} = generate_user_magic_link_token(user)
+      # An older link, and the link that the person opens.
+      {_older, older_hash} = generate_user_magic_link_token(user)
+      {encoded_token, _hashed_token} = generate_user_magic_link_token(user)
 
-      assert {:ok, {user, [%{token: ^hashed_token}]}} =
+      assert {:ok, {user, [%{token: ^older_hash}]}} =
                Accounts.login_user_by_magic_link(encoded_token)
 
       assert user.confirmed_at
       refute Repo.get_by(UserToken, user_id: user.id)
+    end
+
+    test "the link of a new account works once" do
+      user = unconfirmed_user_fixture()
+      {encoded_token, _hashed_token} = generate_user_magic_link_token(user)
+      assert {:ok, _} = Accounts.login_user_by_magic_link(encoded_token)
+      assert {:error, :not_found} = Accounts.login_user_by_magic_link(encoded_token)
     end
 
     test "signs in a confirmed account once, and gives no token to disconnect" do
@@ -296,7 +310,7 @@ defmodule DIY.AccountsTest do
       # An account of 20 minutes with a new link stays: the link still works.
       generate_user_magic_link_token(waiting)
 
-      {:ok, _user} = Accounts.user_for_email(unique_user_email())
+      assert Accounts.delete_unconfirmed() == 1
 
       refute Repo.get(User, old.id)
       refute Repo.get_by(UserToken, user_id: old.id)

@@ -160,6 +160,13 @@ defmodule DIYWeb.UserLive.Settings do
     user = socket.assigns.current_scope.user
     changeset = Accounts.change_user_email(user, params, validate_unique: false)
 
+    # The same address in other letters is the address of the account.
+    changeset =
+      if String.downcase(Ecto.Changeset.get_field(changeset, :email) || "") ==
+           String.downcase(user.email),
+         do: Ecto.Changeset.add_error(changeset, :email, "This is your email address now."),
+         else: changeset
+
     with {:valid, true} <- {:valid, changeset.valid?},
          {:sudo, true} <- {:sudo, Accounts.sudo_mode?(user)},
          new = Ecto.Changeset.apply_action!(changeset, :insert),

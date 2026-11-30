@@ -40,21 +40,39 @@ defmodule DIY.Accounts.Limit do
   def email(_email, nil, _today), do: {:error, :many}
 
   def email(email, address, today),
-    do: count([email_all: :all, email_to: hash(email), email_from: address], today)
+    do: count([email_all: :all, email_from: address, email_to: hash(email)], today)
 
-  # All the counts go up. When one is over its limit, all go down again.
+  # The counts go up one at a time: all the persons, the IP address, and
+  # then the email address. At the first count over its limit, the counts
+  # that went up go down again, and a row at 0 goes. So a refused try
+  # leaves no new row: the table grows only with the emails that go.
   defp count(keys, today) do
     day = Date.to_gregorian_days(today)
-    # The counts of the days before today go.
-    :ets.select_delete(__MODULE__, [{{{:_, :_, :"$1"}, :_}, [{:"/=", :"$1", day}], [true]}])
-    rows = for {kind, key} <- keys, do: {{kind, key, day}, @limits[kind]}
-    counts = for {row, max} <- rows, do: :ets.update_counter(__MODULE__, row, 1, {row, 0}) <= max
+    new_day(day)
+    take(for({kind, key} <- keys, do: {{kind, key, day}, @limits[kind]}), [])
+  end
 
-    if Enum.all?(counts) do
-      :ok
+  defp take([], _taken), do: :ok
+
+  defp take([{row, max} | rest], taken) do
+    if :ets.update_counter(__MODULE__, row, 1, {row, 0}) <= max do
+      take(rest, [row | taken])
     else
-      for {row, _max} <- rows, do: :ets.update_counter(__MODULE__, row, -1)
+      for row <- [row | taken] do
+        :ets.update_counter(__MODULE__, row, -1)
+        :ets.delete_object(__MODULE__, {row, 0})
+      end
+
       {:error, :many}
+    end
+  end
+
+  # On a new day, the counts of the days before go. Only the first count
+  # of a day reads all the table.
+  defp new_day(day) do
+    if :ets.lookup(__MODULE__, :day) != [{:day, day}] do
+      :ets.select_delete(__MODULE__, [{{{:_, :_, :"$1"}, :_}, [{:"/=", :"$1", day}], [true]}])
+      :ets.insert(__MODULE__, {:day, day})
     end
   end
 

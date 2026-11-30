@@ -39,6 +39,16 @@ defmodule DIYWeb.UserSessionControllerTest do
       assert signed_in?(conn)
     end
 
+    test "a form with no token, or a token that is not text, gets the same answer", %{conn: conn} do
+      for params <- [%{}, %{"user" => %{"token" => %{"a" => "b"}}}] do
+        conn = post(conn, ~p"/users/log-in", params)
+        assert redirected_to(conn) == ~p"/users/log-in"
+
+        assert Phoenix.Flash.get(conn.assigns.flash, :error) ==
+                 "This link ended, or it is not correct. Ask for a new link."
+      end
+    end
+
     test "a bad token goes back to the page to sign in", %{conn: conn} do
       conn = post(conn, ~p"/users/log-in", %{"user" => %{"token" => "invalid"}})
 

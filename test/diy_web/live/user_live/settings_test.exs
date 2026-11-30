@@ -90,6 +90,11 @@ defmodule DIYWeb.UserLive.SettingsTest do
       html = view |> element("#email-form") |> render_change(%{user: %{email: "with spaces"}})
       assert html =~ "An email address has one @ and no spaces."
 
+      html =
+        view |> form("#email-form", user: %{email: String.upcase(user.email)}) |> render_submit()
+
+      assert html =~ "This is your email address now."
+
       html = view |> form("#email-form", user: %{email: "bad"}) |> render_submit()
       assert html =~ "An email address has one @ and no spaces."
       assert_no_email_sent()

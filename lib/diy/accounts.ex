@@ -40,9 +40,9 @@ defmodule DIY.Accounts do
   new account, which its first link confirms. A bad address gives the
   changeset with the errors.
 
-  First the accounts that nobody confirmed go: an account with no
-  confirmed address, with no link of the last 15 minutes. So the app
-  does not keep the address of a person who did not ask for an account.
+  First the accounts that nobody confirmed go (`delete_unconfirmed/0`).
+  So the app does not keep the address of a person who did not ask for
+  an account.
   """
   def user_for_email(email) when is_binary(email) do
     delete_unconfirmed()
@@ -146,14 +146,11 @@ defmodule DIY.Accounts do
 
   defp login(found) do
     case found do
-      {%User{confirmed_at: nil} = user, _token} ->
-        confirm(user)
+      {%User{confirmed_at: nil} = user, token} ->
+        if take_token(token), do: confirm(user), else: {:error, :not_found}
 
-      # Two clicks of one link: only the request that deletes the token
-      # signs in.
       {user, token} ->
-        deleted = Repo.delete_all(from(t in UserToken, where: t.id == ^token.id))
-        if deleted == {1, nil}, do: {:ok, {user, []}}, else: {:error, :not_found}
+        if take_token(token), do: {:ok, {user, []}}, else: {:error, :not_found}
 
       nil ->
         {:error, :not_found}
@@ -222,10 +219,14 @@ defmodule DIY.Accounts do
     end
   end
 
-  # The accounts with no confirmed address and no link of the last 15
-  # minutes go: first their tokens, then the accounts. A stop between the
-  # two leaves an account with no token, which the next call deletes.
-  defp delete_unconfirmed do
+  @doc """
+  Deletes the accounts with no confirmed address and no link of the last
+  15 minutes: first their tokens, then the accounts. A stop between the
+  two leaves an account with no token, which the next call deletes.
+  `DIY.Accounts.Sweep` calls it each minute, and each new account and
+  each sign-in call it too. It gives the count of the accounts that went.
+  """
+  def delete_unconfirmed do
     minutes = UserToken.login_minutes()
 
     recent =
@@ -244,7 +245,8 @@ defmodule DIY.Accounts do
       )
 
     Repo.delete_all(from(t in UserToken, where: t.user_id in ^ids))
-    Repo.delete_all(from(u in User, where: u.id in ^ids))
+    {count, _} = Repo.delete_all(from(u in User, where: u.id in ^ids))
+    count
   end
 
   @doc "The most saved houses of one account."
@@ -256,9 +258,16 @@ defmodule DIY.Accounts do
     :ok
   end
 
-  # The first link of an account confirms it, and then all its tokens go:
-  # no session from before the confirmation stays. After a stop between
-  # the statements, the next link deletes them.
+  # Two clicks of one link: only the request that deletes the token signs
+  # in.
+  defp take_token(token),
+    do: Repo.delete_all(from(t in UserToken, where: t.id == ^token.id)) == {1, nil}
+
+  # The first link of an account confirms it (its token went first), and
+  # then all its other tokens go: no session from before the confirmation
+  # stays. After a stop between the statements, the account has its
+  # confirmation and some old tokens; a session token of before ends in
+  # 14 days, and an account with no confirmation cannot have one.
   defp confirm(user) do
     with {:ok, user} <- Repo.update(User.confirm_changeset(user)) do
       tokens = Repo.all_by(UserToken, user_id: user.id)
