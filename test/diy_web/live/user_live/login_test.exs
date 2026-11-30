@@ -52,6 +52,15 @@ defmodule DIYWeb.UserLive.LoginTest do
     end)
   end
 
+  test "an address with spaces at its ends gets the same answer as the address", %{conn: conn} do
+    user = user_fixture()
+    assert_email_sent()
+    {:ok, view, _html} = live(conn, ~p"/users/log-in")
+
+    assert ask(view, " " <> user.email) =~ "We sent a link to #{user.email}."
+    assert_email_sent(subject: "Sign in to Small Steps Home")
+  end
+
   test "a bad address shows the error, and sends nothing", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/users/log-in")
     assert ask(view, "not an address") =~ "An email address has one @ and no spaces."

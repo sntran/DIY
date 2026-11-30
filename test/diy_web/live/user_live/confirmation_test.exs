@@ -18,6 +18,7 @@ defmodule DIYWeb.UserLive.ConfirmationTest do
     token = token(user)
     {:ok, view, html} = live(conn, ~p"/users/log-in/#{token}")
     assert html =~ "Make your account"
+    assert html =~ "If this is not your email address, do not click"
     assert html =~ "Stay signed in on this device for 14 days"
     # The link alone does not confirm the account.
     refute Repo.get!(User, user.id).confirmed_at

@@ -51,7 +51,7 @@ defmodule DIYWeb.AboutHTML do
             </li>
             <li>
               {gettext(
-                "Your house is saved only in the browser of this device. The server uses it while the page is open, but it does not save it."
+                "Without an account, your house is saved only in the browser of this device. The server uses it while the page is open, but it does not save it."
               )}
             </li>
             <li id="about-account">
@@ -59,7 +59,7 @@ defmodule DIYWeb.AboutHTML do
                 "An account is your choice. It keeps your email address, and it has no password."
               )}
               {gettext(
-                "It keeps the houses that you save, with the same data as their links. The server keeps them until you delete them or the account."
+                "It keeps the houses that you save, with the same data as their links. The server keeps them until you delete them or the account. They are not locked: the server can read them."
               )}
               {gettext(
                 "When nobody opens the link of a new account, the app deletes the email address about 15 minutes after the last link, or when the app starts again."
@@ -76,7 +76,7 @@ defmodule DIYWeb.AboutHTML do
             </li>
             <li>
               {gettext(
-                "Only a short link makes the server save a copy of the house. The server keeps it for one year after the last visit of the link."
+                "A short link also makes the server save a copy of the house. The server keeps it for one year after the last visit of the link."
               )}
               {gettext("The copy is locked with a key that only the link has.")}
             </li>

@@ -63,8 +63,11 @@ defmodule DIYWeb.UserLive.Login do
   end
 
   @impl true
-  def handle_event("submit_magic", %{"user" => %{"email" => email}}, socket) do
-    changeset = User.email_changeset(%User{}, %{email: email}, validate_unique: false)
+  def handle_event("submit_magic", %{"user" => %{"email" => typed}}, socket) do
+    changeset = User.email_changeset(%User{}, %{email: typed}, validate_unique: false)
+    # The address of the changeset, with no spaces at its ends: each step
+    # uses the same address, so a padded address gets the same answer.
+    email = Ecto.Changeset.get_field(changeset, :email)
 
     with true <- changeset.valid?,
          :ok <- Limit.email(email, socket.assigns.address),

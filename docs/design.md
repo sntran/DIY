@@ -56,12 +56,14 @@ app before the person tries it:
     for a link to sign in or to change the address. An account that
     nobody confirms goes about 15 minutes after its last link, or when
     the app starts again.
-  - The house is saved only on the device. The server uses it while
-    the page is open, but it does not save it.
+  - Without an account, the house is saved only on the device. The
+    server uses it while the page is open, but it does not save it.
   - A share link holds the house and the months of the meter. It holds
     the ZIP code too, if the person keeps it.
-  - Only a short link makes the server save a copy, for one year after
-    its last visit.
+  - A short link makes the server save a copy, for one year after its
+    last visit, locked with a key that only the link has. A house that
+    the person saves in the account is a copy too, until the person
+    deletes it; it is not locked.
   - The device reads the file of a smart meter and the PDF of a plan.
     Only the sums of each month, and the text of the plan, go to the
     server.
@@ -185,7 +187,9 @@ Phoenix 1.8 (`DIY.Accounts`, `DIYWeb.UserAuth`), with these changes:
 A saved house (`DIY.Accounts.SavedHouse`) is a name and the `DATA` of
 the link of a shared house ("A shared house"): the same data as the
 link, with the same choice of the ZIP code. The sheet of the share has
-the button **Save to my account**. The name is the title of the link.
+the button **Save to my account**. The table keeps the `DATA` as it is:
+it is not locked like the `DATA` of a short link, and the About page
+tells it. The name is the title of the link.
 The same `DATA` again changes only the name and the time: an account
 has one row for each `DATA` (a unique index). An account has 20 saved
 houses at most. The page of the account (`/users/settings`) opens a
@@ -2486,7 +2490,8 @@ The long link carries the house. The server keeps no copy of it:
 - The server reads a shared house only to answer a request for its link
   or its picture. It writes the house nowhere: no database, no file, no
   cache of the server. Only a short link writes the house, encrypted,
-  when the person asks for it ("A short link").
+  and only a saved house of an account writes it, not encrypted, when
+  the person asks for it ("A short link", "An account").
 - The log of the requests does not show the path of a link
   (`DIYWeb.Endpoint.log_level/1`). The invocation logs of Cloudflare stay
   off.

@@ -24,7 +24,7 @@ defmodule DIY.Accounts.LimitTest do
     assert Limit.email("y@example.com", "ip999", @day) == {:error, :many}
   end
 
-  test "the counts are in the table: a new VM keeps them" do
+  test "the counts are in the table, with no address in it" do
     for _ <- 1..5, do: :ok = Limit.email("a@example.com", "ip1", @day)
     # The table has no address: only keys.
     keys = Repo.all(Limit) |> Enum.map(& &1.key)

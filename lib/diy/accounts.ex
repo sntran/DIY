@@ -33,7 +33,8 @@ defmodule DIY.Accounts do
   ## The account
 
   @doc "The account with this email address, or nil."
-  def get_user_by_email(email) when is_binary(email), do: Repo.get_by(User, email: email)
+  def get_user_by_email(email) when is_binary(email),
+    do: Repo.get_by(User, email: String.trim(email))
 
   @doc """
   The account of an email address. An address with no account gets a
@@ -119,6 +120,10 @@ defmodule DIY.Accounts do
     Repo.one(query)
   end
 
+  @doc "True when a newer token took the place of the token (`retire_session_token/1`)."
+  def retired_session_token?(token),
+    do: Repo.exists?(from(t in UserToken, where: t.token == ^token and t.sent_to == "retired"))
+
   @doc "The account of the token of a link to sign in, or nil."
   def get_user_by_magic_link_token(token) do
     with {:ok, query} <- UserToken.verify_magic_link_token_query(token),
@@ -166,7 +171,9 @@ defmodule DIY.Accounts do
     days = UserToken.session_days()
     ends = DateTime.add(DateTime.utc_now(:second), 5 * 60 - days * 24 * 60 * 60)
     tokens = from(t in UserToken, where: t.token == ^token and t.context == "session")
-    Repo.update_all(from(t in tokens, where: t.inserted_at > ^ends), set: [inserted_at: ends])
+    # `sent_to` is "retired": a request with this token gets no new token.
+    retired = from(t in tokens, where: t.inserted_at > ^ends)
+    Repo.update_all(retired, set: [inserted_at: ends, sent_to: "retired"])
     :ok
   end
 
@@ -185,8 +192,9 @@ defmodule DIY.Accounts do
   def deliver_user_update_email_instructions(%User{} = user, current_email, url)
       when is_function(url, 1) do
     {token, user_token} = UserToken.build_email_token(user, "change:#{current_email}")
-    Repo.insert!(user_token)
-    UserNotifier.deliver_update_email_instructions(user, url.(token))
+
+    with {:ok, _row} <- insert_email_token(user_token),
+         do: UserNotifier.deliver_update_email_instructions(user, url.(token))
   end
 
   @doc """
@@ -196,8 +204,20 @@ defmodule DIY.Accounts do
   """
   def deliver_login_instructions(%User{} = user, url) when is_function(url, 1) do
     {token, user_token} = UserToken.build_email_token(user, "login")
-    Repo.insert!(user_token)
-    UserNotifier.deliver_login_instructions(user, url.(token))
+
+    with {:ok, _row} <- insert_email_token(user_token),
+         do: UserNotifier.deliver_login_instructions(user, url.(token))
+  end
+
+  # The sweep can delete an account between its read and the insert of a
+  # token: then the insert gives an error, not a crash of the page. SQLite
+  # does not name the foreign key, so a changeset cannot catch it.
+  defp insert_email_token(row), do: insert(row)
+
+  defp insert(row) do
+    Repo.insert(row)
+  rescue
+    Ecto.ConstraintError -> {:error, :gone}
   end
 
   ## The saved houses
@@ -227,14 +247,15 @@ defmodule DIY.Accounts do
 
       nil ->
         if Repo.aggregate(from(h in SavedHouse, where: h.user_id == ^id), :count) < @max_houses,
-          do: Repo.insert(changeset),
+          do: insert(changeset),
           else: {:error, :many}
     end
   end
 
   @doc """
   Deletes the accounts with no confirmed address and no link of the last
-  15 minutes, and then the tokens of no account. A stop between the two
+  15 minutes, then the tokens of no account, then the tokens of the links
+  that ended (15 minutes for a sign-in, 7 days for a change of address). A stop between the two
   leaves tokens of no account, which nothing can use (the queries join
   the account), and which the next call deletes.
   `DIY.Accounts.Sweep` calls it each minute, and each new account and
@@ -261,6 +282,19 @@ defmodule DIY.Accounts do
 
     owner = from(u in User, where: u.id == parent_as(:token).user_id)
     Repo.delete_all(from(t in UserToken, as: :token, where: not exists(owner)))
+
+    # The tokens of the links that ended go too: a token of a change keeps
+    # the new address, which can be the address of a different person.
+    days = UserToken.change_days()
+
+    Repo.delete_all(
+      from(t in UserToken,
+        where:
+          (t.context == "login" and t.inserted_at < ago(^minutes, "minute")) or
+            (like(t.context, "change:%") and t.inserted_at < ago(^days, "day"))
+      )
+    )
+
     count
   end
 

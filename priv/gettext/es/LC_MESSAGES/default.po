@@ -1240,11 +1240,6 @@ msgstr "Para un código postal de Texas, el servidor envía el código postal a 
 msgid "For the weather, the server sends a point near your ZIP code to NASA POWER and to Open-Meteo."
 msgstr "Para el clima, el servidor envía un punto cerca de su código postal a NASA POWER y a Open-Meteo."
 
-#: lib/diy_web/controllers/about_html.ex:78
-#, elixir-autogen, elixir-format
-msgid "Only a short link makes the server save a copy of the house. The server keeps it for one year after the last visit of the link."
-msgstr "Solo un enlace corto hace que el servidor guarde una copia de la casa. El servidor la guarda durante un año después de la última visita del enlace."
-
 #: lib/diy_web/controllers/about_html.ex:149
 #, elixir-autogen, elixir-format
 msgid "Open an issue on GitHub"
@@ -1264,11 +1259,6 @@ msgstr "El precio es el precio que usted da. Si no, en Texas, es la mediana de l
 #, elixir-autogen, elixir-format
 msgid "The worksheet of the plans reads the Electricity Facts Label (EFL) of each plan."
 msgstr "La hoja de trabajo de los planes lee la etiqueta de datos de electricidad (EFL) de cada plan."
-
-#: lib/diy_web/controllers/about_html.ex:53
-#, elixir-autogen, elixir-format
-msgid "Your house is saved only in the browser of this device. The server uses it while the page is open, but it does not save it."
-msgstr "Su casa se guarda solo en el navegador de este dispositivo. El servidor la usa mientras la página está abierta, pero no la guarda."
 
 #: lib/diy_web/controllers/about_html.ex:75
 #, elixir-autogen, elixir-format
@@ -1335,7 +1325,7 @@ msgstr "Correo electrónico"
 msgid "If you have no account, the link makes one. The link ends in 15 minutes."
 msgstr "Si no tiene una cuenta, el enlace crea una. El enlace vence en 15 minutos."
 
-#: lib/diy_web/live/user_live/confirmation.ex:43
+#: lib/diy_web/live/user_live/confirmation.ex:48
 #, elixir-autogen, elixir-format
 msgid "Make my account and sign in"
 msgstr "Crear mi cuenta e iniciar sesión"
@@ -1392,7 +1382,7 @@ msgstr "Enviarme un enlace"
 
 #: lib/diy_web/components/layouts.ex:52
 #: lib/diy_web/live/user_live/confirmation.ex:22
-#: lib/diy_web/live/user_live/confirmation.ex:42
+#: lib/diy_web/live/user_live/confirmation.ex:47
 #: lib/diy_web/live/user_live/login.ex:24
 #, elixir-autogen, elixir-format
 msgid "Sign in"
@@ -1414,8 +1404,8 @@ msgstr "Inicie sesión de nuevo para borrar su cuenta."
 msgid "Sign in to Small Steps Home"
 msgstr "Inicie sesión en Small Steps Home"
 
-#: lib/diy_web/user_auth.ex:228
-#: lib/diy_web/user_auth.ex:250
+#: lib/diy_web/user_auth.ex:232
+#: lib/diy_web/user_auth.ex:254
 #, elixir-autogen, elixir-format
 msgid "Sign in to see this page."
 msgstr "Inicie sesión para ver esta página."
@@ -1425,7 +1415,7 @@ msgstr "Inicie sesión para ver esta página."
 msgid "Sign out"
 msgstr "Cerrar sesión"
 
-#: lib/diy_web/live/user_live/confirmation.ex:38
+#: lib/diy_web/live/user_live/confirmation.ex:43
 #, elixir-autogen, elixir-format
 msgid "Stay signed in on this device for 14 days"
 msgstr "Mantener la sesión en este dispositivo por 14 días"
@@ -1435,13 +1425,13 @@ msgstr "Mantener la sesión en este dispositivo por 14 días"
 msgid "The app cannot save the house now. Try again later."
 msgstr "La aplicación no puede guardar la casa ahora. Inténtelo más tarde."
 
-#: lib/diy_web/live/user_live/login.ex:95
+#: lib/diy_web/live/user_live/login.ex:98
 #: lib/diy_web/live/user_live/settings.ex:204
 #, elixir-autogen, elixir-format
 msgid "The app cannot send the email now. Try again later."
 msgstr "La aplicación no puede enviar el correo ahora. Inténtelo más tarde."
 
-#: lib/diy_web/live/user_live/login.ex:90
+#: lib/diy_web/live/user_live/login.ex:93
 #: lib/diy_web/live/user_live/settings.ex:196
 #, elixir-autogen, elixir-format
 msgid "The app sent too many emails today. Try again tomorrow."
@@ -1464,13 +1454,13 @@ msgstr "El enlace vence en 7 días. Si no pidió este cambio, no abra el enlace.
 
 #: lib/diy_web/controllers/user_session_controller.ex:27
 #: lib/diy_web/controllers/user_session_controller.ex:36
-#: lib/diy_web/live/user_live/confirmation.ex:58
+#: lib/diy_web/live/user_live/confirmation.ex:63
 #: lib/diy_web/live/user_live/settings.ex:117
 #, elixir-autogen, elixir-format
 msgid "This link ended, or it is not correct. Ask for a new link."
 msgstr "Este enlace venció o no es correcto. Pida un enlace nuevo."
 
-#: lib/diy_web/live/user_live/login.ex:78
+#: lib/diy_web/live/user_live/login.ex:81
 #, elixir-autogen, elixir-format
 msgid "We sent a link to %{email}. Open the link to sign in."
 msgstr "Enviamos un enlace a %{email}. Abra el enlace para iniciar sesión."
@@ -1532,11 +1522,6 @@ msgstr "Su correo cambió."
 msgid "Your saved houses"
 msgstr "Sus casas guardadas"
 
-#: lib/diy_web/controllers/about_html.ex:61
-#, elixir-autogen, elixir-format
-msgid "It keeps the houses that you save, with the same data as their links. The server keeps them until you delete them or the account."
-msgstr "Guarda las casas que usted guarda, con los mismos datos que sus enlaces. El servidor las guarda hasta que usted las borre o borre la cuenta."
-
 #: lib/diy_web/controllers/about_html.ex:67
 #, elixir-autogen, elixir-format
 msgid "The app sends an email only for a link to sign in or to change your address. Cloudflare Email Service sends it."
@@ -1597,3 +1582,23 @@ msgstr "El enlace vence en 15 minutos. Si no pidió una cuenta, no abra el enlac
 #, elixir-autogen, elixir-format
 msgid "When nobody opens the link of a new account, the app deletes the email address about 15 minutes after the last link, or when the app starts again."
 msgstr "Si nadie abre el enlace de una cuenta nueva, la aplicación borra el correo unos 15 minutos después del último enlace, o cuando la aplicación vuelve a iniciar."
+
+#: lib/diy_web/controllers/about_html.ex:78
+#, elixir-autogen, elixir-format
+msgid "A short link also makes the server save a copy of the house. The server keeps it for one year after the last visit of the link."
+msgstr "Un enlace corto también hace que el servidor guarde una copia de la casa. El servidor la guarda por un año después de la última visita del enlace."
+
+#: lib/diy_web/live/user_live/confirmation.ex:26
+#, elixir-autogen, elixir-format
+msgid "If this is not your email address, do not click: the button signs in to the account of a different person."
+msgstr "Si este no es su correo, no haga clic: el botón inicia sesión en la cuenta de otra persona."
+
+#: lib/diy_web/controllers/about_html.ex:61
+#, elixir-autogen, elixir-format
+msgid "It keeps the houses that you save, with the same data as their links. The server keeps them until you delete them or the account. They are not locked: the server can read them."
+msgstr "Guarda las casas que usted guarda, con los mismos datos que sus enlaces. El servidor las guarda hasta que usted las borre o borre la cuenta. No están bloqueadas: el servidor puede leerlas."
+
+#: lib/diy_web/controllers/about_html.ex:53
+#, elixir-autogen, elixir-format
+msgid "Without an account, your house is saved only in the browser of this device. The server uses it while the page is open, but it does not save it."
+msgstr "Sin una cuenta, su casa se guarda solo en el navegador de este dispositivo. El servidor la usa mientras la página está abierta, pero no la guarda."

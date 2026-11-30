@@ -22,6 +22,11 @@ defmodule DIYWeb.UserLive.Confirmation do
           {if @user.confirmed_at, do: gettext("Sign in"), else: gettext("Make your account")}
         </h1>
         <p class="text-sm">{@user.email}</p>
+        <p id="confirm-not-mine" class="text-xs opacity-70">
+          {gettext(
+            "If this is not your email address, do not click: the button signs in to the account of a different person."
+          )}
+        </p>
         <.form for={@form} id="confirm-form" action={~p"/users/log-in"} class="space-y-2">
           <input type="hidden" name={@form[:token].name} value={@form[:token].value} />
           <%!-- A different person on this browser gets the box too. --%>

@@ -272,6 +272,16 @@ defmodule DIYWeb.UserAuthTest do
       assert get_session(conn, :old_user_token) == token
       offset_user_token(token, -14 * 24 * 60 + 4, :minute)
       assert Accounts.get_user_by_session_token(token)
+
+      # A request at the same time with the old token gets no new token.
+      again =
+        build_conn()
+        |> Map.replace!(:secret_key_base, DIYWeb.Endpoint.config(:secret_key_base))
+        |> init_test_session(%{user_token: token})
+        |> UserAuth.fetch_current_scope_for_user([])
+
+      assert again.assigns.current_scope.user.id == user.id
+      assert get_session(again, :user_token) == token
     end
   end
 

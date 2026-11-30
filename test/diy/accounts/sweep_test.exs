@@ -28,8 +28,8 @@ defmodule DIY.Accounts.SweepTest do
 end
 
 defmodule DIY.Accounts.SweepErrorTest do
-  # No connection of the sandbox: each statement of the sweep fails.
-  use ExUnit.Case
+  # The errors of a sweep, with a function that fails.
+  use ExUnit.Case, async: true
 
   import ExUnit.CaptureLog
 
@@ -38,13 +38,14 @@ defmodule DIY.Accounts.SweepErrorTest do
   test "an error of the storage waits for the next sweep" do
     log =
       capture_log(fn ->
-        # This process has no connection of the sandbox.
-        pid = start_supervised!({Sweep, name: :sweep_error, every: 60_000})
+        run = fn -> raise Exqlite.Error, message: "disk I/O error" end
+        pid = start_supervised!({Sweep, name: :sweep_error, every: 60_000, run: run})
         :sys.get_state(pid)
         assert Process.alive?(pid)
       end)
 
-    assert log =~ "The sweep of the accounts failed (DBConnection.OwnershipError)"
+    assert log =~ "The sweep of the accounts failed (Exqlite.Error)"
+    refute log =~ "disk I/O"
   end
 
   test "an exit, for example while the database starts again, waits for the next sweep too" do

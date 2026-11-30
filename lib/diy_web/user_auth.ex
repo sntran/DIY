@@ -110,8 +110,12 @@ defmodule DIYWeb.UserAuth do
     end
   end
 
+  # A token that a newer token took the place of (a request at the same
+  # time) gets no new token.
   defp reissue(conn, user, inserted_at) do
-    if DateTime.diff(DateTime.utc_now(:second), inserted_at, :day) >= @reissue_days,
+    old? = DateTime.diff(DateTime.utc_now(:second), inserted_at, :day) >= @reissue_days
+
+    if old? and not Accounts.retired_session_token?(get_session(conn, :user_token)),
       do: create_or_extend_session(conn, user, %{}),
       else: conn
   end

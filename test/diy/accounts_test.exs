@@ -33,7 +33,9 @@ defmodule DIY.AccountsTest do
       # A line end inside is not an address; spaces at the ends go.
       {:error, changeset} = Accounts.user_for_email("a@b.com\nx")
       assert errors_on(changeset).email == ["An email address has one @ and no spaces."]
-      assert {:ok, %User{email: "c@d.com"}} = Accounts.user_for_email(" c@d.com\n")
+      assert {:ok, %User{email: "c@d.com"} = user} = Accounts.user_for_email(" c@d.com\n")
+      # The same address with spaces finds the same account.
+      assert Accounts.get_user_by_email(" c@d.com ").id == user.id
     end
 
     test "an address with an account gives that account, in any case of the letters" do
@@ -269,8 +271,10 @@ defmodule DIY.AccountsTest do
     test "the old token works for 5 minutes more, and a token that ends sooner keeps its end" do
       user = user_fixture()
       token = Accounts.generate_user_session_token(user)
+      refute Accounts.retired_session_token?(token)
       assert Accounts.retire_session_token(token) == :ok
       assert Accounts.get_user_by_session_token(token)
+      assert Accounts.retired_session_token?(token)
 
       offset_user_token(token, -14 * 24 * 60 + 4, :minute)
       Accounts.retire_session_token(token)
@@ -313,6 +317,7 @@ defmodule DIY.AccountsTest do
 
   describe "the accounts that nobody confirms" do
     test "go after 15 minutes with no new link, with their tokens" do
+      user = user_fixture()
       old = unconfirmed_user_fixture()
       {_token, _hash} = generate_user_magic_link_token(old)
       fresh = unconfirmed_user_fixture()
@@ -328,7 +333,33 @@ defmodule DIY.AccountsTest do
       # An account of 20 minutes with a new link stays: the link still works.
       generate_user_magic_link_token(waiting)
 
+      # The tokens of the links that ended go too.
+      {_token, login_hash} = generate_user_magic_link_token(user)
+
+      Repo.update_all(from(t in UserToken, where: t.token == ^login_hash),
+        set: [inserted_at: past]
+      )
+
+      change =
+        extract_user_token(fn url ->
+          Accounts.deliver_user_update_email_instructions(
+            %{user | email: "v@x.com"},
+            user.email,
+            url
+          )
+        end)
+
+      {:ok, change} = Base.url_decode64(change, padding: false)
+      change_hash = :crypto.hash(:sha256, change)
+      eight_days = DateTime.add(DateTime.utc_now(:second), -8, :day)
+
+      Repo.update_all(from(t in UserToken, where: t.token == ^change_hash),
+        set: [inserted_at: eight_days]
+      )
+
       assert Accounts.delete_unconfirmed() == 1
+      refute Repo.get_by(UserToken, token: login_hash)
+      refute Repo.get_by(UserToken, token: change_hash)
 
       refute Repo.get(User, old.id)
       refute Repo.get_by(UserToken, user_id: old.id)
@@ -432,6 +463,21 @@ defmodule DIY.AccountsTest do
       assert Accounts.list_houses(scope) == []
       assert [%{id: id}] = Accounts.list_houses(other)
       assert id == theirs.id
+    end
+  end
+
+  describe "an account that goes while a page uses it" do
+    test "a link to it, and a house for it, give an error, not a crash" do
+      user = user_fixture()
+      scope = Scope.for_user(user)
+      Repo.delete!(user)
+
+      assert Accounts.deliver_login_instructions(user, &"x/#{&1}") == {:error, :gone}
+
+      assert Accounts.deliver_user_update_email_instructions(user, "a@b.com", &"x/#{&1}") ==
+               {:error, :gone}
+
+      assert Accounts.save_house(scope, house_attrs()) == {:error, :gone}
     end
   end
 

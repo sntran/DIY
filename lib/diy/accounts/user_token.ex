@@ -26,6 +26,9 @@ defmodule DIY.Accounts.UserToken do
   @change_email_validity_in_days 7
   @session_validity_in_days 14
 
+  @doc "The days of a link to change the address."
+  def change_days, do: @change_email_validity_in_days
+
   @doc "The minutes of a link to sign in."
   def login_minutes, do: @magic_link_validity_in_minutes
 

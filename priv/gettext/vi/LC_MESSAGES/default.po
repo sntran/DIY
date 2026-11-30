@@ -1238,11 +1238,6 @@ msgstr "Với một mã ZIP ở Texas, máy chủ gửi mã ZIP đến Power to 
 msgid "For the weather, the server sends a point near your ZIP code to NASA POWER and to Open-Meteo."
 msgstr "Để lấy thời tiết, máy chủ gửi một điểm gần mã ZIP của bạn đến NASA POWER và Open-Meteo."
 
-#: lib/diy_web/controllers/about_html.ex:78
-#, elixir-autogen, elixir-format
-msgid "Only a short link makes the server save a copy of the house. The server keeps it for one year after the last visit of the link."
-msgstr "Chỉ liên kết ngắn mới khiến máy chủ lưu một bản sao của ngôi nhà. Máy chủ giữ bản sao trong một năm sau lần truy cập cuối của liên kết."
-
 #: lib/diy_web/controllers/about_html.ex:149
 #, elixir-autogen, elixir-format
 msgid "Open an issue on GitHub"
@@ -1262,11 +1257,6 @@ msgstr "Giá là giá bạn nhập. Nếu không, ở Texas, đó là giá trung
 #, elixir-autogen, elixir-format
 msgid "The worksheet of the plans reads the Electricity Facts Label (EFL) of each plan."
 msgstr "Bảng tính các gói điện đọc nhãn thông tin điện (EFL) của mỗi gói."
-
-#: lib/diy_web/controllers/about_html.ex:53
-#, elixir-autogen, elixir-format
-msgid "Your house is saved only in the browser of this device. The server uses it while the page is open, but it does not save it."
-msgstr "Ngôi nhà của bạn chỉ được lưu trong trình duyệt của thiết bị này. Máy chủ dùng nó khi trang đang mở, nhưng không lưu nó."
 
 #: lib/diy_web/controllers/about_html.ex:75
 #, elixir-autogen, elixir-format
@@ -1333,7 +1323,7 @@ msgstr "Địa chỉ email"
 msgid "If you have no account, the link makes one. The link ends in 15 minutes."
 msgstr "Nếu bạn chưa có tài khoản, liên kết sẽ tạo một tài khoản. Liên kết hết hạn sau 15 phút."
 
-#: lib/diy_web/live/user_live/confirmation.ex:43
+#: lib/diy_web/live/user_live/confirmation.ex:48
 #, elixir-autogen, elixir-format
 msgid "Make my account and sign in"
 msgstr "Tạo tài khoản và đăng nhập"
@@ -1390,7 +1380,7 @@ msgstr "Gửi cho tôi một liên kết"
 
 #: lib/diy_web/components/layouts.ex:52
 #: lib/diy_web/live/user_live/confirmation.ex:22
-#: lib/diy_web/live/user_live/confirmation.ex:42
+#: lib/diy_web/live/user_live/confirmation.ex:47
 #: lib/diy_web/live/user_live/login.ex:24
 #, elixir-autogen, elixir-format
 msgid "Sign in"
@@ -1412,8 +1402,8 @@ msgstr "Hãy đăng nhập lại để xóa tài khoản."
 msgid "Sign in to Small Steps Home"
 msgstr "Đăng nhập vào Small Steps Home"
 
-#: lib/diy_web/user_auth.ex:228
-#: lib/diy_web/user_auth.ex:250
+#: lib/diy_web/user_auth.ex:232
+#: lib/diy_web/user_auth.ex:254
 #, elixir-autogen, elixir-format
 msgid "Sign in to see this page."
 msgstr "Hãy đăng nhập để xem trang này."
@@ -1423,7 +1413,7 @@ msgstr "Hãy đăng nhập để xem trang này."
 msgid "Sign out"
 msgstr "Đăng xuất"
 
-#: lib/diy_web/live/user_live/confirmation.ex:38
+#: lib/diy_web/live/user_live/confirmation.ex:43
 #, elixir-autogen, elixir-format
 msgid "Stay signed in on this device for 14 days"
 msgstr "Giữ đăng nhập trên thiết bị này trong 14 ngày"
@@ -1433,13 +1423,13 @@ msgstr "Giữ đăng nhập trên thiết bị này trong 14 ngày"
 msgid "The app cannot save the house now. Try again later."
 msgstr "Ứng dụng chưa thể lưu ngôi nhà lúc này. Hãy thử lại sau."
 
-#: lib/diy_web/live/user_live/login.ex:95
+#: lib/diy_web/live/user_live/login.ex:98
 #: lib/diy_web/live/user_live/settings.ex:204
 #, elixir-autogen, elixir-format
 msgid "The app cannot send the email now. Try again later."
 msgstr "Ứng dụng chưa thể gửi email lúc này. Hãy thử lại sau."
 
-#: lib/diy_web/live/user_live/login.ex:90
+#: lib/diy_web/live/user_live/login.ex:93
 #: lib/diy_web/live/user_live/settings.ex:196
 #, elixir-autogen, elixir-format
 msgid "The app sent too many emails today. Try again tomorrow."
@@ -1462,13 +1452,13 @@ msgstr "Liên kết hết hạn sau 7 ngày. Nếu bạn không yêu cầu thay 
 
 #: lib/diy_web/controllers/user_session_controller.ex:27
 #: lib/diy_web/controllers/user_session_controller.ex:36
-#: lib/diy_web/live/user_live/confirmation.ex:58
+#: lib/diy_web/live/user_live/confirmation.ex:63
 #: lib/diy_web/live/user_live/settings.ex:117
 #, elixir-autogen, elixir-format
 msgid "This link ended, or it is not correct. Ask for a new link."
 msgstr "Liên kết này đã hết hạn hoặc không đúng. Hãy yêu cầu liên kết mới."
 
-#: lib/diy_web/live/user_live/login.ex:78
+#: lib/diy_web/live/user_live/login.ex:81
 #, elixir-autogen, elixir-format
 msgid "We sent a link to %{email}. Open the link to sign in."
 msgstr "Chúng tôi đã gửi một liên kết đến %{email}. Hãy mở liên kết để đăng nhập."
@@ -1530,11 +1520,6 @@ msgstr "Địa chỉ email của bạn đã được đổi."
 msgid "Your saved houses"
 msgstr "Các ngôi nhà đã lưu"
 
-#: lib/diy_web/controllers/about_html.ex:61
-#, elixir-autogen, elixir-format
-msgid "It keeps the houses that you save, with the same data as their links. The server keeps them until you delete them or the account."
-msgstr "Nó lưu các ngôi nhà bạn lưu, với cùng dữ liệu như liên kết của chúng. Máy chủ giữ chúng cho đến khi bạn xóa chúng hoặc xóa tài khoản."
-
 #: lib/diy_web/controllers/about_html.ex:67
 #, elixir-autogen, elixir-format
 msgid "The app sends an email only for a link to sign in or to change your address. Cloudflare Email Service sends it."
@@ -1595,3 +1580,23 @@ msgstr "Liên kết hết hạn sau 15 phút. Nếu bạn không yêu cầu tài
 #, elixir-autogen, elixir-format
 msgid "When nobody opens the link of a new account, the app deletes the email address about 15 minutes after the last link, or when the app starts again."
 msgstr "Nếu không ai mở liên kết của tài khoản mới, ứng dụng sẽ xóa địa chỉ email khoảng 15 phút sau liên kết cuối, hoặc khi ứng dụng khởi động lại."
+
+#: lib/diy_web/controllers/about_html.ex:78
+#, elixir-autogen, elixir-format
+msgid "A short link also makes the server save a copy of the house. The server keeps it for one year after the last visit of the link."
+msgstr "Liên kết ngắn cũng làm máy chủ lưu một bản sao của ngôi nhà. Máy chủ giữ nó trong một năm sau lần truy cập cuối của liên kết."
+
+#: lib/diy_web/live/user_live/confirmation.ex:26
+#, elixir-autogen, elixir-format
+msgid "If this is not your email address, do not click: the button signs in to the account of a different person."
+msgstr "Nếu đây không phải địa chỉ email của bạn, đừng bấm: nút này đăng nhập vào tài khoản của người khác."
+
+#: lib/diy_web/controllers/about_html.ex:61
+#, elixir-autogen, elixir-format
+msgid "It keeps the houses that you save, with the same data as their links. The server keeps them until you delete them or the account. They are not locked: the server can read them."
+msgstr "Nó lưu các ngôi nhà bạn lưu, với cùng dữ liệu như liên kết của chúng. Máy chủ giữ chúng cho đến khi bạn xóa chúng hoặc xóa tài khoản. Chúng không bị khóa: máy chủ có thể đọc chúng."
+
+#: lib/diy_web/controllers/about_html.ex:53
+#, elixir-autogen, elixir-format
+msgid "Without an account, your house is saved only in the browser of this device. The server uses it while the page is open, but it does not save it."
+msgstr "Khi không có tài khoản, ngôi nhà của bạn chỉ được lưu trong trình duyệt của thiết bị này. Máy chủ dùng nó khi trang đang mở, nhưng không lưu nó."
