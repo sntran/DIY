@@ -85,7 +85,7 @@ config :phoenix, :json_library, Jason
 # The emails of the accounts (DIY.Mailer). In development, the log shows
 # each email. The adapter of production is in config/runtime.exs. No
 # adapter of the app uses the HTTP client of Swoosh.
-config :diy, DIY.Mailer, adapter: Swoosh.Adapters.Logger
+config :diy, DIY.Mailer, adapter: Swoosh.Adapters.Logger, log_full_email: true
 config :swoosh, :api_client, false
 
 # The sender of the emails. Cloudflare Email Service sends only from a
