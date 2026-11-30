@@ -182,6 +182,14 @@ defmodule DIYWeb.HullTest do
     end
   end
 
+  # A case that CI found: at the end of a round corner, r * r and r ** 2
+  # differ by one step of a float, and the root got a number below 0.
+  test "the end of a round corner gives no error of the root" do
+    round = %{tail: 1.0, edge: 0.6, nose: 0.8001676872372627, belt: 1.9, lean: 1.5}
+    shape = Shapes.hull_shape(@loop, 2.0, round)
+    assert Shapes.hull_inset(shape, 4.0, 2.0) <= 0.99
+  end
+
   property "the pieces of a shape on a side stay in the profile" do
     check all(
             round <- rounds(),
