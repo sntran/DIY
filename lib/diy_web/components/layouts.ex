@@ -19,6 +19,11 @@ defmodule DIYWeb.Layouts do
   attr :plans, :boolean, default: false, doc: "show the part Plans (DIYWeb.LessonPage)"
   attr :saved, :boolean, default: true, doc: "the device has the last change"
   attr :about, :boolean, default: true, doc: "show the link to the page About"
+
+  attr :current_scope, :any,
+    default: nil,
+    doc: "the account of the person (`DIY.Accounts.Scope`), or nil: the link to sign in"
+
   slot :inner_block, required: true
 
   def app(assigns) do
@@ -38,8 +43,14 @@ defmodule DIYWeb.Layouts do
 
     <%!-- After the main part: a landmark of its own (contentinfo). --%>
     <footer :if={@about} class={["px-4 text-sm", bottom(@nav)]}>
-      <div class="mx-auto max-w-xl">
+      <div class="mx-auto max-w-xl flex flex-wrap gap-x-4">
         <a id="about-link" href={~p"/about"} class="link">{gettext("About this app")}</a>
+        <a :if={@current_scope} id="account-link" href={~p"/users/settings"} class="link">
+          {gettext("Your account")}
+        </a>
+        <a :if={!@current_scope} id="account-link" href={~p"/users/log-in"} class="link">
+          {gettext("Sign in")}
+        </a>
       </div>
     </footer>
 

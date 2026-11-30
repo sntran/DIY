@@ -75,15 +75,6 @@ defmodule DIYWeb.HomeLive do
     VanCutaway
   }
 
-  # The key of the address of the WebSocket (DIYWeb.Address). The first
-  # render has no WebSocket and no events: it has no key.
-  defp address(socket) do
-    case connected?(socket) && get_connect_info(socket, :peer_data) do
-      %{address: ip} -> DIYWeb.Address.key(ip)
-      _none -> nil
-    end
-  end
-
   @impl true
   def mount(_params, _session, socket) do
     {:ok,
@@ -127,7 +118,9 @@ defmodule DIYWeb.HomeLive do
      |> assign(:plan_link, nil)
      # The short links that this page made: the id of each DATA (DIY.Links).
      # The key of the address counts the links of the person in a day.
-     |> assign(share_links: %{}, share_short: nil, address: address(socket))
+     |> assign(share_links: %{}, share_short: nil, address: DIYWeb.Address.socket_key(socket))
+     # The result of the last Save to my account, with its DATA.
+     |> assign(:share_saved, nil)
      |> allow_upload(:build_file,
        accept: ~w(.json),
        max_entries: 1,
@@ -1211,6 +1204,27 @@ defmodule DIYWeb.HomeLive do
 
   def handle_event("share_short", _params, socket), do: {:noreply, socket}
 
+  # Save to my account: the DATA of the link of the sheet, with the title
+  # of the link as its name (DIY.Accounts.save_house/2).
+  def handle_event(
+        "save_house",
+        _params,
+        %{assigns: %{current_scope: %DIY.Accounts.Scope{} = scope, share: %{data: data} = share}} =
+          socket
+      )
+      when is_binary(data) do
+    result =
+      case DIY.Accounts.save_house(scope, %{name: String.slice(share.title, 0, 80), data: data}) do
+        {:ok, _house} -> :saved
+        {:error, :many} -> :many
+        {:error, _changeset} -> :error
+      end
+
+    {:noreply, assign(socket, :share_saved, {data, result})}
+  end
+
+  def handle_event("save_house", _params, socket), do: {:noreply, socket}
+
   # Start from a shared house: it takes the place of the build of the
   # device, as the import of a file does. When the device has a house, the
   # page asks first.
@@ -1972,6 +1986,7 @@ defmodule DIYWeb.HomeLive do
       plans={plans?(@build)}
       action={@live_action}
       saved={Device.saved?(assigns)}
+      current_scope={@current_scope}
     >
       <div id="device" phx-hook="Device" class="hidden"></div>
       <div id="home-assistant" phx-hook="HomeAssistant" class="hidden"></div>
@@ -2156,6 +2171,8 @@ defmodule DIYWeb.HomeLive do
                 short_error={@share_short}
                 sky_pick={@sky_pick}
                 sky_now={if @share_zip, do: @sky.now}
+                current_scope={@current_scope}
+                saved={share_saved(@share_saved, @share)}
               />
             </div>
         <% end %>
@@ -2212,6 +2229,10 @@ defmodule DIYWeb.HomeLive do
   end
 
   defp share(socket), do: assign(socket, :share, nil)
+
+  # The result of Save to my account, only for the DATA that it saved.
+  defp share_saved({data, result}, %{data: data}), do: result
+  defp share_saved(_saved, _share), do: nil
 
   # The items of the house of today, with their kWh and their cost of a
   # year. The cost is at the price of the hours when an item runs

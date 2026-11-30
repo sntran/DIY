@@ -25,9 +25,18 @@ defmodule DIYWeb.Share do
   attr :sky_pick, :map, required: true, doc: "the choice of the sky (`DIYWeb.Outside.sky_form/1`)"
   attr :sky_now, :map, default: nil, doc: "the sky at the house now (`DIY.Sky.now/3`)"
 
+  attr :current_scope, :any,
+    default: nil,
+    doc: "the account of the person (`DIY.Accounts.Scope`), or nil"
+
+  attr :saved, :atom,
+    default: nil,
+    doc: "the result of Save to my account for this link: `:saved`, `:many` or `:error`"
+
   @doc """
   The sheet of the share: what the link shows, the box of the ZIP code,
-  and the button Share (the hook Share, `assets/js/share.js`).
+  the button Share (the hook Share, `assets/js/share.js`), and the button
+  that saves the link in the account (`DIY.Accounts.save_house/2`).
   """
   def sheet(assigns) do
     ~H"""
@@ -124,6 +133,41 @@ defmodule DIYWeb.Share do
         </button>
         <%!-- Only the hook Share writes the status: a render of the page keeps it. --%>
         <p id="share-status" role="status" phx-update="ignore" class="text-sm min-h-5"></p>
+        <div id="share-account" class="space-y-1">
+          <button
+            :if={@current_scope}
+            id="share-save"
+            type="button"
+            phx-click="save_house"
+            class="btn btn-sm w-full"
+          >
+            <.icon name="hero-bookmark" class="size-4" /> {gettext("Save to my account")}
+          </button>
+          <p :if={@saved == :saved} id="share-saved" role="status" class="text-sm">
+            {gettext("The house is in your account.")}
+            <a href={~p"/users/settings"} class="link">{gettext("Your account")}</a>
+          </p>
+          <p
+            :if={@saved == :many}
+            id="share-save-error"
+            role="alert"
+            class="alert alert-warning text-sm"
+          >
+            {gettext("Your account has 20 saved houses. Delete one, then try again.")}
+          </p>
+          <p
+            :if={@saved == :error}
+            id="share-save-error"
+            role="alert"
+            class="alert alert-warning text-sm"
+          >
+            {gettext("The app cannot save the house now. Try again later.")}
+          </p>
+          <p :if={!@current_scope} class="text-xs opacity-70">
+            <a href={~p"/users/log-in"} class="link">{gettext("Sign in to save this house.")}</a>
+            {gettext("Then you need no link to open it again.")}
+          </p>
+        </div>
       <% else %>
         <p id="share-too-large" role="alert" class="alert alert-warning text-sm">
           {gettext(

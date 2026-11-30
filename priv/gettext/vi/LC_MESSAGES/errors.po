@@ -1,0 +1,73 @@
+## "msgid"s in this file come from POT (.pot) files.
+###
+### Do not add, change, or remove "msgid"s manually here as
+### they're tied to the ones in the corresponding POT file
+### (with the same domain).
+###
+### Use "mix gettext.extract --merge" or "mix gettext.merge"
+### to merge POT files into PO files.
+msgid ""
+msgstr ""
+"Language: vi\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: lib/diy/accounts/user.ex:62
+#, elixir-autogen, elixir-format
+msgid "An account has this email address."
+msgstr "Đã có tài khoản dùng địa chỉ email này."
+
+#: lib/diy/accounts/user.ex:50
+#, elixir-autogen, elixir-format
+msgid "An email address has one @ and no spaces."
+msgstr "Địa chỉ email có một dấu @ và không có khoảng trắng."
+
+#: lib/diy/accounts/saved_house.ex:38
+#: lib/diy/accounts/saved_house.ex:42
+#, elixir-autogen, elixir-format
+msgid "The house is not complete."
+msgstr "Ngôi nhà chưa đầy đủ."
+
+#: lib/diy/accounts/user.ex:86
+#, elixir-autogen, elixir-format
+msgid "The two passwords are not the same."
+msgstr "Hai mật khẩu không giống nhau."
+
+#: lib/diy/accounts/user.ex:54
+#, elixir-autogen, elixir-format
+msgid "This email address is too long."
+msgstr "Địa chỉ email này quá dài."
+
+#: lib/diy/accounts/user.ex:71
+#, elixir-autogen, elixir-format
+msgid "This is your email address now."
+msgstr "Đây đã là địa chỉ email của bạn."
+
+#: lib/diy/accounts/saved_house.ex:33
+#, elixir-autogen, elixir-format
+msgid "Type a name."
+msgstr "Hãy nhập tên."
+
+#: lib/diy/accounts/user.ex:88
+#, elixir-autogen, elixir-format
+msgid "Type a password."
+msgstr "Hãy nhập mật khẩu."
+
+#: lib/diy/accounts/user.ex:48
+#, elixir-autogen, elixir-format
+msgid "Type your email address."
+msgstr "Hãy nhập địa chỉ email."
+
+#: lib/diy/accounts/user.ex:91
+#, elixir-autogen, elixir-format
+msgid "Use 12 characters or more."
+msgstr "Dùng 12 ký tự trở lên."
+
+#: lib/diy/accounts/user.ex:95
+#, elixir-autogen, elixir-format
+msgid "Use 72 characters or fewer."
+msgstr "Dùng tối đa 72 ký tự."
+
+#: lib/diy/accounts/saved_house.ex:36
+#, elixir-autogen, elixir-format
+msgid "Use 80 characters or fewer."
+msgstr "Dùng tối đa 80 ký tự."

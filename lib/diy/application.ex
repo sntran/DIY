@@ -8,10 +8,13 @@ defmodule DIY.Application do
   @impl true
   def start(_type, _args) do
     children = [
-      # The database of the short links. The guard runs the migration of
-      # their table, and keeps their counts of today (DIY.Links).
+      # The database of the short links and of the accounts. The guard runs
+      # the migrations of the tables, and keeps the counts of the short
+      # links of today (DIY.Links).
       DIY.Repo,
       DIY.Links.Guard,
+      # The counts of the emails and of the password tries of the accounts.
+      DIY.Accounts.Limit,
       {Phoenix.PubSub, name: DIY.PubSub},
       # The data of the public services: the weather and the utility areas.
       DIY.Cache,

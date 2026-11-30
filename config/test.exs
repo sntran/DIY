@@ -1,5 +1,11 @@
 import Config
 
+# The tests hash passwords with low costs: they are fast.
+config :argon2_elixir, t_cost: 1, m_cost: 8
+
+# The tests keep the emails in the test process (Swoosh.TestAssertions).
+config :diy, DIY.Mailer, adapter: Swoosh.Adapters.Test
+
 # The database of the short links (DIY.Links). Each test that uses it
 # checks out a connection of the sandbox (DIY.DataCase).
 config :diy, DIY.Repo,

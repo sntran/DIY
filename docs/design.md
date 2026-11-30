@@ -24,9 +24,11 @@ Cloudflare Workers. One Durable Object runs one VM for all the requests,
 so that each page and its WebSocket go to the same VM. This is the setup
 of mkfifo.com, the first app on BEAM.com.
 
-The app keeps no data of a user on the server, with one exception: the
-short links of shared houses ("A short link"). Their table is in the
-SQLite storage of the Durable Object (`DIY.Repo`, `ecto_sqlite3`).
+The app keeps no data of a user on the server, with two exceptions that
+the person asks for: the short links of shared houses ("A short link"),
+and the accounts with their saved houses ("An account"). Their tables
+are in the SQLite storage of the Durable Object (`DIY.Repo`,
+`ecto_sqlite3`).
 
 One VM in 128 MB serves all the users. So a WebSocket frame can be 1 MiB
 at most, a build from the device can be 512 KiB at most, and the
@@ -48,6 +50,10 @@ app before the person tries it:
 - who made it. The app is free, with no ads, and it sells nothing;
 - the data of a person:
   - The app needs no account, and it asks for no street address.
+  - An account is a choice. It keeps the email address, a hash of the
+    password when the person adds one, and the saved houses, until the
+    person deletes them or the account. The app sends an email only
+    for a link to sign in or to change the address.
   - The house is saved only on the device. The server uses it while
     the page is open, but it does not save it.
   - A share link holds the house and the months of the meter. It holds
@@ -63,7 +69,8 @@ app before the person tries it:
     only on the device. A request to Pecron goes through the server,
     which does not keep the key.
   - The app runs on Cloudflare, and it sets two cookies: the safety of
-    the forms, and the language.
+    the forms, and the language. "Stay signed in" sets a third cookie
+    for 14 days.
 - where the numbers come from: the order of the prices (`DIY.Prices`),
   and the EFL of a plan for the worksheet;
 - the public code on GitHub, and its issues for a question.
@@ -72,8 +79,8 @@ It is a plain page: it needs no build and no script. It has the links
 of the languages, and it is in English, Spanish and Vietnamese. The plug
 of the language sets the language of its texts (`DIYWeb.Locale`).
 
-The foot of each page of the app has a link to it
-(`DIYWeb.Layouts.app/1`). The foot is after the main part, so it is a
+The foot of each page of the app has a link to it, and a link to sign
+in or to the page of the account (`DIYWeb.Layouts.app/1`). The foot is after the main part, so it is a
 landmark of its own. The tab of the sign-in of Home Assistant has no
 link: a click there loses the sign-in. A change of the data of the app
 must change the page About too.
@@ -82,6 +89,77 @@ The tests: `test/diy_web/controllers/about_controller_test.exs` checks
 the page in each language, its links, and the link at the foot of the
 pages. The browser test opens it from the first screen, with the checks
 of axe.
+
+## An account
+
+A person can keep a house in an account, and then open it on any device
+with no long link to keep. This is a request of the owner (November
+2026): "a simple account system with `phx.gen.auth`, so a user can keep
+track of their house without knowing the long share URL". The owner
+chose a list of saved houses, not a sync of the build, and a sign-in by
+a link of an email or by a password with Argon2.
+
+The code comes from `mix phx.gen.auth Accounts User users --live
+--hashing-lib argon2` of Phoenix 1.8 (`DIY.Accounts`,
+`DIYWeb.UserAuth`), with these changes:
+
+- **One page signs in and makes an account** (`/users/log-in`,
+  `DIYWeb.UserLive.Login`). The person types an email address and gets
+  a link. An address with no account gets a new account, and the first
+  link confirms it. The answer is the same for each address, so the
+  page does not tell who has an account. A password is a choice: the
+  page of the account adds it, and the same page then signs in with it.
+- **The link does not sign in when it opens** (`/users/log-in/TOKEN`,
+  `DIYWeb.UserLive.Confirmation`): a program that reads emails can open
+  it first. The person clicks a button. The link ends in 15 minutes, and
+  it works once.
+- **The links of the emails start with the address of the app**
+  (`MAIL_URL`, by default https://diy.mkfifo.com;
+  `DIYWeb.UserAuth.mail_url/1`), never with the host of a request. So a
+  person never gets a link to a different site with a good token. A
+  Preview sets `MAIL_URL` to "": its links go to the Preview.
+- **The emails** go through Cloudflare Email Service, as for mkfifo.com:
+  the VM writes each email to the port `/env/SENDMAIL`, and
+  `sendmail.js` sends it with the binding `EMAIL` (`DIY.Mailer`,
+  `DIY.Mailer.Cloudflare`). It needs no secret. The sender is
+  `noreply@mkfifo.com`, a domain of the account. The emails are text, in
+  the language of the page.
+- **The limits** (`DIY.Accounts.Limit`), in the memory of the VM: 500
+  emails a day for all the persons, 5 a day to one address, and 20 a day
+  from one IP address; 20 password tries a day for one address, and 100
+  from one IP address. A refused try counts nothing. The keys are
+  hashes.
+- **Argon2 with low costs**: 16 MiB and 3 passes (the minimum of OWASP
+  for 12 MiB). The defaults need 64 MiB, and an isolate has 128 MB.
+  beam.com links the NIF of `argon2_elixir` 4.1.3, so the version is
+  fixed.
+- **The tables** are in `DIY.Accounts.Migration`. The boot runs it with
+  the migration of the short links (`DIY.Links.migrate/1`). The storage
+  commits each statement alone, so each change with more than one
+  statement does its steps in a safe order: the new password first,
+  then the tokens go; for a delete of an account, the tokens first, then
+  the houses, then the account.
+- **A recent sign-in** (20 minutes) is necessary to change the email
+  address or the password, or to delete the account. The page of the
+  account shows the saved houses at all times, and a link to sign in
+  again for the rest.
+- **Delete my account** deletes the tokens, the saved houses and the
+  account.
+
+A saved house (`DIY.Accounts.SavedHouse`) is a name and the `DATA` of
+the link of a shared house ("A shared house"): the same data as the
+link, with the same choice of the ZIP code. The sheet of the share has
+the button **Save to my account**. The name is the title of the link.
+The same `DATA` again changes only the time. An account has 20 saved
+houses at most. The page of the account (`/users/settings`) opens a
+saved house with its long link `/s/DATA`: the page of a shared house,
+with **Start from this house**. So the device protocol does not change.
+
+The tests: `test/diy/accounts_test.exs`, `test/diy/accounts/`,
+`test/diy/mailer/`, `test/diy_web/user_auth_test.exs`,
+`test/diy_web/controllers/user_session_controller_test.exs`,
+`test/diy_web/live/user_live/`, `test/diy_web/live/save_house_test.exs`
+and `test/js/sendmail.test.js`.
 
 ## The build on the device
 

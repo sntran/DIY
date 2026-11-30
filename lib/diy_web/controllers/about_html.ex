@@ -46,12 +46,23 @@ defmodule DIYWeb.AboutHTML do
           <ul class="list-disc space-y-1 pl-5">
             <li>
               {gettext(
-                "You need no account. The app asks for no name, no email, no password and no street address."
+                "You need no account. Without an account, the app asks for no name, no email, no password and no street address."
               )}
             </li>
             <li>
               {gettext(
                 "Your house is saved only in the browser of this device. The server uses it while the page is open, but it does not save it."
+              )}
+            </li>
+            <li id="about-account">
+              {gettext(
+                "An account is your choice. It keeps your email address, and a hash of your password if you add one."
+              )}
+              {gettext(
+                "It keeps the houses that you save, with the same data as their links. The server keeps them until you delete them or the account."
+              )}
+              {gettext(
+                "The app sends an email only for a link to sign in or to change your address. Cloudflare Email Service sends it."
               )}
             </li>
             <li>
@@ -93,6 +104,7 @@ defmodule DIYWeb.AboutHTML do
               {gettext(
                 "The app runs on Cloudflare. It sets a cookie for the safety of its forms, and a cookie for the language that you choose."
               )}
+              {gettext("When you stay signed in, it sets a cookie for 14 days.")}
             </li>
           </ul>
         </section>

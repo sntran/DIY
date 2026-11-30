@@ -22,9 +22,13 @@
     // No allocators of ERTS: a smaller VM (the 128 MB of an isolate).
     "BEAM_ERL_FLAGS": "-Mea min"
   },
+  // Cloudflare Email Service, for the port /env/SENDMAIL of the VM
+  // (sendmail.js): the emails of the accounts. It needs no secret.
+  "send_email": [{ "name": "EMAIL" }],
   // The logs of the Worker and of the VM stay on. The invocation logs of
   // Cloudflare are off: they can keep the URL and the header fields of a
-  // request, and the app keeps no data of a house on the server.
+  // request, and the app keeps no data of a house on the server that a
+  // person did not ask it to keep (a short link, a saved house).
   "observability": { "enabled": true, "logs": { "invocation_logs": false } },
   // Workers Builds runs "wrangler preview" for a branch that is not main.
   // A Preview does not get the bindings and vars above. It gets the
@@ -36,7 +40,10 @@
   "previews": {
     "durable_objects": { "bindings": [{ "name": "BEAM", "class_name": "Beam" }] },
     "version_metadata": { "binding": "BEAM_VERSION" },
-    "vars": { "BEAM_ERL_FLAGS": "-Mea min" },
+    // The links of the emails of a Preview go to the Preview, not to
+    // https://diy.mkfifo.com (config/runtime.exs).
+    "vars": { "BEAM_ERL_FLAGS": "-Mea min", "MAIL_URL": "" },
+    "send_email": [{ "name": "EMAIL" }],
     "observability": { "enabled": true, "logs": { "invocation_logs": false } }
   }
 }

@@ -1,6 +1,8 @@
 defmodule DIYWeb.Router do
   use DIYWeb, :router
 
+  import DIYWeb.UserAuth
+
   pipeline :browser do
     plug :accepts, ["html"]
     plug :fetch_session
@@ -9,6 +11,8 @@ defmodule DIYWeb.Router do
     plug :put_root_layout, html: {DIYWeb.Layouts, :root}
     plug :protect_from_forgery
     plug :put_secure_browser_headers
+    # The account of the person, or nil (DIYWeb.UserAuth).
+    plug :fetch_current_scope_for_user
   end
 
   # The relay to the cloud of the maker of a power station
@@ -51,7 +55,13 @@ defmodule DIYWeb.Router do
     # (DIYWeb.Locale.live_session/1).
     live_session :build,
       session: {DIYWeb.Locale, :live_session, []},
-      on_mount: [DIYWeb.Locale, DIYWeb.Device, DIYWeb.HomeAssistant, DIYWeb.MakerLink] do
+      on_mount: [
+        DIYWeb.Locale,
+        {DIYWeb.UserAuth, :mount_current_scope},
+        DIYWeb.Device,
+        DIYWeb.HomeAssistant,
+        DIYWeb.MakerLink
+      ] do
       live "/", HomeLive, :front
       live "/inside", HomeLive, :inside
       live "/estimate", HomeLive, :estimate
@@ -65,11 +75,38 @@ defmodule DIYWeb.Router do
       live "/p/:data", HomeLive, :plan_link
     end
 
+    # The pages to sign in to an account, and to make one
+    # (DIY.Accounts). The link of an email opens /users/log-in/TOKEN.
+    live_session :account,
+      session: {DIYWeb.Locale, :live_session, []},
+      on_mount: [DIYWeb.Locale, {DIYWeb.UserAuth, :mount_current_scope}] do
+      live "/users/log-in", UserLive.Login, :new
+      live "/users/log-in/:token", UserLive.Confirmation, :new
+    end
+
+    post "/users/log-in", UserSessionController, :create
+    delete "/users/log-out", UserSessionController, :delete
+
     # The sign-in page of Home Assistant, in its own tab: it needs no build.
     live_session :sign_in,
       session: {DIYWeb.Locale, :live_session, []},
       on_mount: [DIYWeb.Locale, {DIYWeb.HomeAssistant, :sign_in}] do
       live "/ha/sign-in", SignInLive
     end
+  end
+
+  # The page of an account: only for a person who is signed in.
+  scope "/", DIYWeb do
+    pipe_through [:browser, :require_authenticated_user]
+
+    live_session :signed_in,
+      session: {DIYWeb.Locale, :live_session, []},
+      on_mount: [DIYWeb.Locale, {DIYWeb.UserAuth, :require_authenticated}] do
+      live "/users/settings", UserLive.Settings, :edit
+      live "/users/settings/confirm-email/:token", UserLive.Settings, :confirm_email
+    end
+
+    post "/users/update-password", UserSessionController, :update_password
+    delete "/users/account", UserSessionController, :delete_account
   end
 end
