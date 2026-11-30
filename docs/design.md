@@ -158,7 +158,8 @@ Phoenix 1.8 (`DIY.Accounts`, `DIYWeb.UserAuth`), with these changes:
   adds no row: the counts go up one at a time (all the persons, the IP
   address, the email address), each with one upsert, and a row at 0
   goes. Each count and each sweep delete the rows of the days before, so
-  a key stays at most one day. The keys are
+  a key stays at most one day while the VM runs; after a sleep, the first
+  sweep deletes them. The keys are
   HMACs with a key from the secret key base: the table keeps no address.
   These limits let one person stop the sign-in of a different address
   for a day, and 25 networks of 64 bits stop all the new sign-ins for a

@@ -1429,7 +1429,7 @@ msgid "The app cannot send the email now. Try again later."
 msgstr "Ứng dụng chưa thể gửi email lúc này. Hãy thử lại sau."
 
 #: lib/diy_web/live/user_live/login.ex:93
-#: lib/diy_web/live/user_live/settings.ex:201
+#: lib/diy_web/live/user_live/settings.ex:208
 #, elixir-autogen, elixir-format
 msgid "The app sent too many emails today. Try again tomorrow."
 msgstr "Hôm nay ứng dụng đã gửi quá nhiều email. Hãy thử lại vào ngày mai."
@@ -1457,7 +1457,7 @@ msgstr "Liên kết này đã hết hạn hoặc không đúng. Hãy yêu cầu 
 msgid "We sent a link to %{email}. Open the link to sign in."
 msgstr "Chúng tôi đã gửi một liên kết đến %{email}. Hãy mở liên kết để đăng nhập."
 
-#: lib/diy_web/live/user_live/settings.ex:184
+#: lib/diy_web/live/user_live/settings.ex:191
 #, elixir-autogen, elixir-format
 msgid "We sent a link to the new address. Open it to change the address."
 msgstr "Chúng tôi đã gửi một liên kết đến địa chỉ mới. Hãy mở nó để đổi địa chỉ."
@@ -1534,7 +1534,7 @@ msgstr "Đăng nhập để lưu ngôi nhà này."
 msgid "Then you need no link to open it again."
 msgstr "Khi đó bạn không cần liên kết để mở lại."
 
-#: lib/diy_web/live/user_live/settings.ex:193
+#: lib/diy_web/live/user_live/settings.ex:200
 #, elixir-autogen, elixir-format
 msgid "Sign in again to change your email address."
 msgstr "Hãy đăng nhập lại để đổi địa chỉ email."

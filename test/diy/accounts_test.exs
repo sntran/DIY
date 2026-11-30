@@ -118,6 +118,24 @@ defmodule DIY.AccountsTest do
       refute Repo.get_by(UserToken, user_id: user.id)
     end
 
+    test "a link of 2 days is too old: it ends after 1 day", %{user: user, token: token} do
+      two_days = DateTime.add(DateTime.utc_now(:second), -2, :day)
+      Repo.update_all(UserToken, set: [inserted_at: two_days])
+      assert Accounts.update_user_email(user, token) == {:error, :invalid}
+    end
+
+    test "a link to an address of a different account does nothing, until it goes", %{
+      user: user,
+      token: token,
+      email: email
+    } do
+      {:ok, holder} = Accounts.user_for_email(String.upcase(email))
+      assert Accounts.update_user_email(user, token) == {:error, :invalid}
+
+      Repo.delete!(holder)
+      assert {:ok, %{email: ^email}} = Accounts.update_user_email(user, token)
+    end
+
     test "does not update email with invalid token", %{user: user} do
       assert Accounts.update_user_email(user, "oops") ==
                {:error, :invalid}

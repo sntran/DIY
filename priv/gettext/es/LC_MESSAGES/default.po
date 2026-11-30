@@ -1431,7 +1431,7 @@ msgid "The app cannot send the email now. Try again later."
 msgstr "La aplicación no puede enviar el correo ahora. Inténtelo más tarde."
 
 #: lib/diy_web/live/user_live/login.ex:93
-#: lib/diy_web/live/user_live/settings.ex:201
+#: lib/diy_web/live/user_live/settings.ex:208
 #, elixir-autogen, elixir-format
 msgid "The app sent too many emails today. Try again tomorrow."
 msgstr "La aplicación envió demasiados correos hoy. Inténtelo mañana."
@@ -1459,7 +1459,7 @@ msgstr "Este enlace venció o no es correcto. Pida un enlace nuevo."
 msgid "We sent a link to %{email}. Open the link to sign in."
 msgstr "Enviamos un enlace a %{email}. Abra el enlace para iniciar sesión."
 
-#: lib/diy_web/live/user_live/settings.ex:184
+#: lib/diy_web/live/user_live/settings.ex:191
 #, elixir-autogen, elixir-format
 msgid "We sent a link to the new address. Open it to change the address."
 msgstr "Enviamos un enlace al nuevo correo. Ábralo para cambiar el correo."
@@ -1536,7 +1536,7 @@ msgstr "Inicie sesión para guardar esta casa."
 msgid "Then you need no link to open it again."
 msgstr "Así no necesita un enlace para abrirla de nuevo."
 
-#: lib/diy_web/live/user_live/settings.ex:193
+#: lib/diy_web/live/user_live/settings.ex:200
 #, elixir-autogen, elixir-format
 msgid "Sign in again to change your email address."
 msgstr "Inicie sesión de nuevo para cambiar su correo."

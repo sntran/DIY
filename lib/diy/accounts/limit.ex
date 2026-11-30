@@ -62,8 +62,10 @@ defmodule DIY.Accounts.Limit do
 
   @doc """
   Deletes the counts of the days before `today`. Each count calls it, and
-  the sweep calls it each minute (`DIY.Accounts.delete_unconfirmed/0`):
-  so a key stays at most one day, also with no new count.
+  the sweep calls it each minute (`DIY.Accounts.delete_unconfirmed/0`)
+  while the VM runs: so a key stays at most one day, also with no new
+  count. After a sleep of the Durable Object, the first sweep deletes
+  them.
   """
   def delete_old(today \\ Date.utc_today()) do
     day = Date.to_gregorian_days(today)

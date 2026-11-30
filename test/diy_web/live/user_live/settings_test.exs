@@ -19,6 +19,25 @@ defmodule DIYWeb.UserLive.SettingsTest do
     %{conn: log_in_user(conn, user), user: user, scope: Scope.for_user(user)}
   end
 
+  # Test adapters of the mailer that fail.
+  defmodule Raise do
+    use Swoosh.Adapter
+    def deliver(_email, _config), do: raise("the address e@example.com")
+  end
+
+  defmodule Exit do
+    use Swoosh.Adapter
+    def deliver(_email, _config), do: exit(:boom)
+  end
+
+  # Sends a change of address, waits for the task, and gives the log.
+  defp send_change(view, email) do
+    capture_log(fn ->
+      view |> form("#email-form", user: %{email: email}) |> render_submit()
+      Process.sleep(300)
+    end)
+  end
+
   defp old(conn, user) do
     log_in_user(build_conn(), user,
       token_authenticated_at: DateTime.add(DateTime.utc_now(:second), -30, :minute)
@@ -113,6 +132,13 @@ defmodule DIYWeb.UserLive.SettingsTest do
       refute_receive {:email, _}, 200
     end
 
+    test "the email is in the language of the page", %{conn: conn} do
+      conn = put_req_cookie(conn, "diy_language", "es")
+      {:ok, view, _html} = live(conn, ~p"/users/settings")
+      view |> form("#email-form", user: %{email: "nuevo@example.com"}) |> render_submit()
+      assert_receive {:email, %{subject: "Cambie el correo de su cuenta"}}
+    end
+
     test "an address of an account that nobody confirmed gets the link", %{conn: conn} do
       stranger = unconfirmed_user_fixture()
       {:ok, view, _html} = live(conn, ~p"/users/settings")
@@ -156,7 +182,7 @@ defmodule DIYWeb.UserLive.SettingsTest do
         capture_log(fn ->
           html = view |> form("#email-form", user: %{email: "b@example.com"}) |> render_submit()
           assert html =~ "We sent a link to the new address."
-          Process.sleep(200)
+          Process.sleep(300)
         end)
 
       assert log =~ "The email of a change of address did not go (:not_configured)"
@@ -174,11 +200,24 @@ defmodule DIYWeb.UserLive.SettingsTest do
       log =
         capture_log(fn ->
           view |> form("#email-form", user: %{email: "c@example.com"}) |> render_submit()
-          Process.sleep(200)
+          Process.sleep(300)
         end)
 
       assert log =~ "did not go (502)"
       refute log =~ "secret body"
+
+      # A transport error tells its module, a raise its exception, and an
+      # exit its kind: never the address.
+      Req.Test.stub(__MODULE__, &Req.Test.transport_error(&1, :econnrefused))
+      assert send_change(view, "d@example.com") =~ "did not go (Req.TransportError)"
+
+      Application.put_env(:diy, DIY.Mailer, adapter: __MODULE__.Raise)
+      log = send_change(view, "e@example.com")
+      assert log =~ "did not go (RuntimeError)"
+      refute log =~ "e@example.com"
+
+      Application.put_env(:diy, DIY.Mailer, adapter: __MODULE__.Exit)
+      assert send_change(view, "f@example.com") =~ "did not go (:exit)"
     end
   end
 

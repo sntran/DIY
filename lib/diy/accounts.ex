@@ -255,9 +255,10 @@ defmodule DIY.Accounts do
   @doc """
   Deletes the accounts with no confirmed address and no link of the last
   15 minutes, then the tokens of no account, then the tokens of the links
-  that ended (15 minutes for a sign-in, 1 day for a change of address). A stop between the two
-  leaves tokens of no account, which nothing can use (the queries join
-  the account), and which the next call deletes.
+  that ended (15 minutes for a sign-in, 1 day for a change of address),
+  then the counts of the emails of the days before. A stop after any
+  statement leaves only rows that the next call deletes; a token of no
+  account is of no use (the queries join the account).
   `DIY.Accounts.Sweep` calls it each minute, and each new account and
   each sign-in call it too. It gives the count of the accounts that went.
   """
@@ -280,7 +281,6 @@ defmodule DIY.Accounts do
         )
       )
 
-    DIY.Accounts.Limit.delete_old()
     owner = from(u in User, where: u.id == parent_as(:token).user_id)
     Repo.delete_all(from(t in UserToken, as: :token, where: not exists(owner)))
 
@@ -296,6 +296,8 @@ defmodule DIY.Accounts do
       )
     )
 
+    # Last: the counts of the emails of the days before.
+    DIY.Accounts.Limit.delete_old()
     count
   end
 

@@ -52,9 +52,15 @@ defmodule DIY.Accounts.LimitTest do
     assert Enum.all?(Repo.all(Limit), &(&1.day == Date.to_gregorian_days(@day) + 1))
   end
 
-  test "the sweep deletes the counts of the days before, with no new count" do
+  test "delete_old deletes the counts of the days before, with no new count" do
     :ok = Limit.email("a@example.com", "ip1", @day)
     assert Limit.delete_old(Date.add(@day, 1)) == :ok
+    assert rows() == 0
+  end
+
+  test "the sweep deletes the counts of the days before" do
+    :ok = Limit.email("a@example.com", "ip1", Date.add(Date.utc_today(), -1))
+    DIY.Accounts.delete_unconfirmed()
     assert rows() == 0
   end
 
