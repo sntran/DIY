@@ -276,6 +276,11 @@ defmodule DIY.AccountsTest do
       assert Accounts.get_user_by_session_token(token)
       assert Accounts.retired_session_token?(token)
 
+      # It ends in about 5 minutes: its time is 14 days less 5 minutes ago.
+      %{inserted_at: retired_at} = Repo.get_by(UserToken, token: token)
+      left = DateTime.diff(retired_at, DateTime.add(DateTime.utc_now(), -14, :day))
+      assert left in 295..300
+
       offset_user_token(token, -14 * 24 * 60 + 4, :minute)
       Accounts.retire_session_token(token)
       %{inserted_at: before} = Repo.get_by(UserToken, token: token)

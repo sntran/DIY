@@ -15,7 +15,8 @@ defmodule DIY.Accounts.Limit do
     the last email. At the first count over its limit, the counts that
     went up go down again, and a row at 0 goes. So a refused try leaves
     no new row.
-  - Each count deletes the rows of the days before (one statement).
+  - Each count, and each sweep (`DIY.Accounts.Sweep`), deletes the rows
+    of the days before (one statement).
   - The key of an email address and of an IP address is an HMAC with a
     key from the secret key base: the table keeps no address.
 
@@ -50,13 +51,24 @@ defmodule DIY.Accounts.Limit do
 
   def email(email, address, today) do
     day = Date.to_gregorian_days(today)
-    Repo.delete_all(from(c in __MODULE__, where: c.day < ^day))
+    delete_old(today)
 
     take(
       [{"email_all", "all"}, {"email_from", hash(address)}, {"email_to", hash(normal(email))}],
       day,
       []
     )
+  end
+
+  @doc """
+  Deletes the counts of the days before `today`. Each count calls it, and
+  the sweep calls it each minute (`DIY.Accounts.delete_unconfirmed/0`):
+  so a key stays at most one day, also with no new count.
+  """
+  def delete_old(today \\ Date.utc_today()) do
+    day = Date.to_gregorian_days(today)
+    Repo.delete_all(from(c in __MODULE__, where: c.day < ^day))
+    :ok
   end
 
   defp take([], _day, _taken), do: :ok

@@ -9,6 +9,8 @@ defmodule DIYWeb.UserLive.Settings do
   """
   use DIYWeb, :live_view
 
+  require Logger
+
   alias DIY.Accounts
   alias DIY.Accounts.Limit
   alias DIYWeb.{AccountComponents, UserAuth}
@@ -170,8 +172,11 @@ defmodule DIYWeb.UserLive.Settings do
     with {:valid, true} <- {:valid, changeset.valid?},
          {:sudo, true} <- {:sudo, Accounts.sudo_mode?(user)},
          new = Ecto.Changeset.apply_action!(changeset, :insert),
-         :ok <- Limit.email(new.email, socket.assigns.address),
-         {:ok, _email} <- change_email(user, new) do
+         :ok <- Limit.email(new.email, socket.assigns.address) do
+      # The email goes in a task: the answer comes at once for each
+      # address, so its time does not tell who has an account.
+      Task.start(fn -> change_email(user, new) end)
+
       {:noreply,
        put_flash(
          socket,
@@ -195,25 +200,30 @@ defmodule DIYWeb.UserLive.Settings do
            :error,
            gettext("The app sent too many emails today. Try again tomorrow.")
          )}
-
-      {:error, _reason} ->
-        {:noreply,
-         put_flash(
-           socket,
-           :error,
-           gettext("The app cannot send the email now. Try again later.")
-         )}
     end
   end
 
+  # Only a confirmed account keeps its address from a change: an account
+  # that nobody confirmed goes soon, and the link checks the address again.
+  # An error of the email goes to the log, with only its kind.
   defp change_email(user, new) do
-    if Accounts.get_user_by_email(new.email),
-      do: {:ok, :taken},
-      else:
-        Accounts.deliver_user_update_email_instructions(
-          new,
-          user.email,
-          &UserAuth.mail_url(~p"/users/settings/confirm-email/#{&1}")
-        )
+    result =
+      case Accounts.get_user_by_email(new.email) do
+        %{confirmed_at: %DateTime{}} ->
+          {:ok, :taken}
+
+        _free ->
+          Accounts.deliver_user_update_email_instructions(
+            new,
+            user.email,
+            &UserAuth.mail_url(~p"/users/settings/confirm-email/#{&1}")
+          )
+      end
+
+    with {:error, reason} <- result,
+         do: Logger.warning("The email of a change of address did not go (#{kind(reason)})")
   end
+
+  defp kind(reason) when is_tuple(reason), do: inspect(elem(reason, 0))
+  defp kind(reason), do: inspect(reason)
 end

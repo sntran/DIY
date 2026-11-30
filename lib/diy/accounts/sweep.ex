@@ -3,8 +3,10 @@ defmodule DIY.Accounts.Sweep do
   Deletes the accounts that nobody confirmed (`DIY.Accounts.delete_unconfirmed/0`)
   at the start, and then each minute while the VM runs. So the address of
   a person who did not ask for an account goes soon after the 15 minutes
-  of its link. When the Durable Object sleeps, nothing runs: its next
-  start deletes them first.
+  of its link. When the Durable Object sleeps, nothing runs: the first
+  sweep runs soon after its next start (each new account and each
+  sign-in also run one). The sweep also deletes the counts of the emails
+  of the days before (`DIY.Accounts.Limit.delete_old/1`).
 
   An error or an exit of the storage (for example a table that is not
   ready) waits for the next minute: the log tells only the kind of the

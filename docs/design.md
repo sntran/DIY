@@ -118,13 +118,17 @@ Phoenix 1.8 (`DIY.Accounts`, `DIYWeb.UserAuth`), with these changes:
   goes about 15 minutes after its last link: the app does not keep the
   address of a person who did not ask for an account. A sweep runs each
   minute and at each start of the VM (`DIY.Accounts.Sweep`); a sleeping
-  Durable Object runs nothing, so its next start deletes them first. The
+  Durable Object runs nothing, so the first sweep after its next start
+  deletes them (each new account and each sign-in also run one). The
   sweep checks and deletes in one statement, and a link confirms only an
   account with no confirmation: an account that a link confirms at the
   same time stays. The page of the account
   also gives the same answer when a different account has the new
-  address, and the same address in other letters is the address of the
-  account.
+  address, at once: the email goes in a task, so the time of the answer
+  does not tell either. Only a confirmed account keeps its address from
+  a change. The same address in other letters is the address of the
+  account. A link to change the address ends after 1 day: its row keeps
+  the new address, which can be of a different person.
 - **The link does not sign in when it opens** (`/users/log-in/TOKEN`,
   `DIYWeb.UserLive.Confirmation`): a program that reads emails can open
   it first. The person clicks a button. The link ends in 15 minutes, and
@@ -139,7 +143,8 @@ Phoenix 1.8 (`DIY.Accounts`, `DIYWeb.UserAuth`), with these changes:
   Preview sets `MAIL_URL` to "": its links have the host of the endpoint,
   which is the host of the first request that Cloudflare sent to it.
   The log of the requests does not have these paths, and the log of the
-  parameters hides `token`.
+  parameters hides `token`. In production, the session cookie, which has
+  the token of a session, goes only over HTTPS (`secure`).
 - **The emails** go through Cloudflare Email Service, as for mkfifo.com:
   the VM writes each email to the port `/env/SENDMAIL`, and
   `sendmail.js` sends it with the binding `EMAIL` (`DIY.Mailer`,
@@ -152,7 +157,8 @@ Phoenix 1.8 (`DIY.Accounts`, `DIYWeb.UserAuth`), with these changes:
   from one IP address. A try that a limit refuses counts nothing and
   adds no row: the counts go up one at a time (all the persons, the IP
   address, the email address), each with one upsert, and a row at 0
-  goes. Each count deletes the rows of the days before. The keys are
+  goes. Each count and each sweep delete the rows of the days before, so
+  a key stays at most one day. The keys are
   HMACs with a key from the secret key base: the table keeps no address.
   These limits let one person stop the sign-in of a different address
   for a day, and 25 networks of 64 bits stop all the new sign-ins for a

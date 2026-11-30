@@ -4,6 +4,7 @@ defmodule DIYWeb.UserLive.SettingsTest do
   import Phoenix.LiveViewTest
   import Swoosh.TestAssertions
   import DIY.AccountsFixtures
+  import ExUnit.CaptureLog
 
   alias DIY.Accounts
   alias DIY.Accounts.{Scope, User}
@@ -80,7 +81,8 @@ defmodule DIYWeb.UserLive.SettingsTest do
         |> render_submit()
 
       assert html =~ "We sent a link to the new address."
-      assert_email_sent(subject: "Change the email address of your account")
+      # The email goes in a task.
+      assert_receive {:email, %{subject: "Change the email address of your account"}}
       assert Accounts.get_user_by_email(user.email)
     end
 
@@ -108,7 +110,16 @@ defmodule DIYWeb.UserLive.SettingsTest do
       html = view |> form("#email-form", user: %{email: other.email}) |> render_submit()
       assert html =~ "We sent a link to the new address."
       refute html =~ "An account has this email address."
-      assert_no_email_sent()
+      refute_receive {:email, _}, 200
+    end
+
+    test "an address of an account that nobody confirmed gets the link", %{conn: conn} do
+      stranger = unconfirmed_user_fixture()
+      {:ok, view, _html} = live(conn, ~p"/users/settings")
+
+      html = view |> form("#email-form", user: %{email: stranger.email}) |> render_submit()
+      assert html =~ "We sent a link to the new address."
+      assert_receive {:email, %{subject: "Change the email address of your account"}}
     end
 
     test "a page that stays open after 20 minutes sends no link", %{conn: conn, user: user} do
@@ -127,7 +138,9 @@ defmodule DIYWeb.UserLive.SettingsTest do
       assert_no_email_sent()
     end
 
-    test "the limit and an error of the email service show a notice", %{conn: conn} do
+    test "the limit shows a notice, and an error of the email service goes to the log", %{
+      conn: conn
+    } do
       {:ok, view, _html} = live(conn, ~p"/users/settings")
 
       for _ <- 1..5,
@@ -138,8 +151,34 @@ defmodule DIYWeb.UserLive.SettingsTest do
 
       Application.put_env(:diy, DIY.Mailer, adapter: DIY.Mailer.Cloudflare)
       on_exit(fn -> Application.put_env(:diy, DIY.Mailer, adapter: Swoosh.Adapters.Test) end)
-      html = view |> form("#email-form", user: %{email: "b@example.com"}) |> render_submit()
-      assert html =~ "The app cannot send the email now."
+
+      log =
+        capture_log(fn ->
+          html = view |> form("#email-form", user: %{email: "b@example.com"}) |> render_submit()
+          assert html =~ "We sent a link to the new address."
+          Process.sleep(200)
+        end)
+
+      assert log =~ "The email of a change of address did not go (:not_configured)"
+
+      # An error with more data tells only its kind: here the status.
+      Req.Test.stub(__MODULE__, &Plug.Conn.send_resp(&1, 502, "secret body"))
+
+      Application.put_env(:diy, DIY.Mailer,
+        adapter: DIY.Mailer.Cloudflare,
+        url: "https://api.example.com/send",
+        token: "t",
+        req_options: [plug: {Req.Test, __MODULE__}, retry: false]
+      )
+
+      log =
+        capture_log(fn ->
+          view |> form("#email-form", user: %{email: "c@example.com"}) |> render_submit()
+          Process.sleep(200)
+        end)
+
+      assert log =~ "did not go (502)"
+      refute log =~ "secret body"
     end
   end
 

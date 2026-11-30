@@ -19,6 +19,9 @@ config :diy, DIYWeb.Endpoint,
     ]
   ]
 
+# The session cookie goes only over HTTPS (DIYWeb.Endpoint).
+config :diy, :secure_cookies, true
+
 # Do not print debug messages in production
 config :logger, level: :info
 

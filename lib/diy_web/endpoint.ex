@@ -8,7 +8,10 @@ defmodule DIYWeb.Endpoint do
     store: :cookie,
     key: "_diy_key",
     signing_salt: "ThkdxYog",
-    same_site: "Lax"
+    same_site: "Lax",
+    # The cookie has the token of a session of an account (DIY.Accounts):
+    # in production, only HTTPS sends it (config/prod.exs).
+    secure: Application.compile_env(:diy, :secure_cookies, false)
   ]
 
   # Only the WebSocket, with a small frame: one VM serves all the users in

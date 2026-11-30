@@ -1278,7 +1278,7 @@ msgstr "Khi bạn chia sẻ một ngôi nhà, liên kết chứa ngôi nhà và 
 msgid "An account keeps your saved houses. Then you can open them on each device, with no long link."
 msgstr "Tài khoản lưu các ngôi nhà của bạn. Bạn có thể mở chúng trên mọi thiết bị, không cần liên kết dài."
 
-#: lib/diy_web/live/user_live/settings.ex:82
+#: lib/diy_web/live/user_live/settings.ex:84
 #, elixir-autogen, elixir-format
 msgid "Change the email address"
 msgstr "Đổi địa chỉ email"
@@ -1288,27 +1288,27 @@ msgstr "Đổi địa chỉ email"
 msgid "Change the email address of your account"
 msgstr "Đổi địa chỉ email của tài khoản"
 
-#: lib/diy_web/live/user_live/settings.ex:51
+#: lib/diy_web/live/user_live/settings.ex:53
 #, elixir-autogen, elixir-format
 msgid "Delete"
 msgstr "Xóa"
 
-#: lib/diy_web/live/user_live/settings.ex:97
+#: lib/diy_web/live/user_live/settings.ex:99
 #, elixir-autogen, elixir-format
 msgid "Delete my account"
 msgstr "Xóa tài khoản của tôi"
 
-#: lib/diy_web/live/user_live/settings.ex:48
+#: lib/diy_web/live/user_live/settings.ex:50
 #, elixir-autogen, elixir-format
 msgid "Delete this saved house?"
 msgstr "Xóa ngôi nhà đã lưu này?"
 
-#: lib/diy_web/live/user_live/settings.ex:86
+#: lib/diy_web/live/user_live/settings.ex:88
 #, elixir-autogen, elixir-format
 msgid "Delete your account"
 msgstr "Xóa tài khoản"
 
-#: lib/diy_web/live/user_live/settings.ex:94
+#: lib/diy_web/live/user_live/settings.ex:96
 #, elixir-autogen, elixir-format
 msgid "Delete your account and its saved houses?"
 msgstr "Xóa tài khoản và các ngôi nhà đã lưu?"
@@ -1338,12 +1338,12 @@ msgstr "Tạo tài khoản"
 msgid "Make your account of Small Steps Home"
 msgstr "Tạo tài khoản Small Steps Home"
 
-#: lib/diy_web/live/user_live/settings.ex:78
+#: lib/diy_web/live/user_live/settings.ex:80
 #, elixir-autogen, elixir-format
 msgid "New email address"
 msgstr "Địa chỉ email mới"
 
-#: lib/diy_web/live/user_live/settings.ex:43
+#: lib/diy_web/live/user_live/settings.ex:45
 #, elixir-autogen, elixir-format
 msgid "Open"
 msgstr "Mở"
@@ -1368,7 +1368,7 @@ msgstr "Mở liên kết này để dùng địa chỉ email này cho tài kho�
 msgid "Save to my account"
 msgstr "Lưu vào tài khoản"
 
-#: lib/diy_web/live/user_live/settings.ex:38
+#: lib/diy_web/live/user_live/settings.ex:40
 #, elixir-autogen, elixir-format
 msgid "Saved on %{date}"
 msgstr "Đã lưu ngày %{date}"
@@ -1387,7 +1387,7 @@ msgid "Sign in"
 msgstr "Đăng nhập"
 
 #: lib/diy_web/live/user_live/login.ex:24
-#: lib/diy_web/live/user_live/settings.ex:63
+#: lib/diy_web/live/user_live/settings.ex:65
 #, elixir-autogen, elixir-format
 msgid "Sign in again"
 msgstr "Đăng nhập lại"
@@ -1408,7 +1408,7 @@ msgstr "Đăng nhập vào Small Steps Home"
 msgid "Sign in to see this page."
 msgstr "Hãy đăng nhập để xem trang này."
 
-#: lib/diy_web/live/user_live/settings.ex:58
+#: lib/diy_web/live/user_live/settings.ex:60
 #, elixir-autogen, elixir-format
 msgid "Sign out"
 msgstr "Đăng xuất"
@@ -1424,13 +1424,12 @@ msgid "The app cannot save the house now. Try again later."
 msgstr "Ứng dụng chưa thể lưu ngôi nhà lúc này. Hãy thử lại sau."
 
 #: lib/diy_web/live/user_live/login.ex:98
-#: lib/diy_web/live/user_live/settings.ex:204
 #, elixir-autogen, elixir-format
 msgid "The app cannot send the email now. Try again later."
 msgstr "Ứng dụng chưa thể gửi email lúc này. Hãy thử lại sau."
 
 #: lib/diy_web/live/user_live/login.ex:93
-#: lib/diy_web/live/user_live/settings.ex:196
+#: lib/diy_web/live/user_live/settings.ex:201
 #, elixir-autogen, elixir-format
 msgid "The app sent too many emails today. Try again tomorrow."
 msgstr "Hôm nay ứng dụng đã gửi quá nhiều email. Hãy thử lại vào ngày mai."
@@ -1445,15 +1444,10 @@ msgstr "Ngôi nhà đã ở trong tài khoản của bạn."
 msgid "The link ends in 15 minutes. If you did not ask to sign in, do not open the link."
 msgstr "Liên kết hết hạn sau 15 phút. Nếu bạn không yêu cầu đăng nhập, đừng mở liên kết."
 
-#: lib/diy/accounts/user_notifier.ex:32
-#, elixir-autogen, elixir-format
-msgid "The link ends in 7 days. If you did not ask for this change, do not open the link."
-msgstr "Liên kết hết hạn sau 7 ngày. Nếu bạn không yêu cầu thay đổi này, đừng mở liên kết."
-
 #: lib/diy_web/controllers/user_session_controller.ex:27
 #: lib/diy_web/controllers/user_session_controller.ex:36
 #: lib/diy_web/live/user_live/confirmation.ex:63
-#: lib/diy_web/live/user_live/settings.ex:117
+#: lib/diy_web/live/user_live/settings.ex:119
 #, elixir-autogen, elixir-format
 msgid "This link ended, or it is not correct. Ask for a new link."
 msgstr "Liên kết này đã hết hạn hoặc không đúng. Hãy yêu cầu liên kết mới."
@@ -1463,12 +1457,12 @@ msgstr "Liên kết này đã hết hạn hoặc không đúng. Hãy yêu cầu 
 msgid "We sent a link to %{email}. Open the link to sign in."
 msgstr "Chúng tôi đã gửi một liên kết đến %{email}. Hãy mở liên kết để đăng nhập."
 
-#: lib/diy_web/live/user_live/settings.ex:179
+#: lib/diy_web/live/user_live/settings.ex:184
 #, elixir-autogen, elixir-format
 msgid "We sent a link to the new address. Open it to change the address."
 msgstr "Chúng tôi đã gửi một liên kết đến địa chỉ mới. Hãy mở nó để đổi địa chỉ."
 
-#: lib/diy_web/live/user_live/settings.ex:23
+#: lib/diy_web/live/user_live/settings.ex:25
 #, elixir-autogen, elixir-format
 msgid "You are signed in as %{email}."
 msgstr "Bạn đang đăng nhập với %{email}."
@@ -1483,14 +1477,14 @@ msgstr "Bạn đã đăng nhập."
 msgid "You are signed out."
 msgstr "Bạn đã đăng xuất."
 
-#: lib/diy_web/live/user_live/settings.ex:29
+#: lib/diy_web/live/user_live/settings.ex:31
 #, elixir-autogen, elixir-format
 msgid "You have no saved houses. To save a house, open the page House, click Share this house, and then click Save to my account."
 msgstr "Bạn chưa lưu ngôi nhà nào. Để lưu một ngôi nhà, hãy mở trang Nhà, bấm Chia sẻ ngôi nhà này, rồi bấm Lưu vào tài khoản."
 
 #: lib/diy_web/components/layouts.ex:49
 #: lib/diy_web/components/share.ex:148
-#: lib/diy_web/live/user_live/settings.ex:21
+#: lib/diy_web/live/user_live/settings.ex:23
 #, elixir-autogen, elixir-format
 msgid "Your account"
 msgstr "Tài khoản của bạn"
@@ -1505,17 +1499,17 @@ msgstr "Tài khoản và các ngôi nhà đã lưu đã bị xóa."
 msgid "Your account has 20 saved houses. Delete one, then try again."
 msgstr "Tài khoản của bạn đã có 20 ngôi nhà. Hãy xóa một ngôi nhà rồi thử lại."
 
-#: lib/diy_web/live/user_live/settings.ex:74
+#: lib/diy_web/live/user_live/settings.ex:76
 #, elixir-autogen, elixir-format
 msgid "Your email address"
 msgstr "Địa chỉ email của bạn"
 
-#: lib/diy_web/live/user_live/settings.ex:111
+#: lib/diy_web/live/user_live/settings.ex:113
 #, elixir-autogen, elixir-format
 msgid "Your email address is changed."
 msgstr "Địa chỉ email của bạn đã được đổi."
 
-#: lib/diy_web/live/user_live/settings.ex:27
+#: lib/diy_web/live/user_live/settings.ex:29
 #, elixir-autogen, elixir-format
 msgid "Your saved houses"
 msgstr "Các ngôi nhà đã lưu"
@@ -1540,7 +1534,7 @@ msgstr "Đăng nhập để lưu ngôi nhà này."
 msgid "Then you need no link to open it again."
 msgstr "Khi đó bạn không cần liên kết để mở lại."
 
-#: lib/diy_web/live/user_live/settings.ex:188
+#: lib/diy_web/live/user_live/settings.ex:193
 #, elixir-autogen, elixir-format
 msgid "Sign in again to change your email address."
 msgstr "Hãy đăng nhập lại để đổi địa chỉ email."
@@ -1550,13 +1544,13 @@ msgstr "Hãy đăng nhập lại để đổi địa chỉ email."
 msgid "An account is your choice. It keeps your email address, and it has no password."
 msgstr "Tài khoản là tùy chọn. Nó lưu địa chỉ email của bạn và không có mật khẩu."
 
-#: lib/diy_web/live/user_live/settings.ex:88
+#: lib/diy_web/live/user_live/settings.ex:90
 #, elixir-autogen, elixir-format
 msgid "The app deletes your email address and your saved houses."
 msgstr "Ứng dụng sẽ xóa địa chỉ email và các ngôi nhà đã lưu của bạn."
 
 #: lib/diy_web/live/user_live/login.ex:27
-#: lib/diy_web/live/user_live/settings.ex:62
+#: lib/diy_web/live/user_live/settings.ex:64
 #, elixir-autogen, elixir-format
 msgid "To change your email address, or to delete your account, sign in again."
 msgstr "Để đổi địa chỉ email hoặc để xóa tài khoản, hãy đăng nhập lại."
@@ -1600,3 +1594,8 @@ msgstr "Nó lưu các ngôi nhà bạn lưu, với cùng dữ liệu như liên 
 #, elixir-autogen, elixir-format
 msgid "Without an account, your house is saved only in the browser of this device. The server uses it while the page is open, but it does not save it."
 msgstr "Khi không có tài khoản, ngôi nhà của bạn chỉ được lưu trong trình duyệt của thiết bị này. Máy chủ dùng nó khi trang đang mở, nhưng không lưu nó."
+
+#: lib/diy/accounts/user_notifier.ex:32
+#, elixir-autogen, elixir-format
+msgid "The link ends in 1 day. If you did not ask for this change, do not open the link."
+msgstr "Liên kết hết hạn sau 1 ngày. Nếu bạn không yêu cầu thay đổi này, đừng mở liên kết."
