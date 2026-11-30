@@ -81,7 +81,8 @@ defmodule DIYWeb.SaveHouseTest do
     end)
 
     render_click(view, "save_house", %{})
-    assert :sys.get_state(view.pid).socket.assigns.share_saved == {"1bad", :error}
+    assert render(view) =~ "The app cannot save the house now."
+    assert has_element?(view, "#share-save-error")
   end
 
   defp attr(html, name) do

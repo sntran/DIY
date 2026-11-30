@@ -12,7 +12,7 @@ defmodule DIYWeb.UserLive.SettingsTest do
   @moduletag :db
 
   setup %{conn: conn} do
-    :ets.delete_all_objects(DIY.Accounts.Limit)
+    :ets.match_delete(DIY.Accounts.Limit, {{:_, :_, :_}, :_})
     user = user_fixture()
     # The email of the fixture, which made the account.
     assert_email_sent()
@@ -49,6 +49,18 @@ defmodule DIYWeb.UserLive.SettingsTest do
       refute html =~ "Our house"
       assert Accounts.list_houses(scope) == []
     end
+
+    test "a delete of a house of a different account, or of a bad id, changes nothing", %{
+      conn: conn
+    } do
+      other = Scope.for_user(user_fixture())
+      {:ok, theirs} = Accounts.save_house(other, house_attrs())
+      {:ok, view, _html} = live(conn, ~p"/users/settings")
+
+      render_click(view, "delete_house", %{"id" => to_string(theirs.id)})
+      render_click(view, "delete_house", %{"id" => "not a number"})
+      assert [_house] = Accounts.list_houses(other)
+    end
   end
 
   describe "the forms of a recent sign-in" do
@@ -78,8 +90,36 @@ defmodule DIYWeb.UserLive.SettingsTest do
       html = view |> element("#email-form") |> render_change(%{user: %{email: "with spaces"}})
       assert html =~ "An email address has one @ and no spaces."
 
-      html = view |> form("#email-form", user: %{email: user.email}) |> render_submit()
-      assert html =~ "This is your email address now."
+      html = view |> form("#email-form", user: %{email: "bad"}) |> render_submit()
+      assert html =~ "An email address has one @ and no spaces."
+      assert_no_email_sent()
+      assert Accounts.get_user_by_email(user.email)
+    end
+
+    test "an address of a different account gets the same answer, and no email", %{conn: conn} do
+      other = user_fixture()
+      assert_email_sent()
+      {:ok, view, _html} = live(conn, ~p"/users/settings")
+
+      html = view |> form("#email-form", user: %{email: other.email}) |> render_submit()
+      assert html =~ "We sent a link to the new address."
+      refute html =~ "An account has this email address."
+      assert_no_email_sent()
+    end
+
+    test "a page that stays open after 20 minutes sends no link", %{conn: conn, user: user} do
+      {:ok, view, _html} = live(conn, ~p"/users/settings")
+
+      # The sign-in of the page is now 30 minutes old.
+      :sys.replace_state(view.pid, fn state ->
+        old = DateTime.add(DateTime.utc_now(:second), -30, :minute)
+        scope = %{state.socket.assigns.current_scope | user: %{user | authenticated_at: old}}
+        put_in(state.socket.assigns.current_scope, scope)
+      end)
+
+      assert {:error, {:live_redirect, %{to: "/users/log-in"}}} =
+               view |> form("#email-form", user: %{email: "new@example.com"}) |> render_submit()
+
       assert_no_email_sent()
     end
 
@@ -98,31 +138,20 @@ defmodule DIYWeb.UserLive.SettingsTest do
       assert html =~ "The app cannot send the email now."
     end
 
-    test "a new password goes to the controller", %{conn: conn, user: user} do
-      {:ok, view, _html} = live(conn, ~p"/users/settings")
-
-      html =
-        view
-        |> element("#password-form")
-        |> render_change(%{user: %{password: "short", password_confirmation: "other"}})
-
-      assert html =~ "Use 12 characters or more."
-      assert html =~ "The two passwords are not the same."
-
-      html = view |> form("#password-form", user: %{password: "short"}) |> render_submit()
-      assert html =~ "Use 12 characters or more."
+    test "the password form goes to the controller, and the page never gets the password", %{
+      conn: conn,
+      user: user
+    } do
+      {:ok, view, html} = live(conn, ~p"/users/settings")
+      assert html =~ ~s(minlength="12")
+      refute html =~ ~s(phx-submit="update_password")
 
       form =
         form(view, "#password-form",
-          user: %{
-            email: user.email,
-            password: "new valid password",
-            password_confirmation: "new valid password"
-          }
+          user: %{password: "new valid password", password_confirmation: "new valid password"}
         )
 
-      render_submit(form)
-      conn = follow_trigger_action(form, conn)
+      conn = submit_form(form, conn)
       assert redirected_to(conn) == ~p"/users/settings"
       assert Accounts.get_user_by_email_and_password(user.email, "new valid password")
     end

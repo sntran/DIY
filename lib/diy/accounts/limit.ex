@@ -10,8 +10,16 @@ defmodule DIY.Accounts.Limit do
   - The password tries: 20 a day for one email address, and 100 a
     day from one IP address.
 
-  A key is a hash: the table keeps no email address, and the key of an IP
-  address comes from `DIYWeb.Address`. The counts go when the VM stops.
+  The key of an email address is an HMAC with a random key of the VM:
+  the table keeps no email address, and a list of addresses does not
+  find the key of one. The key of an IP address comes from
+  `DIYWeb.Address`. The counts and the key go when the VM stops.
+
+  These limits let one person stop the emails of a different address for
+  a day (5 requests), and a few networks stop all the emails for a day.
+  Such an attack stops only the sign-in by email: a password still works,
+  unless the attack also uses the 20 tries of the address. A challenge
+  before an email (for example Cloudflare Turnstile) can stop it later.
   """
   use GenServer
 
@@ -29,6 +37,7 @@ defmodule DIY.Accounts.Limit do
   @impl true
   def init(nil) do
     :ets.new(__MODULE__, [:named_table, :public])
+    :ets.insert(__MODULE__, {:key, :crypto.strong_rand_bytes(32)})
     {:ok, nil}
   end
 
@@ -67,7 +76,9 @@ defmodule DIY.Accounts.Limit do
   end
 
   defp hash(email) do
-    :crypto.hash(:sha256, String.downcase(String.trim(email)))
+    [{:key, key}] = :ets.lookup(__MODULE__, :key)
+
+    :crypto.mac(:hmac, :sha256, key, String.downcase(String.trim(email)))
     |> binary_part(0, 16)
     |> Base.url_encode64(padding: false)
   end

@@ -40,6 +40,6 @@ defmodule DIY.Accounts.Migration do
       timestamps(type: :utc_datetime)
     end
 
-    create_if_not_exists(index(:saved_houses, [:user_id]))
+    create_if_not_exists(unique_index(:saved_houses, [:user_id, :data]))
   end
 end

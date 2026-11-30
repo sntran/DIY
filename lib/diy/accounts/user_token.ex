@@ -26,6 +26,9 @@ defmodule DIY.Accounts.UserToken do
   @change_email_validity_in_days 7
   @session_validity_in_days 14
 
+  @doc "The minutes of a link to sign in."
+  def login_minutes, do: @magic_link_validity_in_minutes
+
   @doc "The days of a session: the cookie \"remember me\" ends after them too."
   def session_days, do: @session_validity_in_days
 
@@ -114,17 +117,18 @@ defmodule DIY.Accounts.UserToken do
   end
 
   @doc """
-  The query of the row of the link of an email to change the address.
-  The token must be at most 7 days old. A token that is not base64 gives
+  The query of the row of the link of an email to change the address of
+  the account `user_id`. The token must be at most 7 days old. A token that is not base64 gives
   `:error`.
   """
-  def verify_change_email_token_query(token, "change:" <> _ = context) do
+  def verify_change_email_token_query(token, user_id, "change:" <> _ = context) do
     case Base.url_decode64(token, padding: false) do
       {:ok, decoded_token} ->
         hashed_token = :crypto.hash(@hash_algorithm, decoded_token)
 
         query =
           from(token in by_token_and_context_query(hashed_token, context),
+            where: token.user_id == ^user_id,
             where: token.inserted_at > ago(@change_email_validity_in_days, "day")
           )
 

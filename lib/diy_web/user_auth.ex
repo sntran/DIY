@@ -5,7 +5,8 @@ defmodule DIYWeb.UserAuth do
   - The cookie of the session (`_diy_key`) has the token of the session.
   - With "Stay signed in", the cookie `_diy_remember_me` has it too, for
     14 days. A token of more than 7 days gets a new token at the next
-    request.
+    request, and the old token goes. So the session ends 14 days after
+    the last visit.
   - A LiveView gets `:current_scope` (`on_mount/4`): the scope of the
     person, or nil.
   - The links of the emails start with the address of the app
@@ -81,7 +82,7 @@ defmodule DIYWeb.UserAuth do
          {user, inserted_at} <- Accounts.get_user_by_session_token(token) do
       conn
       |> assign(:current_scope, Scope.for_user(user))
-      |> reissue(user, inserted_at)
+      |> reissue(user, token, inserted_at)
     else
       nil -> assign(conn, :current_scope, nil)
     end
@@ -98,10 +99,16 @@ defmodule DIYWeb.UserAuth do
     end
   end
 
-  defp reissue(conn, user, inserted_at) do
-    if DateTime.diff(DateTime.utc_now(:second), inserted_at, :day) >= @reissue_days,
-      do: create_or_extend_session(conn, user, %{}),
-      else: conn
+  # The new token takes the place of the old one: the old token goes, so
+  # a sign-out ends the session.
+  defp reissue(conn, user, token, inserted_at) do
+    if DateTime.diff(DateTime.utc_now(:second), inserted_at, :day) >= @reissue_days do
+      conn = create_or_extend_session(conn, user, %{})
+      Accounts.delete_user_session_token(token)
+      conn
+    else
+      conn
+    end
   end
 
   # A new token in the session, and in the cookie "remember me" when the

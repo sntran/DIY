@@ -12,7 +12,7 @@ defmodule DIYWeb.UserLive.LoginTest do
   @moduletag :db
 
   setup do
-    :ets.delete_all_objects(DIY.Accounts.Limit)
+    :ets.match_delete(DIY.Accounts.Limit, {{:_, :_, :_}, :_})
     :ok
   end
 
@@ -86,8 +86,7 @@ defmodule DIYWeb.UserLive.LoginTest do
         user: %{email: user.email, password: valid_user_password(), remember_me: true}
       )
 
-    render_submit(form)
-    conn = follow_trigger_action(form, conn)
+    conn = submit_form(form, conn)
     assert redirected_to(conn) == ~p"/users/settings"
   end
 

@@ -89,21 +89,19 @@ defmodule DIYWeb.UserLive.Settings do
             id="password-form"
             action={~p"/users/update-password"}
             method="post"
-            phx-change="validate_password"
-            phx-submit="update_password"
-            phx-trigger-action={@trigger_submit}
             class="space-y-2"
           >
             <h2 class="text-lg font-bold">{gettext("Your password")}</h2>
             <p class="text-xs opacity-70">
               {gettext("A password is not necessary: you can always sign in with a link by email.")}
             </p>
-            <input type="hidden" name={@password_form[:email].name} value={@current_scope.user.email} />
             <AccountComponents.field
               field={@password_form[:password]}
               type="password"
               label={gettext("New password")}
               autocomplete="new-password"
+              minlength="12"
+              maxlength="72"
               required
             />
             <AccountComponents.field
@@ -111,6 +109,7 @@ defmodule DIYWeb.UserLive.Settings do
               type="password"
               label={gettext("The new password again")}
               autocomplete="new-password"
+              required
             />
             <button class="btn btn-sm">{gettext("Set the password")}</button>
           </.form>
@@ -165,18 +164,17 @@ defmodule DIYWeb.UserLive.Settings do
        :email_form,
        to_form(Accounts.change_user_email(user, %{}, validate_unique: false))
      )
-     |> assign(
-       :password_form,
-       to_form(Accounts.change_user_password(user, %{}, hash_password: false))
-     )
-     |> assign(:trigger_submit, false)
+     # A plain form to DIYWeb.UserSessionController: the page never gets
+     # the password, and a render cannot clear its boxes.
+     |> assign(:password_form, to_form(%{}, as: "user", id: "password"))
      |> assign(:address, DIYWeb.Address.socket_key(socket))}
   end
 
   @impl true
   def handle_event("delete_house", %{"id" => id}, socket) do
     scope = socket.assigns.current_scope
-    :ok = Accounts.delete_house(scope, String.to_integer(id))
+
+    with {id, ""} <- Integer.parse(id), do: Accounts.delete_house(scope, id)
     {:noreply, assign(socket, :houses, Accounts.list_houses(scope))}
   end
 
@@ -189,20 +187,19 @@ defmodule DIYWeb.UserLive.Settings do
     {:noreply, assign(socket, :email_form, form)}
   end
 
+  # The answer is the same when a different account has the address: the
+  # page does not tell who has an account. Only a free address gets the
+  # email, and the link checks again that the address is free. The time of
+  # the sign-in is checked at each send: a page can stay open.
   def handle_event("update_email", %{"user" => params}, socket) do
     user = socket.assigns.current_scope.user
+    changeset = Accounts.change_user_email(user, params, validate_unique: false)
 
-    changeset = Accounts.change_user_email(user, params)
-
-    with true <- changeset.valid? and socket.assigns.sudo,
+    with {:valid, true} <- {:valid, changeset.valid?},
+         {:sudo, true} <- {:sudo, Accounts.sudo_mode?(user)},
          new = Ecto.Changeset.apply_action!(changeset, :insert),
          :ok <- Limit.email(new.email, socket.assigns.address),
-         {:ok, _email} <-
-           Accounts.deliver_user_update_email_instructions(
-             new,
-             user.email,
-             &UserAuth.mail_url(~p"/users/settings/confirm-email/#{&1}")
-           ) do
+         {:ok, _email} <- change_email(user, new) do
       {:noreply,
        put_flash(
          socket,
@@ -210,8 +207,14 @@ defmodule DIYWeb.UserLive.Settings do
          gettext("We sent a link to the new address. Open it to change the address.")
        )}
     else
-      false ->
+      {:valid, false} ->
         {:noreply, assign(socket, :email_form, to_form(changeset, action: :insert))}
+
+      {:sudo, false} ->
+        {:noreply,
+         socket
+         |> put_flash(:error, gettext("Sign in again to change your email address."))
+         |> push_navigate(to: ~p"/users/log-in")}
 
       {:error, :many} ->
         {:noreply,
@@ -223,28 +226,22 @@ defmodule DIYWeb.UserLive.Settings do
 
       {:error, _reason} ->
         {:noreply,
-         put_flash(socket, :error, gettext("The app cannot send the email now. Try again later."))}
+         put_flash(
+           socket,
+           :error,
+           gettext("The app cannot send the email now. Try again later.")
+         )}
     end
   end
 
-  def handle_event("validate_password", %{"user" => params}, socket) do
-    form =
-      socket.assigns.current_scope.user
-      |> Accounts.change_user_password(params, hash_password: false)
-      |> to_form(action: :validate)
-
-    {:noreply, assign(socket, :password_form, form)}
-  end
-
-  def handle_event("update_password", %{"user" => params}, socket) do
-    case Accounts.change_user_password(socket.assigns.current_scope.user, params,
-           hash_password: false
-         ) do
-      %{valid?: true} = changeset ->
-        {:noreply, assign(socket, trigger_submit: true, password_form: to_form(changeset))}
-
-      changeset ->
-        {:noreply, assign(socket, :password_form, to_form(changeset, action: :insert))}
-    end
+  defp change_email(user, new) do
+    if Accounts.get_user_by_email(new.email),
+      do: {:ok, :taken},
+      else:
+        Accounts.deliver_user_update_email_instructions(
+          new,
+          user.email,
+          &UserAuth.mail_url(~p"/users/settings/confirm-email/#{&1}")
+        )
   end
 end

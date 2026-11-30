@@ -36,6 +36,11 @@ defmodule DIY.Accounts.SavedHouse do
       message: dgettext_noop("errors", "Use 80 characters or fewer.")
     )
     |> validate_required([:data], message: dgettext_noop("errors", "The house is not complete."))
+    # Two tabs that save the same house at the same time: the second
+    # insert gets this error.
+    |> unique_constraint([:user_id, :data],
+      message: dgettext_noop("errors", "This house is in your account.")
+    )
     |> validate_change(:data, fn :data, data ->
       case DIY.Share.decode(data) do
         {:ok, _build, _summary} -> []

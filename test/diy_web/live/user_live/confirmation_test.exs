@@ -23,8 +23,7 @@ defmodule DIYWeb.UserLive.ConfirmationTest do
     refute Repo.get!(User, user.id).confirmed_at
 
     form = form(view, "#confirm-form", user: %{token: token, remember_me: true})
-    render_submit(form)
-    conn = follow_trigger_action(form, conn)
+    conn = submit_form(form, conn)
 
     assert redirected_to(conn) == ~p"/users/settings"
     assert conn.resp_cookies["_diy_remember_me"]
@@ -44,8 +43,7 @@ defmodule DIYWeb.UserLive.ConfirmationTest do
     refute html =~ "Make my account"
 
     form = form(view, "#confirm-form")
-    render_submit(form)
-    conn = follow_trigger_action(form, conn)
+    conn = submit_form(form, conn)
     assert get_session(conn, :user_token)
   end
 

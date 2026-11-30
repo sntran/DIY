@@ -53,7 +53,8 @@ app before the person tries it:
   - An account is a choice. It keeps the email address, a hash of the
     password when the person adds one, and the saved houses, until the
     person deletes them or the account. The app sends an email only
-    for a link to sign in or to change the address.
+    for a link to sign in or to change the address. An account that
+    nobody confirms goes after 15 minutes.
   - The house is saved only on the device. The server uses it while
     the page is open, but it does not save it.
   - A share link holds the house and the months of the meter. It holds
@@ -69,8 +70,8 @@ app before the person tries it:
     only on the device. A request to Pecron goes through the server,
     which does not keep the key.
   - The app runs on Cloudflare, and it sets two cookies: the safety of
-    the forms, and the language. "Stay signed in" sets a third cookie
-    for 14 days.
+    the forms, and the language. "Stay signed in" sets a third cookie,
+    which ends 14 days after the last visit.
 - where the numbers come from: the order of the prices (`DIY.Prices`),
   and the EFL of a plan for the worksheet;
 - the public code on GitHub, and its issues for a question.
@@ -107,7 +108,10 @@ The code comes from `mix phx.gen.auth Accounts User users --live
   `DIYWeb.UserLive.Login`). The person types an email address and gets
   a link. An address with no account gets a new account, and the first
   link confirms it. The answer is the same for each address, so the
-  page does not tell who has an account. A password is a choice: the
+  page does not tell who has an account. An account that nobody confirms
+  goes after 15 minutes: the app does not keep the address of a person
+  who did not ask for an account. The page of the account also gives the
+  same answer when a different account has the new address. A password is a choice: the
   page of the account adds it, and the same page then signs in with it.
 - **The link does not sign in when it opens** (`/users/log-in/TOKEN`,
   `DIYWeb.UserLive.Confirmation`): a program that reads emails can open
@@ -115,9 +119,12 @@ The code comes from `mix phx.gen.auth Accounts User users --live
   it works once.
 - **The links of the emails start with the address of the app**
   (`MAIL_URL`, by default https://diy.mkfifo.com;
-  `DIYWeb.UserAuth.mail_url/1`), never with the host of a request. So a
+  `DIYWeb.UserAuth.mail_url/1`), not with the host of a request. So a
   person never gets a link to a different site with a good token. A
-  Preview sets `MAIL_URL` to "": its links go to the Preview.
+  Preview sets `MAIL_URL` to "": its links have the host of the endpoint,
+  which is the host of the first request that Cloudflare sent to it.
+  The log of the requests does not have these paths, and the log of the
+  parameters hides `token`.
 - **The emails** go through Cloudflare Email Service, as for mkfifo.com:
   the VM writes each email to the port `/env/SENDMAIL`, and
   `sendmail.js` sends it with the binding `EMAIL` (`DIY.Mailer`,
@@ -127,8 +134,12 @@ The code comes from `mix phx.gen.auth Accounts User users --live
 - **The limits** (`DIY.Accounts.Limit`), in the memory of the VM: 500
   emails a day for all the persons, 5 a day to one address, and 20 a day
   from one IP address; 20 password tries a day for one address, and 100
-  from one IP address. A refused try counts nothing. The keys are
-  hashes.
+  from one IP address. A try that a limit refuses counts nothing. The
+  key of an email address is an HMAC with a random key of the VM. These
+  limits let one person stop the emails to a different address for a
+  day, and a few networks stop all the emails for a day. A challenge
+  before an email (for example Cloudflare Turnstile) can stop that
+  later.
 - **Argon2 with low costs**: 16 MiB and 3 passes (the minimum of OWASP
   for 12 MiB). The defaults need 64 MiB, and an isolate has 128 MB.
   beam.com links the NIF of `argon2_elixir` 4.1.3, so the version is
@@ -140,7 +151,14 @@ The code comes from `mix phx.gen.auth Accounts User users --live
   then the tokens go; for a delete of an account, the tokens first, then
   the houses, then the account.
 - **A recent sign-in** (20 minutes) is necessary to change the email
-  address or the password, or to delete the account. The page of the
+  address or the password, or to delete the account. Each send checks
+  it again, because a page can stay open.
+- **The forms with a password, or with "Stay signed in"** are plain
+  forms to `DIYWeb.UserSessionController`, with no event of the page.
+  So the state of a page never has a password, and a render of the page
+  cannot clear a box before the form goes.
+- **A session** ends 14 days after the last visit. A token of 7 days
+  gets a new token, and the old token goes. The page of the
   account shows the saved houses at all times, and a link to sign in
   again for the rest.
 - **Delete my account** deletes the tokens, the saved houses and the
@@ -150,7 +168,8 @@ A saved house (`DIY.Accounts.SavedHouse`) is a name and the `DATA` of
 the link of a shared house ("A shared house"): the same data as the
 link, with the same choice of the ZIP code. The sheet of the share has
 the button **Save to my account**. The name is the title of the link.
-The same `DATA` again changes only the time. An account has 20 saved
+The same `DATA` again changes only the name and the time: an account
+has one row for each `DATA` (a unique index). An account has 20 saved
 houses at most. The page of the account (`/users/settings`) opens a
 saved house with its long link `/s/DATA`: the page of a shared house,
 with **Start from this house**. So the device protocol does not change.

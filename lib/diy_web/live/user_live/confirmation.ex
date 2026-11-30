@@ -5,6 +5,9 @@ defmodule DIYWeb.UserLive.Confirmation do
   first. The person clicks the button, and the form goes to
   `DIYWeb.UserSessionController` with the token. A link of an account
   with no confirmed address makes the account.
+
+  It is a plain form, with no event of the page: a render of the page
+  cannot change its box before the form goes.
   """
   use DIYWeb, :live_view
 
@@ -19,14 +22,7 @@ defmodule DIYWeb.UserLive.Confirmation do
           {if @user.confirmed_at, do: gettext("Sign in"), else: gettext("Make your account")}
         </h1>
         <p class="text-sm">{@user.email}</p>
-        <.form
-          for={@form}
-          id="confirm-form"
-          phx-submit="submit"
-          action={~p"/users/log-in"}
-          phx-trigger-action={@trigger_submit}
-          class="space-y-2"
-        >
+        <.form for={@form} id="confirm-form" action={~p"/users/log-in"} class="space-y-2">
           <input type="hidden" name={@form[:token].name} value={@form[:token].value} />
           <label :if={!@current_scope} class="flex items-center gap-2 text-sm">
             <input
@@ -51,12 +47,7 @@ defmodule DIYWeb.UserLive.Confirmation do
   @impl true
   def mount(%{"token" => token}, _session, socket) do
     if user = Accounts.get_user_by_magic_link_token(token) do
-      {:ok,
-       assign(socket,
-         user: user,
-         form: to_form(%{"token" => token}, as: "user"),
-         trigger_submit: false
-       )}
+      {:ok, assign(socket, user: user, form: to_form(%{"token" => token}, as: "user"))}
     else
       {:ok,
        socket
@@ -64,8 +55,4 @@ defmodule DIYWeb.UserLive.Confirmation do
        |> push_navigate(to: ~p"/users/log-in")}
     end
   end
-
-  @impl true
-  def handle_event("submit", %{"user" => params}, socket),
-    do: {:noreply, assign(socket, form: to_form(params, as: "user"), trigger_submit: true)}
 end

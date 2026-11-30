@@ -58,27 +58,38 @@ defmodule DIYWeb.UserSessionController do
 
   @doc """
   Sets a new password: each session ends, and this browser gets a new
-  session. Only a recent sign-in can do it.
+  session. Only a recent sign-in can do it. The form of the page of the
+  account comes here with no event of the page, so the page never gets
+  the password. A bad password goes back with its errors in the notice.
   """
   def update_password(conn, %{"user" => params}) do
     user = conn.assigns.current_scope.user
 
-    with true <- Accounts.sudo_mode?(user),
-         {:ok, {user, tokens}} <- Accounts.update_user_password(user, params) do
-      UserAuth.disconnect_sessions(tokens)
+    if Accounts.sudo_mode?(user) do
+      case Accounts.update_user_password(user, params) do
+        {:ok, {user, tokens}} ->
+          UserAuth.disconnect_sessions(tokens)
 
-      conn
-      |> put_session(:user_return_to, ~p"/users/settings")
-      |> put_flash(:info, gettext("Your new password is set."))
-      |> UserAuth.log_in_user(user, params)
+          conn
+          |> put_session(:user_return_to, ~p"/users/settings")
+          |> put_flash(:info, gettext("Your new password is set."))
+          |> UserAuth.log_in_user(user, params)
+
+        {:error, changeset} ->
+          message =
+            changeset.errors
+            |> Enum.map(fn {_field, error} -> DIYWeb.AccountComponents.error(error) end)
+            |> Enum.uniq()
+            |> Enum.join(" ")
+
+          conn
+          |> put_flash(:error, message)
+          |> redirect(to: ~p"/users/settings")
+      end
     else
-      _no ->
-        conn
-        |> put_flash(
-          :error,
-          gettext("The app did not change the password. Sign in again, then try again.")
-        )
-        |> redirect(to: ~p"/users/settings")
+      conn
+      |> put_flash(:error, gettext("Sign in again to change your password."))
+      |> redirect(to: ~p"/users/log-in")
     end
   end
 

@@ -100,7 +100,7 @@ config :argon2_elixir, t_cost: 3, m_cost: 14, parallelism: 1
 # The logs of Phoenix and LiveView show no password and no shared house.
 # The parameter `data` of the link of a shared house is the house
 # (docs/design.md, "The link").
-config :phoenix, :filter_parameters, ["password", "data"]
+config :phoenix, :filter_parameters, ["password", "data", "token"]
 
 # Import environment specific config. This must remain at the bottom
 # of this file so it overrides the configuration defined above.

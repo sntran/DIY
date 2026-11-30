@@ -6,6 +6,7 @@ defmodule DIY.AccountsTest do
   alias DIY.Repo
 
   import DIY.AccountsFixtures
+  import Ecto.Query, only: [from: 2]
 
   describe "get_user_by_email/1" do
     test "does not return the user if the email does not exist" do
@@ -223,6 +224,14 @@ defmodule DIY.AccountsTest do
       assert Accounts.get_user_by_email_and_password(user.email, "new valid password")
     end
 
+    test "deletes all tokens of the account, and no other token", %{user: user} do
+      other = Accounts.generate_user_session_token(user_fixture())
+      _ = Accounts.generate_user_session_token(user)
+      {:ok, {_, _}} = Accounts.update_user_password(user, %{password: "new valid password"})
+      refute Repo.get_by(UserToken, user_id: user.id)
+      assert Accounts.get_user_by_session_token(other)
+    end
+
     test "deletes all tokens for the given user", %{user: user} do
       _ = Accounts.generate_user_session_token(user)
 
@@ -321,7 +330,7 @@ defmodule DIY.AccountsTest do
   end
 
   describe "login_user_by_magic_link/1" do
-    test "confirms user and expires tokens" do
+    test "confirms the account and deletes all its tokens" do
       user = unconfirmed_user_fixture()
       refute user.confirmed_at
       {encoded_token, hashed_token} = generate_user_magic_link_token(user)
@@ -330,15 +339,18 @@ defmodule DIY.AccountsTest do
                Accounts.login_user_by_magic_link(encoded_token)
 
       assert user.confirmed_at
+      refute Repo.get_by(UserToken, user_id: user.id)
     end
 
-    test "returns user and (deleted) token for confirmed user" do
+    test "signs in a confirmed account once, and gives no token to disconnect" do
       user = user_fixture()
       assert user.confirmed_at
       {encoded_token, _hashed_token} = generate_user_magic_link_token(user)
       assert {:ok, {^user, []}} = Accounts.login_user_by_magic_link(encoded_token)
-      # one time use only
+      # The link works once.
       assert {:error, :not_found} = Accounts.login_user_by_magic_link(encoded_token)
+      # A token that is not base64.
+      assert {:error, :not_found} = Accounts.login_user_by_magic_link("!!")
     end
 
     test "an account with no confirmed address and a password gets no sign-in" do
@@ -375,6 +387,33 @@ defmodule DIY.AccountsTest do
       assert user_token.user_id == user.id
       assert user_token.sent_to == user.email
       assert user_token.context == "login"
+    end
+  end
+
+  describe "the accounts that nobody confirms" do
+    test "go after 15 minutes with no new link, with their tokens" do
+      old = unconfirmed_user_fixture()
+      {_token, _hash} = generate_user_magic_link_token(old)
+      fresh = unconfirmed_user_fixture()
+      waiting = unconfirmed_user_fixture()
+      confirmed = user_fixture()
+      past = DateTime.add(DateTime.utc_now(:second), -20, :minute)
+
+      for user <- [old, waiting, confirmed] do
+        Repo.update_all(from(u in User, where: u.id == ^user.id), set: [inserted_at: past])
+      end
+
+      Repo.update_all(from(t in UserToken, where: t.user_id == ^old.id), set: [inserted_at: past])
+      # An account of 20 minutes with a new link stays: the link still works.
+      generate_user_magic_link_token(waiting)
+
+      {:ok, _user} = Accounts.user_for_email(unique_user_email())
+
+      refute Repo.get(User, old.id)
+      refute Repo.get_by(UserToken, user_id: old.id)
+      assert Repo.get(User, fresh.id)
+      assert Repo.get(User, waiting.id)
+      assert Repo.get(User, confirmed.id)
     end
   end
 
@@ -452,6 +491,17 @@ defmodule DIY.AccountsTest do
 
       {:error, changeset} = Accounts.save_house(scope, %{name: "No data"})
       assert errors_on(changeset) == %{data: ["The house is not complete."]}
+
+      # Two tabs that save the same house at the same time: the index
+      # refuses the second row.
+      {:ok, house} = Accounts.save_house(scope, house_attrs())
+
+      {:error, changeset} =
+        %SavedHouse{user_id: house.user_id}
+        |> SavedHouse.changeset(house_attrs())
+        |> Repo.insert()
+
+      assert errors_on(changeset) == %{user_id: ["This house is in your account."]}
     end
 
     test "an account has 20 saved houses at most", %{scope: scope} do

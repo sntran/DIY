@@ -22,7 +22,7 @@ msgid "An email address has one @ and no spaces."
 msgstr ""
 
 #: lib/diy/accounts/saved_house.ex:38
-#: lib/diy/accounts/saved_house.ex:42
+#: lib/diy/accounts/saved_house.ex:47
 #, elixir-autogen, elixir-format
 msgid "The house is not complete."
 msgstr ""
@@ -70,4 +70,9 @@ msgstr ""
 #: lib/diy/accounts/saved_house.ex:36
 #, elixir-autogen, elixir-format
 msgid "Use 80 characters or fewer."
+msgstr ""
+
+#: lib/diy/accounts/saved_house.ex:42
+#, elixir-autogen, elixir-format
+msgid "This house is in your account."
 msgstr ""

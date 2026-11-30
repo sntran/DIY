@@ -10,7 +10,7 @@ defmodule DIYWeb.UserSessionControllerTest do
   @moduletag :db
 
   setup do
-    :ets.delete_all_objects(DIY.Accounts.Limit)
+    :ets.match_delete(DIY.Accounts.Limit, {{:_, :_, :_}, :_})
     %{unconfirmed_user: unconfirmed_user_fixture(), user: user_fixture()}
   end
 
@@ -141,6 +141,21 @@ defmodule DIYWeb.UserSessionControllerTest do
       assert get_session(conn, :user_token)
     end
 
+    test "a bad password goes back with its errors", %{conn: conn, user: user} do
+      conn =
+        conn
+        |> log_in_user(user)
+        |> post(~p"/users/update-password", %{
+          "user" => %{"password" => "short", "password_confirmation" => "other"}
+        })
+
+      assert redirected_to(conn) == ~p"/users/settings"
+
+      error = Phoenix.Flash.get(conn.assigns.flash, :error)
+      assert error =~ "The two passwords are not the same."
+      assert error =~ "Use 12 characters or more."
+    end
+
     test "an old sign-in changes nothing", %{conn: conn, user: user} do
       conn =
         conn
@@ -151,10 +166,10 @@ defmodule DIYWeb.UserSessionControllerTest do
           "user" => %{"email" => user.email, "password" => "new valid password"}
         })
 
-      assert redirected_to(conn) == ~p"/users/settings"
+      assert redirected_to(conn) == ~p"/users/log-in"
 
       assert Phoenix.Flash.get(conn.assigns.flash, :error) ==
-               "The app did not change the password. Sign in again, then try again."
+               "Sign in again to change your password."
 
       refute Accounts.get_user_by_email_and_password(user.email, "new valid password")
     end

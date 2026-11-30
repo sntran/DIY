@@ -12,7 +12,7 @@ defmodule DIYWeb.AccountComponents do
   attr :field, Phoenix.HTML.FormField, required: true
   attr :label, :string, required: true
   attr :type, :string, default: "text"
-  attr :rest, :global, include: ~w(autocomplete required readonly maxlength)
+  attr :rest, :global, include: ~w(autocomplete required readonly minlength maxlength)
 
   def field(assigns) do
     errors = if Phoenix.Component.used_input?(assigns.field), do: assigns.field.errors, else: []

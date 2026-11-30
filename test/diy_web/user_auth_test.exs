@@ -220,6 +220,8 @@ defmodule DIYWeb.UserAuthTest do
       assert %{value: new_signed_token, max_age: max_age} = conn.resp_cookies[@remember_me_cookie]
       assert new_signed_token != signed_token
       assert max_age == @remember_me_cookie_max_age
+      # The old token goes: a sign-out then ends the session.
+      refute Accounts.get_user_by_session_token(token)
     end
   end
 
@@ -280,6 +282,7 @@ defmodule DIYWeb.UserAuthTest do
 
       {:halt, updated_socket} = UserAuth.on_mount(:require_authenticated, %{}, session, socket)
       assert updated_socket.assigns.current_scope == nil
+      assert updated_socket.redirected == {:redirect, %{to: "/users/log-in", status: 302}}
     end
 
     test "redirects to login page if there isn't a user_token", %{conn: conn} do
@@ -292,6 +295,7 @@ defmodule DIYWeb.UserAuthTest do
 
       {:halt, updated_socket} = UserAuth.on_mount(:require_authenticated, %{}, session, socket)
       assert updated_socket.assigns.current_scope == nil
+      assert updated_socket.redirected == {:redirect, %{to: "/users/log-in", status: 302}}
     end
   end
 

@@ -6,7 +6,9 @@ defmodule DIYWeb.UserLive.Login do
     and the link of its email confirms it. The page tells the same for
     each address, so it does not tell who has an account.
   - A password: only for an account that has one (the page of the
-    account adds it). The form goes to `DIYWeb.UserSessionController`.
+    account adds it). It is a plain form to `DIYWeb.UserSessionController`,
+    with no event of the page: the page never gets the password, and a
+    render cannot clear its box before the form goes.
 
   A person who is signed in comes here to sign in again: only a recent
   sign-in can change the email address, the password, or delete the
@@ -58,8 +60,6 @@ defmodule DIYWeb.UserLive.Login do
             for={@password_form}
             id="login-password"
             action={~p"/users/log-in"}
-            phx-submit="submit_password"
-            phx-trigger-action={@trigger_submit}
             class="space-y-2 pt-2"
           >
             <AccountComponents.field
@@ -104,15 +104,11 @@ defmodule DIYWeb.UserLive.Login do
      assign(socket,
        form: to_form(%{"email" => email}, as: "user", id: "magic"),
        password_form: to_form(%{"email" => email}, as: "user", id: "password"),
-       trigger_submit: false,
        address: DIYWeb.Address.socket_key(socket)
      )}
   end
 
   @impl true
-  def handle_event("submit_password", _params, socket),
-    do: {:noreply, assign(socket, :trigger_submit, true)}
-
   def handle_event("submit_magic", %{"user" => %{"email" => email}}, socket) do
     changeset = User.email_changeset(%User{}, %{email: email}, validate_unique: false)
 

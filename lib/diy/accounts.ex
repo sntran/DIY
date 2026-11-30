@@ -12,7 +12,9 @@ defmodule DIY.Accounts do
 
   - The tables are in `DIY.Accounts.Migration`: the boot makes them.
   - One page signs in and makes an account: an address with no account
-    gets a new account, and the link of its email confirms it.
+    gets a new account, and the link of its email confirms it. An
+    account that nobody confirms goes after 15 minutes
+    (`user_for_email/1`).
   - The storage of a Durable Object commits each statement alone, and a
     rollback does not undo. Thus each change with more than one statement
     does the steps in an order that is safe when it stops after any step.
@@ -45,8 +47,14 @@ defmodule DIY.Accounts do
   The account of an email address. An address with no account gets a
   new account, which its first link confirms. A bad address gives the
   changeset with the errors.
+
+  First the accounts that nobody confirmed go: an account with no
+  confirmed address, with no link of the last 15 minutes. So the app
+  does not keep the address of a person who did not ask for an account.
   """
   def user_for_email(email) when is_binary(email) do
+    delete_unconfirmed()
+
     case get_user_by_email(email) do
       %User{} = user -> {:ok, user}
       nil -> %User{} |> User.email_changeset(%{email: email}) |> Repo.insert()
@@ -76,7 +84,7 @@ defmodule DIY.Accounts do
   def update_user_email(user, token) do
     context = "change:#{user.email}"
 
-    with {:ok, query} <- UserToken.verify_change_email_token_query(token, context),
+    with {:ok, query} <- UserToken.verify_change_email_token_query(token, user.id, context),
          %UserToken{sent_to: email} <- Repo.one(query),
          {:ok, user} <- Repo.update(User.email_changeset(user, %{email: email})) do
       Repo.delete_all(from(UserToken, where: [user_id: ^user.id, context: ^context]))
@@ -122,6 +130,7 @@ defmodule DIY.Accounts do
   def generate_user_session_token(user) do
     days = UserToken.session_days()
     Repo.delete_all(from(t in UserToken, where: t.inserted_at < ago(^days, "day")))
+    delete_unconfirmed()
     {token, user_token} = UserToken.build_session_token(user)
     Repo.insert!(user_token)
     token
@@ -155,9 +164,14 @@ defmodule DIY.Accounts do
     the person who set the password can be a different person.
   """
   def login_user_by_magic_link(token) do
-    {:ok, query} = UserToken.verify_magic_link_token_query(token)
+    case UserToken.verify_magic_link_token_query(token) do
+      {:ok, query} -> query |> Repo.one() |> login()
+      :error -> {:error, :not_found}
+    end
+  end
 
-    case Repo.one(query) do
+  defp login(found) do
+    case found do
       {%User{confirmed_at: nil} = user, _token} ->
         if Repo.exists?(
              from(u in User, where: u.id == ^user.id and not is_nil(u.hashed_password))
@@ -165,9 +179,11 @@ defmodule DIY.Accounts do
            do: {:error, :unconfirmed_password},
            else: user |> User.confirm_changeset() |> update_user_and_delete_all_tokens()
 
+      # Two clicks of one link: only the request that deletes the token
+      # signs in.
       {user, token} ->
-        Repo.delete!(token)
-        {:ok, {user, []}}
+        deleted = Repo.delete_all(from(t in UserToken, where: t.id == ^token.id))
+        if deleted == {1, nil}, do: {:ok, {user, []}}, else: {:error, :not_found}
 
       nil ->
         {:error, :not_found}
@@ -236,6 +252,31 @@ defmodule DIY.Accounts do
     end
   end
 
+  # The accounts with no confirmed address and no link of the last 15
+  # minutes go: first their tokens, then the accounts. A stop between the
+  # two leaves an account with no token, which the next call deletes.
+  defp delete_unconfirmed do
+    minutes = UserToken.login_minutes()
+
+    recent =
+      from(t in UserToken,
+        where: t.user_id == parent_as(:user).id and t.inserted_at > ago(^minutes, "minute")
+      )
+
+    ids =
+      Repo.all(
+        from(u in User,
+          as: :user,
+          where: is_nil(u.confirmed_at) and u.inserted_at < ago(^minutes, "minute"),
+          where: not exists(recent),
+          select: u.id
+        )
+      )
+
+    Repo.delete_all(from(t in UserToken, where: t.user_id in ^ids))
+    Repo.delete_all(from(u in User, where: u.id in ^ids))
+  end
+
   @doc "The most saved houses of one account."
   def max_houses, do: @max_houses
 
@@ -246,11 +287,13 @@ defmodule DIY.Accounts do
   end
 
   # The new values first, then the tokens go: after a stop between the
-  # two statements, the old sessions stay, and the next change ends them.
+  # statements, the old sessions stay, and the next change ends them. All
+  # the tokens of the account go, also a token of a sign-in between the
+  # read and the delete.
   defp update_user_and_delete_all_tokens(changeset) do
     with {:ok, user} <- Repo.update(changeset) do
       tokens = Repo.all_by(UserToken, user_id: user.id)
-      Repo.delete_all(from(t in UserToken, where: t.id in ^Enum.map(tokens, & &1.id)))
+      Repo.delete_all(from(t in UserToken, where: t.user_id == ^user.id))
       {:ok, {%{user | hashed_password: nil}, tokens}}
     end
   end

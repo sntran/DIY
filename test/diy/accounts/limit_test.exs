@@ -8,7 +8,7 @@ defmodule DIY.Accounts.LimitTest do
   @day ~D[2026-11-30]
 
   setup do
-    :ets.delete_all_objects(Limit)
+    :ets.match_delete(Limit, {{:_, :_, :_}, :_})
     :ok
   end
 
@@ -42,7 +42,7 @@ defmodule DIY.Accounts.LimitTest do
 
   property "a refused email counts nothing: an address gets 5 emails in any order of tries" do
     check all(tries <- list_of(member_of(~w(a b c)), max_length: 40)) do
-      :ets.delete_all_objects(Limit)
+      :ets.match_delete(Limit, {{:_, :_, :_}, :_})
       results = for email <- tries, do: {email, Limit.email(email, "ip-#{email}", @day)}
 
       for email <- ~w(a b c) do

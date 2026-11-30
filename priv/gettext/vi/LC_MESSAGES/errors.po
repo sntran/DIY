@@ -22,7 +22,7 @@ msgid "An email address has one @ and no spaces."
 msgstr "Địa chỉ email có một dấu @ và không có khoảng trắng."
 
 #: lib/diy/accounts/saved_house.ex:38
-#: lib/diy/accounts/saved_house.ex:42
+#: lib/diy/accounts/saved_house.ex:47
 #, elixir-autogen, elixir-format
 msgid "The house is not complete."
 msgstr "Ngôi nhà chưa đầy đủ."
@@ -71,3 +71,8 @@ msgstr "Dùng tối đa 72 ký tự."
 #, elixir-autogen, elixir-format
 msgid "Use 80 characters or fewer."
 msgstr "Dùng tối đa 80 ký tự."
+
+#: lib/diy/accounts/saved_house.ex:42
+#, elixir-autogen, elixir-format
+msgid "This house is in your account."
+msgstr "Ngôi nhà này đã có trong tài khoản của bạn."
