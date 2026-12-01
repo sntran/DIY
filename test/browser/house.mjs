@@ -41,10 +41,19 @@ const device = (id, name, area_id, entity, extra = {}) => ({
   entity: { entity_id: entity, device_id: id, area_id: null, entity_category: null, hidden_by: null, disabled_by: null },
 })
 const day = 86_400_000
-const today = Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate())
-const thisMonth = Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)
-const lastMonth = Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - 1, 1)
-const twoMonthsAgo = Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - 2, 1)
+// The days and the months of the statistics of the fake Home Assistant,
+// at the time of each request: a walk can go past midnight, or into a new
+// month, and the app then uses the new day (UTC).
+function dates() {
+  const now = new Date()
+  const [y, m] = [now.getUTCFullYear(), now.getUTCMonth()]
+  return {
+    today: Date.UTC(y, m, now.getUTCDate()),
+    thisMonth: Date.UTC(y, m, 1),
+    lastMonth: Date.UTC(y, m - 1, 1),
+    twoMonthsAgo: Date.UTC(y, m - 2, 1),
+  }
+}
 const energySensor = {
   entity_id: "sensor.ceiling_energy", device_id: "lights", area_id: null, entity_category: null, hidden_by: null,
   disabled_by: null,
@@ -94,16 +103,22 @@ const homeAssistant = await fakeHomeAssistant({
   },
   statistics: {
     "sensor.grid_in": {
-      day: Array.from({ length: 40 }, (_, i) => ({ start: today - (40 - i) * day, end: today - (39 - i) * day, change: 25 })),
+      get day() {
+        const { today } = dates()
+        return Array.from({ length: 40 }, (_, i) => ({ start: today - (40 - i) * day, end: today - (39 - i) * day, change: 25 }))
+      },
     },
     "sensor.ceiling_energy": {
       // The first month of a sensor does not count: it can be a part of a
       // month.
-      month: [
-        { start: twoMonthsAgo, end: lastMonth, change: 11 },
-        { start: lastMonth, end: thisMonth, change: 12 },
-        { start: thisMonth, end: today, change: 4 },
-      ],
+      get month() {
+        const { today, thisMonth, lastMonth, twoMonthsAgo } = dates()
+        return [
+          { start: twoMonthsAgo, end: lastMonth, change: 11 },
+          { start: lastMonth, end: thisMonth, change: 12 },
+          { start: thisMonth, end: today, change: 4 },
+        ]
+      },
     },
   },
 })
