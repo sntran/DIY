@@ -9,6 +9,8 @@ defmodule DIYWeb.UserLive.Settings do
   """
   use DIYWeb, :live_view
 
+  require Logger
+
   alias DIY.Accounts
   alias DIY.Accounts.Limit
   alias DIYWeb.{AccountComponents, UserAuth}
@@ -153,8 +155,9 @@ defmodule DIYWeb.UserLive.Settings do
   end
 
   # The answer is the same when a different account has the address: the
-  # page does not tell who has an account. Only a free address gets the
-  # email, and the link checks again that the address is free. The time of
+  # page does not tell who has an account. Only an address of no
+  # confirmed account gets the email, and the link checks again that the
+  # address is free. The time of
   # the sign-in is checked at each send: a page can stay open.
   def handle_event("update_email", %{"user" => params}, socket) do
     user = socket.assigns.current_scope.user
@@ -170,8 +173,17 @@ defmodule DIYWeb.UserLive.Settings do
     with {:valid, true} <- {:valid, changeset.valid?},
          {:sudo, true} <- {:sudo, Accounts.sudo_mode?(user)},
          new = Ecto.Changeset.apply_action!(changeset, :insert),
-         :ok <- Limit.email(new.email, socket.assigns.address),
-         {:ok, _email} <- change_email(user, new) do
+         :ok <- Limit.email(new.email, socket.assigns.address) do
+      # The email goes in a task: the answer comes at once for each
+      # address, so its time does not tell who has an account. The task
+      # takes the language of the page for the email.
+      locale = Gettext.get_locale(DIY.Gettext)
+
+      Task.start(fn ->
+        Gettext.put_locale(DIY.Gettext, locale)
+        change_email(user, new)
+      end)
+
       {:noreply,
        put_flash(
          socket,
@@ -195,25 +207,41 @@ defmodule DIYWeb.UserLive.Settings do
            :error,
            gettext("The app sent too many emails today. Try again tomorrow.")
          )}
-
-      {:error, _reason} ->
-        {:noreply,
-         put_flash(
-           socket,
-           :error,
-           gettext("The app cannot send the email now. Try again later.")
-         )}
     end
   end
 
+  # Only a confirmed account keeps its address from a change: an account
+  # that nobody confirmed goes soon, and the link checks the address again.
+  # An error of the email goes to the log, with only its kind.
+  #
+  # An error or an exit (for example of the storage) goes to the log with
+  # only its kind: never the address.
   defp change_email(user, new) do
-    if Accounts.get_user_by_email(new.email),
-      do: {:ok, :taken},
-      else:
+    with {:error, reason} <- send_change(user, new),
+         do: Logger.warning("The email of a change of address did not go (#{kind(reason)})")
+  catch
+    kind, reason ->
+      Logger.warning("The email of a change of address did not go (#{kind(kind, reason)})")
+  end
+
+  defp send_change(user, new) do
+    case Accounts.get_user_by_email(new.email) do
+      %{confirmed_at: %DateTime{}} ->
+        {:ok, :taken}
+
+      _free ->
         Accounts.deliver_user_update_email_instructions(
           new,
           user.email,
           &UserAuth.mail_url(~p"/users/settings/confirm-email/#{&1}")
         )
+    end
   end
+
+  defp kind(reason) when is_tuple(reason), do: inspect(elem(reason, 0))
+  defp kind(%{__struct__: struct}), do: inspect(struct)
+  defp kind(reason), do: inspect(reason)
+
+  defp kind(:error, reason) when is_exception(reason), do: inspect(reason.__struct__)
+  defp kind(kind, _reason), do: inspect(kind)
 end

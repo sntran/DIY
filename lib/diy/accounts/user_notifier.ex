@@ -29,7 +29,7 @@ defmodule DIY.Accounts.UserNotifier do
 
     #{url}
 
-    #{gettext("The link ends in 7 days. If you did not ask for this change, do not open the link.")}
+    #{gettext("The link ends in 1 day. If you did not ask for this change, do not open the link.")}
     """)
   end
 

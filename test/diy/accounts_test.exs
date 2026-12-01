@@ -118,6 +118,24 @@ defmodule DIY.AccountsTest do
       refute Repo.get_by(UserToken, user_id: user.id)
     end
 
+    test "a link of 2 days is too old: it ends after 1 day", %{user: user, token: token} do
+      two_days = DateTime.add(DateTime.utc_now(:second), -2, :day)
+      Repo.update_all(UserToken, set: [inserted_at: two_days])
+      assert Accounts.update_user_email(user, token) == {:error, :invalid}
+    end
+
+    test "a link to an address of a different account does nothing, until it goes", %{
+      user: user,
+      token: token,
+      email: email
+    } do
+      {:ok, holder} = Accounts.user_for_email(String.upcase(email))
+      assert Accounts.update_user_email(user, token) == {:error, :invalid}
+
+      Repo.delete!(holder)
+      assert {:ok, %{email: ^email}} = Accounts.update_user_email(user, token)
+    end
+
     test "does not update email with invalid token", %{user: user} do
       assert Accounts.update_user_email(user, "oops") ==
                {:error, :invalid}
@@ -275,6 +293,11 @@ defmodule DIY.AccountsTest do
       assert Accounts.retire_session_token(token) == :ok
       assert Accounts.get_user_by_session_token(token)
       assert Accounts.retired_session_token?(token)
+
+      # It ends in about 5 minutes: its time is 14 days less 5 minutes ago.
+      %{inserted_at: retired_at} = Repo.get_by(UserToken, token: token)
+      left = DateTime.diff(retired_at, DateTime.add(DateTime.utc_now(), -14, :day))
+      assert left in 295..300
 
       offset_user_token(token, -14 * 24 * 60 + 4, :minute)
       Accounts.retire_session_token(token)

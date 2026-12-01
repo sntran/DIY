@@ -8,7 +8,8 @@ defmodule DIY.Accounts.UserToken do
     and the table has only its hash (SHA-256). It ends after 15 minutes.
   - `"change:EMAIL"`: the link of an email to change the address EMAIL
     to the address `sent_to`. The table has only its hash. It ends after
-    7 days.
+    1 day: the row keeps the new address, which can be of a different
+    person.
 
   A token of an email is good only for the address that got it: when the
   address of the account changes, the old links stop.
@@ -23,7 +24,7 @@ defmodule DIY.Accounts.UserToken do
   # A person who can read the email can sign in with its link. So the
   # link must end soon.
   @magic_link_validity_in_minutes 15
-  @change_email_validity_in_days 7
+  @change_email_validity_in_days 1
   @session_validity_in_days 14
 
   @doc "The days of a link to change the address."
@@ -121,7 +122,7 @@ defmodule DIY.Accounts.UserToken do
 
   @doc """
   The query of the row of the link of an email to change the address of
-  the account `user_id`. The token must be at most 7 days old. A token that is not base64 gives
+  the account `user_id`. The token must be at most 1 day old. A token that is not base64 gives
   `:error`.
   """
   def verify_change_email_token_query(token, user_id, "change:" <> _ = context) do
