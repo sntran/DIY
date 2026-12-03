@@ -57,6 +57,14 @@ defmodule DIY.CatalogTest do
 
     assert {:ok, %{"model" => "promaster_159", "gvwr" => 8900}} =
              Catalog.params("camper_van", %{})
+
+    # The passenger van of Ford: its empty weight has its 12 seats, and its
+    # floor is 77 in under the roof.
+    assert {_key, _name, %{"gvwr" => 9250} = numbers, _source} =
+             List.keyfind(Catalog.van_models(), "transit_148_passenger", 0)
+
+    assert numbers["front_empty"] + numbers["rear_empty"] == 6384
+    assert %{height: 109, cargo_height: 77} = Catalog.van_size("transit_148_passenger")
   end
 
   test "the kinds of a place" do

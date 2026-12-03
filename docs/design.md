@@ -1348,8 +1348,8 @@ The power budget, for each month:
   limit. The page names the month with the fewest days.
 
 The models of vans give typical numbers (`DIY.Catalog.van_models/0`), and
-the page shows their sources. There are 9 models: 3 lengths or roofs of
-each make.
+the page shows their sources. There are 10 models: 3 lengths or roofs of
+each make, and the passenger van of Ford.
 
 - Ram ProMaster: 136 in and 159 in with a high roof, and 159 in extended
   (3500). For the 136 in and the 159 in extended, the source is the
@@ -1363,6 +1363,13 @@ each make.
   the high roof, Autopadre gives the rating and the empty weight. The
   split of the high roof is a guess of the app. The app does not know
   the axles of a Transit.
+- Ford Transit passenger van: 148 in with a high roof (350, 12 seats).
+  The technical specifications of Ford (2025) give the rating, the empty
+  weight and the size. The empty weight has the seats in it, so a build
+  that keeps the seats does not add them. Ford does not give the space
+  between the wheel wells of this van: the app uses the space of the
+  cargo van. The split of the empty weight is a guess of the app. The
+  shape is the shape of the cargo van with a high roof.
 - Mercedes-Benz Sprinter: 144 in, 170 in, and 170 in extended, with a
   high roof. For the 144 in and the 170 in extended, the site mbvans.com
   (2026) gives the rating and the axles. The drawings for upfitters give

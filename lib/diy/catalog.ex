@@ -161,6 +161,15 @@ defmodule DIY.Catalog do
        "rear_empty" => 2520
      },
      "The rating (9,070 lb) and the empty weight (5,552 lb, rear wheel drive): Ford, 2025 Transit Technical Specifications. 55% of the empty weight is on the front axle of the van with all wheel drive (3,135 and 2,605 lb): Cars.com. The app uses this split. It does not know the ratings of the axles."},
+    {"transit_148_passenger", "Ford Transit 350 passenger van, 148 in, high roof",
+     %{
+       "gvwr" => 9250,
+       "front_gawr" => 0,
+       "rear_gawr" => 0,
+       "front_empty" => 3511,
+       "rear_empty" => 2873
+     },
+     "The rating (9,250 lb) and the empty weight (6,384 lb, EcoBoost, rear wheel drive, 12 seats): Ford, 2025 Transit Technical Specifications, the passenger van with the long body and the high roof. The empty weight has the seats in it. The app does not know the ratings of the axles. 55% of the empty weight on the front axle is a guess of the app."},
     {"sprinter_144", "Mercedes-Benz Sprinter 2500, 144 in, high roof",
      %{
        "gvwr" => 9050,
@@ -300,6 +309,19 @@ defmodule DIY.Catalog do
       wells: 55,
       source:
         "The source of the size is Ford, 2025 Transit Technical Specifications. The van is 263.9 in long, 81.3 in wide with no mirrors, and 110.4 in high. The front axle is 40.3 in from the front. The cargo area is 172.2 in long and 81.5 in high, with 54.8 in between the wheel wells. The width of the cargo area (70.2 in) is the width of the high roof: Ford Middle East."
+    },
+    "transit_148_passenger" => %{
+      length: 236,
+      width: 81,
+      height: 109,
+      wheelbase: 148,
+      front: 40,
+      cargo_length: 142,
+      cargo_width: 70,
+      cargo_height: 77,
+      wells: 55,
+      source:
+        "The source of the size is Ford, 2025 Transit Technical Specifications, the passenger van with the long body and the high roof. The van is 235.5 in long, 81.3 in wide with no mirrors, and 108.6 in high. The wheelbase is 147.6 in, and the front axle is 40.3 in from the front. The floor is 141.7 in long, and 77 in under the roof. Ford does not give the space between the wheel wells of the passenger van: the app uses 54.8 in, the space of the cargo van. The width of the cargo area (70.2 in) is the width of the high roof: Ford Middle East."
     },
     "sprinter_144" => %{
       length: 234,
