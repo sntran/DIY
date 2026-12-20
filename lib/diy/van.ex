@@ -286,6 +286,12 @@ defmodule DIY.Van do
     do: p["watts"] * p["hours"] / if(p["outlet"] == "ac", do: @inverter, else: 1)
 
   defp day_use(%{type: "inverter", params: p}, _month), do: p["idle_w"] * p["hours"]
+  # An air conditioner cools in the warm months, and heats in the others.
+  defp day_use(%{type: "van_ac", params: p}, month) do
+    watts = if month in Catalog.season_months("warm"), do: p["cool_w"], else: p["heat_w"]
+    watts * p["hours"]
+  end
+
   defp day_use(_item, _month), do: 0.0
 
   @doc """

@@ -147,6 +147,23 @@ defmodule DIYWeb.VanLiveTest do
     assert has_element?(view, "#van-seat-count", "5")
   end
 
+  test "an item of a model: its numbers, its size and its source", %{conn: conn} do
+    {build, van} = with_van()
+    {build, fridge} = add(build, van, :galley, "van_fridge")
+    view = open(conn, ~p"/van?id=#{van}&item=#{fridge}", build)
+
+    render_change(view, "item", %{"item_id" => fridge, "item" => %{"model" => "glacier_38"}})
+    assert has_element?(view, "#item-said", "EcoFlow Glacier, 38 L: 15 by 31 by 18 in.")
+    assert has_element?(view, "#station-source summary", "Where the numbers come from")
+    assert has_element?(view, "#station-source", "Wild Oak Trail")
+    assert has_element?(view, "#size-help", "These are the sizes of the model.")
+    refute has_element?(view, "#use-model")
+
+    render_change(view, "item", %{"item_id" => fridge, "item" => %{"model" => "other"}})
+    assert has_element?(view, "#item-said", "12 V fridge: the numbers stay")
+    refute has_element?(view, "#station-source")
+  end
+
   test "the items of the zones, their numbers, and the safety notes", %{conn: conn} do
     {build, van} = with_van()
     galley = Build.zone(build, van, :galley)

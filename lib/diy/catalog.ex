@@ -208,6 +208,38 @@ defmodule DIY.Catalog do
   # height. "other" is a station
   # that the app does not know. It keeps its numbers, and it has the look
   # and the size of the kind (the F5000LFP).
+  # The models of some items of a van, with their numbers, their size and
+  # their source (the panel shows it). The size is in inches: across the
+  # van, along it, and high (`{w, d, h}`). "other" is an item that the app
+  # does not know: it keeps its numbers and the typical size of its kind.
+  @item_models %{
+    "van_table" => [
+      {"lagun", "Lagun table", %{"weight" => 10}, {22, 19, 28},
+       "A Lagun kit (VanSpeed): a top of 22 by 19 in, and 10 lb. The leg is 23 in to the top of its plate (Sandy Vans), so the top is near 28 in over the floor."}
+    ],
+    "van_fridge" => [
+      {"glacier_38", "EcoFlow Glacier, 38 L", %{"weight" => 51}, {15, 31, 18},
+       "Wild Oak Trail, the EcoFlow Glacier: 30.6 by 15.2 by 17.5 in with no wheels and no handle (33.6 in long with them), and 50.7 lb."}
+    ],
+    "water_tank" => [
+      {"nw_sp_c_36", "NW Conversions 36 gal wheel well tank", %{"weight" => 31}, {16, 48, 16},
+       "Vanlife Outfitters, the NW Conversions SP-C-36: 48 by 16 by 16 in, and 31 lb empty. It goes against the wall, with its arch over a wheel well."}
+    ],
+    "van_toilet" => [
+      {"natures_head", "Nature's Head", %{"weight" => 28}, {19, 21, 21},
+       "The sellers of the Nature's Head give 19 by 19 in to 19 by 21 in, 21 in high, and 28 lb. The app uses the larger size."}
+    ],
+    "van_ac" => [
+      {"wave_3", "EcoFlow WAVE 3", %{"cool_w" => 690, "heat_w" => 645, "weight" => 34},
+       {12, 20, 13},
+       "EcoFlow, the specifications of the WAVE 3: 6,100 BTU of cooling with 690 W from an outlet, 6,800 BTU of heat with 645 W, 33.7 lb, and 20.4 by 11.7 by 13.2 in. Its add-on battery (1,024 Wh, 21.4 lb) is not in these numbers."}
+    ],
+    "scooter" => [
+      {"segway_max_g30p", "Segway Ninebot Max G30P", %{"weight" => 41}, {19, 46, 21},
+       "Segway, the specifications of the Ninebot Max: 45.9 by 18.6 in, 21 in high when it is folded (47.4 in open), and 41.2 lb."}
+    ]
+  }
+
   @station_models [
     {"pecron_f5000lfp", "Pecron F5000LFP",
      %{"kwh" => 5.12, "output_w" => 7200, "charge_w" => 1800, "solar_w" => 5800, "weight" => 124},
@@ -217,6 +249,10 @@ defmodule DIY.Catalog do
      %{"kwh" => 3.84, "output_w" => 4200, "charge_w" => 1800, "solar_w" => 3000, "weight" => 87},
      {18, 12, 15},
      "Pecron, the page of the E3800LFP: 3,840 Wh, 4,200 W at 120 V, an AC charge of 3,200 W with the 30 A cable (1,800 W with the 15 A cable), 3,000 W of solar input, 87.3 lb, and 17.5 by 12.1 by 14.7 in. The front is 17.5 in wide. It has no wheels: its cart is an accessory that the app does not show."},
+    {"pecron_e3600lfp", "Pecron E3600LFP",
+     %{"kwh" => 3.072, "output_w" => 3600, "charge_w" => 1800, "solar_w" => 2400, "weight" => 79},
+     {18, 12, 14},
+     "Pecron, the page of the E3600LFP: 3,072 Wh, 3,600 W at 120 V, an AC charge of 3,200 W with the 30 A cable (1,800 W with the 15 A cable), 2,400 W of solar input (two ports of 1,200 W), 79 lb, and 17.5 by 12.1 by 13.8 in."},
     {"ecoflow_delta_pro", "EcoFlow DELTA Pro",
      %{"kwh" => 3.6, "output_w" => 3600, "charge_w" => 1800, "solar_w" => 1600, "weight" => 99},
      {11, 25, 16},
@@ -1238,6 +1274,13 @@ defmodule DIY.Catalog do
       places: [:galley, :living],
       features: [:weight, :van_power],
       params: [
+        choice(
+          "model",
+          "Model",
+          Enum.map(@item_models["van_fridge"], &{elem(&1, 0), elem(&1, 1)}) ++
+            [{"other", "Another fridge"}],
+          "other"
+        ),
         int(
           "wh_day",
           "Power in one day",
@@ -1285,6 +1328,13 @@ defmodule DIY.Catalog do
       places: [:galley, :bed, :bay, :living],
       features: [:weight],
       params: [
+        choice(
+          "model",
+          "Model",
+          Enum.map(@item_models["water_tank"], &{elem(&1, 0), elem(&1, 1)}) ++
+            [{"other", "Another tank"}],
+          "other"
+        ),
         choice("water", "Water", [{"fresh", "Fresh water"}, {"grey", "Grey water"}], "fresh"),
         int(
           "gallons",
@@ -1324,7 +1374,87 @@ defmodule DIY.Catalog do
       name: "Table",
       places: [:living],
       features: [:weight],
-      params: [weight(20)]
+      params: [
+        choice(
+          "model",
+          "Model",
+          Enum.map(@item_models["van_table"], &{elem(&1, 0), elem(&1, 1)}) ++
+            [{"other", "Another table"}],
+          "other"
+        ),
+        weight(20)
+      ]
+    },
+    %{
+      type: "van_toilet",
+      name: "Composting toilet",
+      places: [:bed, :living, :galley, :bay],
+      features: [:weight],
+      params: [
+        choice(
+          "model",
+          "Model",
+          Enum.map(@item_models["van_toilet"], &{elem(&1, 0), elem(&1, 1)}) ++
+            [{"other", "Another toilet"}],
+          "natures_head"
+        ),
+        weight(28)
+      ]
+    },
+    %{
+      type: "van_ac",
+      name: "Air conditioner and heater",
+      places: [:living, :bed, :galley, :bay],
+      features: [:weight, :van_power],
+      params: [
+        choice(
+          "model",
+          "Model",
+          Enum.map(@item_models["van_ac"], &{elem(&1, 0), elem(&1, 1)}) ++
+            [{"other", "Another one"}],
+          "wave_3"
+        ),
+        int("cool_w", "Power when it cools", "W", 690, 0, 3000, nil),
+        int("heat_w", "Power when it heats", "W", 645, 0, 3000, nil),
+        float(
+          "hours",
+          "Hours in one day",
+          "h",
+          6.0,
+          0.0,
+          24.0,
+          "It cools from April to October, and it heats from November to March."
+        ),
+        weight(34)
+      ]
+    },
+    %{
+      type: "ebike",
+      name: "E-bike",
+      places: [:bed, :living, :bay],
+      features: [:weight],
+      params: [
+        weight(
+          70,
+          "Give the size of your bike under Its space: its length, its width at the bars, and its height."
+        )
+      ]
+    },
+    %{
+      type: "scooter",
+      name: "Scooter",
+      places: [:bed, :living, :bay],
+      features: [:weight],
+      params: [
+        choice(
+          "model",
+          "Model",
+          Enum.map(@item_models["scooter"], &{elem(&1, 0), elem(&1, 1)}) ++
+            [{"other", "Another scooter"}],
+          "segway_max_g30p"
+        ),
+        weight(41)
+      ]
     },
     %{
       type: "van_fan",
@@ -1751,6 +1881,15 @@ defmodule DIY.Catalog do
     "bench" => {40, 20, 32},
     # No source: a table that you build.
     "van_table" => {28, 20, 28},
+    # No source: a composting toilet of a common size.
+    "van_toilet" => {19, 21, 21},
+    # No source: a portable air conditioner of a common size.
+    "van_ac" => {12, 20, 13},
+    # A common 20 in fat-tire e-bike, along the van: 68 in long, 27 in at
+    # the bars, 43 in high.
+    "ebike" => {27, 68, 43},
+    # No source: a folded scooter.
+    "scooter" => {19, 46, 21},
     # MaxxAir MaxxFan Deluxe 7500K: 16 1/2 by 22 1/2 by 5 in (retailer listing).
     "van_fan" => {17, 23, 5},
     # No source: a window of a van.
@@ -1862,6 +2001,21 @@ defmodule DIY.Catalog do
   size is in inches, `{w, d, h}`.
   """
   def station_models, do: @station_models
+
+  @doc """
+  The models of an item of a van: `{key, name, numbers, size, source}`,
+  or `[]` for a type with no models. The size is in inches, `{w, d, h}`.
+  """
+  def item_models(type), do: Map.get(@item_models, type, [])
+
+  @doc "The types of items of a van that have models."
+  def model_types, do: Map.keys(@item_models)
+
+  @doc "The model of an item of a van, or `nil` (\"other\")."
+  def item_model(%{type: type, params: %{"model" => model}}),
+    do: List.keyfind(item_models(type), model, 0)
+
+  def item_model(_item), do: nil
 
   @doc "The kinds of a tree: the key and the name."
   def tree_kinds, do: for({key, name, _size} <- @tree_kinds, do: {key, name})
@@ -2122,6 +2276,13 @@ defmodule DIY.Catalog do
     name
   end
 
+  def name(%{type: type, params: %{"model" => model}}) when is_map_key(@item_models, type) do
+    case List.keyfind(@item_models[type], model, 0) do
+      {_key, name, _numbers, _size, _source} -> name
+      nil -> kind(type).name
+    end
+  end
+
   def name(%{type: type}), do: kind(type).name
 
   @doc """
@@ -2133,8 +2294,13 @@ defmodule DIY.Catalog do
       when model != "other",
       do: name(item)
 
-  def text_name(item) do
-    name = name(item)
+  def text_name(%{type: type} = item) when is_map_key(@item_models, type) do
+    if item_model(item), do: name(item), else: lower_name(name(item))
+  end
+
+  def text_name(item), do: lower_name(name(item))
+
+  defp lower_name(name) do
     {first, rest} = String.split_at(name, 1)
     second = String.slice(rest, 0, 1)
     if String.downcase(second) == second, do: String.downcase(first) <> rest, else: name

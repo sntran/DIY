@@ -1452,9 +1452,10 @@ defmodule DIYWeb.Inside do
         >
           Use the numbers of the model
         </button>
-        <p :if={station_source(@item)} id="station-source" class="stage-help">
-          The numbers of the model: {station_source(@item)}
-        </p>
+        <details :if={station_source(@item)} id="station-source" class="stage-help">
+          <summary class="cursor-pointer">Where the numbers come from</summary>
+          {station_source(@item)}
+        </details>
         <p :if={own_station_numbers?(@item)} id="station-own" class="stage-help">
           Your numbers are not the numbers of the model. The key gives them.
         </p>
@@ -1877,8 +1878,11 @@ defmodule DIYWeb.Inside do
           @item.size ->
             "You gave this size."
 
-          station_source(@item) ->
+          @item.type == "power_station" and station_source(@item) ->
             "These are the sizes of the model. Change them only when your station has a different size, for example on a cart."
+
+          station_source(@item) ->
+            "These are the sizes of the model."
 
           @item.type == "ev" ->
             "These are the sizes of the body of the car. Change them only when your car has a different size."
@@ -2159,6 +2163,14 @@ defmodule DIYWeb.Inside do
   def model_said(%{type: "power_station", params: %{"model" => "other"}}),
     do: "Another station. The numbers stay."
 
+  def model_said(%{type: type, params: %{"model" => "other"}}) when type != "power_station",
+    do: "#{Catalog.kind(type).name}: the numbers stay, and the size is typical."
+
+  def model_said(%{type: type} = item) when type != "power_station" do
+    {_key, name, _numbers, {w, d, h}, _source} = Catalog.item_model(item)
+    "#{name}: #{w} by #{d} by #{h} in. Its numbers are in the fields."
+  end
+
   def model_said(%{type: "power_station", params: params} = station) do
     {_key, name, numbers, {w, d, h}, _source} =
       List.keyfind(Catalog.station_models(), params["model"], 0)
@@ -2174,15 +2186,18 @@ defmodule DIYWeb.Inside do
     end
   end
 
-  # The source of the numbers of a model of power station, or nil for a
-  # different item and for another station.
+  # The source of the numbers of a model of power station or of an item of
+  # a van (`DIY.Catalog.item_models/1`), or nil for a different item and
+  # for another one.
   defp station_source(%{type: "power_station", params: %{"model" => model}}) do
     with {_key, _name, _numbers, _size, source} <-
            List.keyfind(Catalog.station_models(), model, 0),
          do: source
   end
 
-  defp station_source(_item), do: nil
+  defp station_source(item) do
+    with {_key, _name, _numbers, _size, source} <- Catalog.item_model(item), do: source
+  end
 
   # True when a station of a model has numbers that are not the numbers of
   # the model.

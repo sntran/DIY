@@ -45,6 +45,8 @@ defmodule DIY.Layout do
 
   alias DIY.Catalog
 
+  @model_types Catalog.model_types()
+
   # The smallest and the largest side of a room, the largest size of an
   # item, and the largest distance from the origin, in inches.
   @min_room 24
@@ -199,6 +201,15 @@ defmodule DIY.Layout do
   # A power station has the size of its model, when the user gave no size.
   def size(%{type: "power_station", params: %{"model" => model}}),
     do: Catalog.station_size(model)
+
+  # An item of a van of a model (`DIY.Catalog.item_models/1`) has the size
+  # of its model, when the user gave no size.
+  def size(%{type: type} = item) when type in @model_types do
+    case Catalog.item_model(item) do
+      {_key, _name, _numbers, size, _source} -> size
+      nil -> Catalog.size(type)
+    end
+  end
 
   def size(%{type: type}), do: Catalog.size(type)
 

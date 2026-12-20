@@ -1998,6 +1998,58 @@ defmodule DIYWeb.Icon.Shapes do
       [disc({c + 0.052, c, 0.031}, :top, 0.006, "i-led")]
   end
 
+  # A composting toilet: a light body with round corners, a dark seat and
+  # lid on its top, and the crank of the mixer on its side.
+  def model("van_toilet") do
+    {w, d, h} = {0.48, 0.53, 0.53}
+
+    rbox({0, 0, 0}, {w, d, h - 0.05}, 0.06, "white") ++
+      rbox({0.03, 0.03, h - 0.05}, {w - 0.06, d - 0.06, 0.05}, 0.08, "dark") ++
+      [front({w / 2 - 0.05, d, h - 0.2}, {0.1, 0.04}, "i-steel-r")]
+  end
+
+  # A portable air conditioner: a white body with round corners, the
+  # vents on its front and its top, and a small screen.
+  def model("van_ac") do
+    {w, d, h} = {0.3, 0.52, 0.34}
+
+    rbox({0, 0, 0}, {w, d, h}, 0.03, "white") ++
+      for(k <- 0..3, do: front({0.04, d, 0.08 + k * 0.05}, {w - 0.08, 0.02}, "i-line")) ++
+      [
+        top({0.04, 0.06, h}, {w - 0.08, 0.2}, "i-black", 0.001),
+        top({0.1, d - 0.12, h}, {0.1, 0.05}, "i-screen", 0.001)
+      ]
+  end
+
+  # An e-bike along y: two fat wheels, the frame between them, the seat
+  # and the bars across at the front.
+  def model("ebike") do
+    {w, d, h} = {0.69, 1.73, 1.09}
+    r = 0.3
+    x = w / 2 - 0.045
+
+    tube({x, r + 0.02, r}, r, 0.09, :x, "dark") ++
+      tube({x, d - r - 0.02, r}, r, 0.09, :x, "dark") ++
+      box({w / 2 - 0.025, 2 * r + 0.06, r}, {0.05, d - 4 * r - 0.2, 0.06}, "red") ++
+      box({w / 2 - 0.025, d - 2 * r - 0.1, r}, {0.05, 0.05, h - r - 0.05}, "red") ++
+      box({0, d - r - 0.1, h - 0.05}, {w, 0.04, 0.04}, "steel") ++
+      box({w / 2 - 0.08, 0.55, 0.85}, {0.16, 0.26, 0.06}, "dark")
+  end
+
+  # A folded scooter along y: two small wheels, the low deck, and the stem
+  # that lies on the deck.
+  def model("scooter") do
+    {w, d} = {0.47, 1.17}
+    r = 0.12
+    x = w / 2 - 0.03
+
+    tube({x, r, r}, r, 0.06, :x, "dark") ++
+      tube({x, d - r, r}, r, 0.06, :x, "dark") ++
+      box({w / 2 - 0.08, 2 * r + 0.02, 0.1}, {0.16, d - 4 * r - 0.04, 0.06}, "gray") ++
+      box({w / 2 - 0.03, 0.15, 0.4}, {0.06, d - 0.3, 0.05}, "steel") ++
+      box({0, d - 0.12, 0.46}, {w, 0.05, 0.05}, "dark")
+  end
+
   # A bed on its platform: the platform has drawers, and the mattress has
   # round corners, a duvet and two pillows.
   def model("bed_platform") do

@@ -1426,6 +1426,33 @@ part of the build (`DIY.VanSeats`):
   weight of each seat (no source), so a seat that is out does not change
   the weight budget yet.
 
+### Items of a model
+
+Some items of a van have models, as a power station has
+(`DIY.Catalog.item_models/1`). A model gives the numbers of its maker,
+its size and its source. The panel shows the source under "Where the
+numbers come from". A size that the person gives stays until the model
+changes. "Another one" keeps the numbers, and the item gets the typical
+size of its kind.
+
+- Table: the Lagun table (a top of 22 by 19 in, 10 lb).
+- 12 V fridge: the EcoFlow Glacier, 38 L (30.6 by 15.2 by 17.5 in, 50.7
+  lb).
+- Water tank: the NW Conversions 36 gal wheel well tank (48 by 16 by 16
+  in, 31 lb empty).
+- Composting toilet (a new kind): the Nature's Head (19 by 21 in, 21 in
+  high, 28 lb).
+- Air conditioner and heater (a new kind): the EcoFlow WAVE 3. It cools
+  with 690 W from April to October, and it heats with 645 W from November
+  to March, for its hours in one day.
+- Scooter (a new kind): the Segway Ninebot Max G30P, folded (45.9 by 18.6
+  by 21 in, 41.2 lb).
+- E-bike (a new kind): no model. It starts at the size of a common 20 in
+  fat-tire e-bike (68 in long, 27 in at the bars, 43 in high, 70 lb), and
+  the person gives the size of the bike.
+- Power station: the Pecron E3600LFP (3,072 Wh, 3,600 W, 79 lb). Its
+  expansion battery goes in "Extra batteries".
+
 ### The safety notes
 
 `DIY.Van.warnings/2` gives a note only where it applies:
