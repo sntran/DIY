@@ -55,6 +55,26 @@ defmodule DIYWeb.VanCutawayTest do
     end
   end
 
+  test "a passenger van has its windows: behind the sliding door, in the cab and at the back" do
+    {build, van} = van("transit_148_passenger")
+    [floor, _roof] = view(build, van).levels
+    ids = for o <- floor.objects, String.starts_with?(o.id, "van-window-"), do: o.id
+
+    assert Enum.sort(ids) ==
+             ~w(van-window-cab van-window-rear-door van-window-rear-driver van-window-side-1 van-window-side-2)
+
+    # The glass at the back stops under the cut of the wall.
+    objects = Map.new(floor.objects, &{&1.id, &1})
+    {x0, _, _, x1, _, z1} = objects["van-window-rear-driver"].box
+    assert (x1 - x0) / 0.0254 < 31.4
+    assert z1 < 63.8 * 0.0254
+
+    # A cargo van has no windows.
+    {build, van} = van("transit_148")
+    [floor, _roof] = view(build, van).levels
+    refute Enum.any?(floor.objects, &String.starts_with?(&1.id, "van-window-"))
+  end
+
   test "a passenger van starts with no seats in the back: a seat is an item" do
     {build, van} = van("transit_148_passenger")
     [floor, _roof] = view(build, van).levels

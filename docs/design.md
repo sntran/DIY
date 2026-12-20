@@ -1419,6 +1419,15 @@ seats. A van in DIY is a room like the others, so a seat is an item:
 - The empty weight of a passenger van has the seats of the factory, so a
   seat of the factory adds no weight (0 lb). The height (40 in) is a
   guess of the app.
+- The model of a seat has, for each seat with a belt, a cushion, a back
+  and a headrest.
+- The plan of a passenger van shows its windows (`DIYWeb.VanCutaway`):
+  the middle window and the rear quarter window behind the sliding door,
+  the window of the passenger door in the cab, and the windows of the
+  doors at the back, under the cut of the wall. The glass sizes are of the
+  aftermarket windows that fit the factory openings (VWD TR202 and TR204,
+  AM Auto FT14). The places and the heights are from photos, so they are a
+  guess. A cargo van has no windows.
 
 ### Items of a model
 
