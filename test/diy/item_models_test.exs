@@ -102,4 +102,42 @@ defmodule DIY.ItemModelsTest do
     for {model, inches} <- [{x1 - x0, 70}, {y1 - y0, 60}, {z1 - z0, 40}],
         do: assert(abs(model / (inches * 0.0254) - 1) <= 0.05)
   end
+
+  test "the roof rack, and the panels that go on it" do
+    {build, rack} = item("roof_rack", :van_roof)
+    roof = elem(Build.room(build, get(build, rack).room), 1)
+    # The rack goes at the middle across, 11 in from the back of the roof.
+    assert Layout.size(get(build, rack)) == {60, 112, 3}
+    assert get(build, rack).at == %{x: div(roof.plan.w - 60, 2), y: 11}
+
+    {:ok, build} = Build.update_item(build, rack, %{"length" => "60"})
+    assert Layout.size(get(build, rack)) == {60, 60, 3}
+    at = get(build, rack).at
+
+    # Three decks of 18 by 32 in go on the rack (60 by 60 in), side by
+    # side. The fourth has no room on it: it goes to a free place of the
+    # roof, and the rack is not in its way.
+    {build, decks} =
+      Enum.reduce(1..4, {build, []}, fn _k, {build, ids} ->
+        {:ok, build, id} = Build.add_item(build, roof.id, "roof_deck")
+        {build, ids ++ [id]}
+      end)
+
+    places = Enum.map(decks, &get(build, &1).at)
+
+    for place <- Enum.take(places, 3) do
+      assert place.x >= at.x and place.x + 18 <= at.x + 60
+      assert place.y >= at.y and place.y + 32 <= at.y + 60
+    end
+
+    last = List.last(places)
+    refute last.x >= at.x and last.x + 18 <= at.x + 60 and last.y + 32 <= at.y + 60
+  end
+
+  test "an item on the roof of a van is on the rack: 3 in over the roof" do
+    assert Catalog.lift("van_solar") == 3
+    assert Catalog.lift("roof_deck") == 3
+    {build, id} = item("roof_deck", :van_roof)
+    assert Catalog.name(get(build, id)) == "Flatline deck, 31.6 by 17.75 in"
+  end
 end

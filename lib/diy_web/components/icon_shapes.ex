@@ -2072,6 +2072,34 @@ defmodule DIYWeb.Icon.Shapes do
       rbox({w - 0.7, 0.08, 0.51}, {0.58, 0.36, 0.1}, 0.08, "white")
   end
 
+  # A roof rack: two rails along y on their brackets, and five crossbars
+  # between them.
+  def model("roof_rack") do
+    {w, d, h} = {1.52, 2.84, 0.076}
+    {rail, foot} = {0.038, 0.025}
+
+    for(
+      x <- [0, w - rail],
+      y <- [0.2, d / 2, d - 0.26],
+      part <- box({x, y, 0}, {rail, 0.06, foot}, "dark"),
+      do: part
+    ) ++
+      for(x <- [0, w - rail], part <- box({x, 0, foot}, {rail, d, h - foot}, "steel"), do: part) ++
+      for(
+        k <- 0..4,
+        part <- box({rail, k * (d - rail) / 4, foot + 0.005}, {w - 2 * rail, rail, rail}, "steel"),
+        do: part
+      )
+  end
+
+  # A deck panel of aluminum, with its slots along its long side.
+  def model("roof_deck") do
+    {w, d, h} = {0.46, 0.81, 0.025}
+
+    box({0, 0, 0}, {w, d, h}, "steel") ++
+      for(k <- 1..4, do: top({k * w / 5 - 0.01, 0.05, h}, {0.02, d - 0.1}, "i-dark-t", 0.001))
+  end
+
   # A bed with room for gear under it: a leg at each corner, three beams
   # across, the deck on them, and the mattress with two pillows on top.
   def model({"bed_platform", "open"}) do

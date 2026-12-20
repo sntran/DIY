@@ -1471,6 +1471,29 @@ in, with a mattress of 6 in.
   item of the roof of the van is on the roof. The seats are gray. Lines
   each 12 in give the height.
 
+### The roof rack
+
+My van planner had a roof rack of 80/20, with solar panels and deck
+panels on it. DIY has it on the roof of the van:
+
+- The roof rack is a kind of item: two rails of 80/20 1515-LITE (58.5 in
+  apart) on brackets at the factory holes of the roof, with crossbars
+  between them (DIYvan, Unaka). The person gives the length of the rails
+  (48 to 140 in, 112 in at first), and the rack has that length. A new
+  rack goes at the middle of the roof across, 11 in from its back end.
+- A solar panel has a model: the ECO-WORTHY 195 W bifacial panel (52.6 by
+  26.4 by 1.4 in, 20.5 lb). The deck panel is a kind of item, with the
+  four sizes of the Flatline decking panels.
+- A new panel goes on the rack, at a free place. With no free place on
+  the rack, it goes to a free place of the roof. The rack is not in the
+  way of a panel.
+- A panel is 3 in over the roof: the bracket (1 in), the rail (1.5 in)
+  and a spacer (1/4 in, Unaka).
+- The side view tells how high the top of the van is over the ground:
+  the height of the model, and the items on its roof.
+- Unaka and DIYvan say not to stand on their racks. The source of each
+  deck panel says so.
+
 ### The safety notes
 
 `DIY.Van.warnings/2` gives a note only where it applies:

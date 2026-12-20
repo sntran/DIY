@@ -234,6 +234,21 @@ defmodule DIY.Catalog do
        {12, 20, 13},
        "EcoFlow, the specifications of the WAVE 3: 6,100 BTU of cooling with 690 W from an outlet, 6,800 BTU of heat with 645 W, 33.7 lb, and 20.4 by 11.7 by 13.2 in. Its add-on battery (1,024 Wh, 21.4 lb) is not in these numbers."}
     ],
+    "van_solar" => [
+      {"ecoworthy_195", "ECO-WORTHY 195 W bifacial", %{"watts" => 195, "weight" => 21},
+       {53, 26, 2},
+       "ECO-WORTHY, the page of the 195 W 12 V bifacial panel: 52.6 by 26.4 by 1.4 in, and 20.5 lb. On a rack, the long side goes across the van. For more panels, add one for each panel."}
+    ],
+    "roof_deck" => [
+      {"flatline_32x18", "Flatline deck, 31.6 by 17.75 in", %{"weight" => 9}, {18, 32, 1},
+       "Flatline, the universal decking panels: 3/16 in aluminum, for 80/20 crossbars, 31.6 by 17.75 in and 8.7 lb. Unaka and DIYvan say not to stand on their racks, and Flatline gives no load to stand on."},
+      {"flatline_32x12", "Flatline deck, 31.6 by 11.75 in", %{"weight" => 6}, {12, 32, 1},
+       "Flatline, the universal decking panels: 31.6 by 11.75 in and 6.2 lb. Unaka and DIYvan say not to stand on their racks."},
+      {"flatline_17x18", "Flatline deck, 16.6 by 17.75 in", %{"weight" => 5}, {18, 17, 1},
+       "Flatline, the universal decking panels: 16.6 by 17.75 in and 4.5 lb. Unaka and DIYvan say not to stand on their racks."},
+      {"flatline_17x12", "Flatline deck, 16.6 by 11.75 in", %{"weight" => 3}, {12, 17, 1},
+       "Flatline, the universal decking panels: 16.6 by 11.75 in and 3.2 lb. Unaka and DIYvan say not to stand on their racks."}
+    ],
     "scooter" => [
       {"segway_max_g30p", "Segway Ninebot Max G30P", %{"weight" => 41}, {19, 46, 21},
        "Segway, the specifications of the Ninebot Max: 45.9 by 18.6 in, 21 in high when it is folded (47.4 in open), and 41.2 lb."}
@@ -1682,6 +1697,13 @@ defmodule DIY.Catalog do
       places: [:van_roof],
       features: [:weight, :van_power],
       params: [
+        choice(
+          "model",
+          "Model",
+          Enum.map(@item_models["van_solar"], &{elem(&1, 0), elem(&1, 1)}) ++
+            [{"other", "Other panels"}],
+          "other"
+        ),
         int(
           "watts",
           "Power",
@@ -1692,6 +1714,43 @@ defmodule DIY.Catalog do
           "The label of each panel gives its watts. Add them."
         ),
         weight(60, "The panels and their mounts.")
+      ]
+    },
+    %{
+      type: "roof_rack",
+      name: "Roof rack",
+      places: [:van_roof],
+      features: [:weight],
+      params: [
+        int(
+          "length",
+          "Length of the rails",
+          "in",
+          112,
+          48,
+          140,
+          "Two rails of 80/20 1515-LITE stand on brackets at the factory holes of the roof, 58.5 in apart. A crossbar goes at each end, and under each end of each panel. DIYvan says that a rail does not go more than 4 in past its last bracket."
+        ),
+        weight(
+          50,
+          "The rails and the crossbars: 80/20 1515-LITE is 0.0873 lb for each inch. The brackets and the bolts add more."
+        )
+      ]
+    },
+    %{
+      type: "roof_deck",
+      name: "Deck panel",
+      places: [:van_roof],
+      features: [:weight],
+      params: [
+        choice(
+          "model",
+          "Model",
+          Enum.map(@item_models["roof_deck"], &{elem(&1, 0), elem(&1, 1)}) ++
+            [{"other", "Another deck"}],
+          "flatline_32x18"
+        ),
+        weight(9)
       ]
     },
     %{
@@ -1931,6 +1990,11 @@ defmodule DIY.Catalog do
     "shore_power" => {6, 3, 6},
     # One panel of 400 W, as the solar panels of a house.
     "van_solar" => {45, 68, 2},
+    # The rails of the roof rack (58.5 in apart, 1.5 in wide) on brackets
+    # of 1 in.
+    "roof_rack" => {60, 112, 3},
+    # A Flatline deck panel of 31.6 by 17.75 in.
+    "roof_deck" => {18, 32, 1},
     # No source: a part of the insulation.
     "insulation" => {48, 24, 6},
     # No source: a panel of a wall.
@@ -1969,7 +2033,12 @@ defmodule DIY.Catalog do
     # No source: on a wall, near the panel.
     "transfer_switch" => 40,
     # No source: the blades are 7 ft over the floor.
-    "ceiling_fan" => 84
+    "ceiling_fan" => 84,
+    # On the roof rack of a van: the bracket (1 in), the rail (1.5 in) and
+    # a spacer of 1/4 in (Unaka). Without a rack, the brackets of the panels
+    # are near this height too (a guess).
+    "van_solar" => 3,
+    "roof_deck" => 3
   }
 
   @doc "All the kinds, in the order of the list of a new item."

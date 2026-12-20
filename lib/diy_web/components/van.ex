@@ -298,7 +298,8 @@ defmodule DIYWeb.VanPage do
         cargo: size.cargo_length,
         rear: Van.axles(assigns.van).rear,
         seats: side_seats(assigns.van, size),
-        parts: parts
+        parts: parts,
+        ground: size.height + over
       )
 
     ~H"""
@@ -375,6 +376,9 @@ defmodule DIYWeb.VanPage do
           Front
         </text>
       </svg>
+      <p id="van-side-top" class="text-sm">
+        The top of the van is {Inside.feet(@ground)} over the ground.
+      </p>
       <ol id="van-side-list" class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-sm">
         <li :for={part <- Enum.sort_by(@parts, & &1.n)} class="flex items-center gap-2">
           <span class="badge badge-primary badge-sm" aria-hidden="true">{part.n}</span>
@@ -404,7 +408,8 @@ defmodule DIYWeb.VanPage do
         item <- Build.items_in(build, zone.id) do
       {_w, _d, h} = Layout.size(item)
       {_ew, ed} = Layout.extent(item)
-      z = if zone.place == :van_roof, do: high, else: Catalog.lift(item.type)
+      z = if zone.place == :van_roof, do: high, else: 0
+      z = z + Catalog.lift(item.type)
 
       %{
         id: item.id,

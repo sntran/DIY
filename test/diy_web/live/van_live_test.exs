@@ -180,6 +180,8 @@ defmodule DIYWeb.VanLiveTest do
     assert has_element?(view, "#van-side-list li", "Segway Ninebot Max G30P")
     assert has_element?(view, "#van-side-list li", "Roof fan")
     assert has_element?(view, "#van-side-list li span[aria-label='76 to 81 in over the floor']")
+    # The fan is 5 in over the roof: the van is 5 in higher.
+    assert has_element?(view, "#van-side-top", "8 ft 11 in over the ground")
   end
 
   test "the items of the zones, their numbers, and the safety notes", %{conn: conn} do
