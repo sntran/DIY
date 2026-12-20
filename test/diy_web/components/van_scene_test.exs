@@ -22,19 +22,32 @@ defmodule DIYWeb.VanSceneTest do
     {build, van} = van("transit_148_passenger")
     scene = scene(build, van)
 
-    assert scene.van.world == "/scene/models/ford_transit_148_camper.gltf.json"
-    assert %{width: 70, length: 142, height: 77, cab: 36} = scene.van
-    places = Enum.map(scene.zones, & &1.place)
-    assert :living in places and :van_roof in places
-    refute :shell in places
+    assert scene.model == "/scene/models/ford_transit_148_camper.gltf.json"
+    assert %{kind: "van", top: "front", turn: true, level: "inside", ground: nil} = scene
+    # The cargo floor is 70 in wide: the scene has the middle of the van.
+    assert_in_delta scene.frame.cx, 35 * 0.0254, 1.0e-9
+    assert scene.frame.cy == 2.91
+    assert [%{id: "inside", cut: 2.2}, %{id: "roof", cut: nil}] = scene.levels
+    places = Enum.map(scene.rooms, & &1.place)
+    assert "living" in places and "van_roof" in places
+    refute "shell" in places
+    # The cab, the engine and the roof do not move. The roof is a level of
+    # its own.
+    cab = Enum.find(scene.rooms, &(&1.place == "cab"))
+    assert %{movable: false, level: "inside", floor: nil, walls: []} = cab
+    assert %{level: "roof", movable: false} = Enum.find(scene.rooms, &(&1.place == "van_roof"))
     assert scene.items == []
     # The scene goes to the page as JSON.
     assert {:ok, _text} = Jason.encode(scene)
   end
 
-  test "a van with no model of World has none" do
+  test "a van with no model of World has a simple shell, with no id" do
     {build, van} = van("sprinter_144")
-    assert scene(build, van).van.world == nil
+    scene = scene(build, van)
+    assert scene.model == nil
+
+    assert [%{id: nil, floor: "ply", walls: [_, _, _]}] =
+             Enum.filter(scene.rooms, &(&1.place == "shell"))
   end
 
   test "each item: its place on the level of the van, its size, its height and its look" do
@@ -49,13 +62,15 @@ defmodule DIYWeb.VanSceneTest do
     scene = scene(build, van)
     items = Map.new(scene.items, &{&1.id, &1})
 
-    assert %{zone: zone, w: 54, d: 22, h: 40, roof: false, look: "van_seat:3", z: 0} =
+    assert %{room: room, level: "inside", w: 54, d: 22, h: 40, look: "van_seat:3", base: 0.73} =
              items[seat]
 
-    assert zone == living.id
+    assert room == living.id
     {:ok, item} = Build.item(build, seat)
     assert items[seat].y == living.plan.y + item.at.y
-    assert %{roof: true, look: "van_fan"} = items[fan]
+    # An item of the roof stands on the roof.
+    assert %{level: "roof", look: "van_fan"} = items[fan]
+    assert items[fan].base >= 2.76
     assert String.starts_with?(items[station].look, "power_station")
 
     # The model of a look is JSON: lists and texts.

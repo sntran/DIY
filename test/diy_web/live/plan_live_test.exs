@@ -39,21 +39,20 @@ defmodule DIYWeb.PlanLiveTest do
     view = open(conn, ~p"/inside", house())
     kitchen = room(view, "Kitchen")
 
-    # The plan has the note for the wheel. The button to add a room is under
-    # the plan, not on it: so it does not hide the name of a room.
-    assert has_element?(view, "#house-plan [data-hint]", "Use Ctrl and the mouse wheel to zoom.")
+    # The house is one scene, from above and in 3D. The button to add a
+    # room is under the scene, not on it: so it does not hide the name of a
+    # room.
+    assert has_element?(view, "#house-scene button[data-view=top]", "From above")
+    assert has_element?(view, "#house-scene button[data-level=ground]", "Floor 1")
     assert has_element?(view, "#house-plan > div.flex > #add-room")
-    refute has_element?(view, "#house-plan > div.relative > #add-room")
+    refute has_element?(view, "#house-scene #add-room")
 
     render_hook(view, "select_room", %{"id" => kitchen.id})
     assert_patch view, ~p"/inside?#{[room: kitchen.id]}"
     assert has_element?(view, "#room-bar", "12 ft by 24 ft 6 in")
-    assert has_element?(view, "#plan-selection [data-handle=x0]")
-    assert has_element?(view, "polygon.p-chosen[data-room=#{kitchen.id}]")
+    # The scene has a frame round the chosen room: a drag on it moves it.
+    assert has_element?(view, "#house-scene[data-room=#{kitchen.id}]")
     refute has_element?(view, "#add-room")
-
-    # The pill of the name of the chosen room has the color of the choice.
-    assert has_element?(view, "rect.p-pill-chosen[data-pill=#{kitchen.id}]")
 
     # The arrows of the bar go to the room before it and to the next room,
     # in the order of the list.

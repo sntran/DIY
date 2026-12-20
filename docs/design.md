@@ -1443,10 +1443,10 @@ first, and then on the house.
   sizes, turns, heights and looks. The look of an item is the model of
   its kind (`DIYWeb.Icon.Shapes.model/1`), as data. The server does not
   draw.
-- The browser draws the scene with three.js 0.128 (the hook VanScene,
+- The browser draws the scene with three.js 0.128 (the hook Scene,
   `assets/js/scene.js`). The scripts of three.js (MIT license) and the
   model of the Ford Transit of World (sntran/World) are in
-  `priv/static/scene`. They load only on the page Van.
+  `priv/static/scene`. They load only on the pages Van and Rooms.
 - A Ford Transit, 148 in, high roof, has the model of World. Another van
   has a simple shell for now: its floor and low walls.
 - "From above" opens first. There, a drag moves an item and the drop puts
@@ -1462,6 +1462,45 @@ first, and then on the house.
 
 Not in the scene yet: the materials of the shell, a swivel seat in place
 of a seat of the cab, and the handles that move and size a zone.
+
+### The house in the same scene
+
+The page Rooms uses the same scene as the van. One hook draws both (the
+hook Scene, `assets/js/scene.js`), and one component puts it on a page
+(`DIYWeb.SceneView`). The facts of the house come from
+`DIYWeb.HouseScene`, and they have the same shape as the facts of the van:
+the levels, the rooms (or the zones), the items and their looks.
+
+- The heights are real. A floor is 2.7 m over the floor under it: walls of
+  2.4 m on a slab of 0.3 m. A roof has its slopes (`DIY.Roof.height/2`) on
+  a grid of 3 by 3 points, and its ends close it down to its eaves.
+- A room inside has its walls on its sides. A side on a room that it is
+  open to has no wall, and the opening of a door is a gap in the wall.
+- The buttons of the levels show Floor 1 (with the yards), the other
+  floors, the attic and the roof. A level shows the levels under it. Its
+  walls stop 1.2 m over its floor, so the view from above shows their tops
+  as the lines of a plan. The roof shows the whole house.
+- From above, the back of the house (y = 0) is at the top of the screen,
+  as the move buttons have it. A drag moves an item. A tap on a floor
+  chooses the room, and a drag on the chosen room moves it, with its
+  items, on the grid of 6 in. The names of the rooms are on the plan.
+- The furniture of the rooms (`DIYWeb.Decor`) is in the scene, and a tap
+  goes through it. A ghost of a device of Home Assistant is pale, with its
+  name, and a tap adds its item. A planned item is pale. The hub has its
+  pill with the light of the link, and a device shows its state (on, off,
+  or unavailable) as a dot.
+- The 3D view starts over the front corner on the right of the house, far
+  enough to show the whole lot.
+- The arrow keys in the list of the rooms move an item or a room as the
+  view from above shows it.
+
+The old picture of the house (`DIYWeb.Cutaway`) stays for the picture of
+a share. No page uses the hook Plan (`assets/js/plan.js`) now, so it is
+gone.
+
+Not in the scene of the house yet: the handles that size a room (the
+sheet of a room still sizes it), panels at the angle of a slope, and the
+loops of a flame or a coil that runs.
 
 ### Items of a model
 

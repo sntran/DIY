@@ -22,7 +22,7 @@ defmodule DIYWeb.VanPage do
   use DIYWeb, :html
 
   alias DIY.{Build, Catalog, Layout, Van}
-  alias DIYWeb.{Format, Icon, Inside}
+  alias DIYWeb.{Format, Icon, Inside, SceneView}
 
   attr :build, :map, required: true
   attr :van_id, :string, default: nil
@@ -536,13 +536,19 @@ defmodule DIYWeb.VanPage do
   attr :item, :string, default: nil
 
   # The inside of the van: the scene of the van, from above and in 3D
-  # (`scene/1`). Then the bar of the chosen zone, and the list.
+  # (`DIYWeb.SceneView.scene/1`). Then the bar of the chosen zone, and the
+  # list.
   defp plan(assigns) do
     ~H"""
     <div class="space-y-1">
       <h2 class="text-lg font-bold">Inside the van</h2>
-      <div id={"van-plan-#{@van.id}"} class="space-y-2">
-        <.scene build={@build} van={@van} item={@item} />
+      <div id={"van-plan-#{@van.id}"} data-plan-root class="space-y-2">
+        <SceneView.scene
+          id={"van-scene-#{@van.id}"}
+          facts={DIYWeb.VanScene.scene(@build, @van)}
+          item={@item}
+          room={@zone && @zone.id}
+        />
         <.zone_bar :if={@zone} van={@van} zone={@zone} build={@build} />
         <.shell build={@build} van={@van} />
         <details id="van-sources" class="text-xs">
@@ -560,55 +566,6 @@ defmodule DIYWeb.VanPage do
         </details>
         <.list build={@build} van={@van} temps={@temps} />
         <p id="plan-status" class="sr-only" aria-live="polite">{@status}</p>
-      </div>
-    </div>
-    """
-  end
-
-  attr :build, :map, required: true
-  attr :van, :map, required: true
-  attr :item, :string, default: nil
-
-  # The van as one scene (`DIYWeb.VanScene`), drawn by the browser (the hook
-  # VanScene): from above to place the items, and in 3D to look. Inside
-  # shows the floor with no roof. Roof shows the whole van and the items
-  # on its roof.
-  defp scene(assigns) do
-    assigns =
-      assign(
-        assigns,
-        :toggle,
-        "btn btn-sm join-item aria-pressed:bg-base-content aria-pressed:text-base-100"
-      )
-
-    ~H"""
-    <div
-      id={"van-scene-#{@van.id}"}
-      phx-hook="VanScene"
-      phx-update="ignore"
-      data-scene={Jason.encode!(DIYWeb.VanScene.scene(@build, @van))}
-      data-item={@item}
-      class="space-y-2"
-    >
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="join" role="group" aria-label="The view">
-          <button type="button" data-view="top" aria-pressed="true" class={@toggle}>
-            From above
-          </button>
-          <button type="button" data-view="3d" aria-pressed="false" class={@toggle}>3D</button>
-        </div>
-        <div class="join" role="group" aria-label="The level">
-          <button type="button" data-level="inside" aria-pressed="true" class={@toggle}>
-            Inside
-          </button>
-          <button type="button" data-level="roof" aria-pressed="false" class={@toggle}>Roof</button>
-        </div>
-      </div>
-      <div
-        data-canvas
-        class="relative h-[min(75dvh,640px)] overflow-hidden rounded-box border border-base-300 bg-base-200"
-      >
-        <p data-status class="absolute inset-x-0 top-2 text-center text-sm opacity-70"></p>
       </div>
     </div>
     """

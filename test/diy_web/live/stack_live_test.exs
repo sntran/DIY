@@ -50,17 +50,11 @@ defmodule DIYWeb.StackLiveTest do
 
     assert %{on: on, at: at} = item(build(view), dryer.id)
     assert {on, at} == {washer.id, washer.at}
-    assert has_element?(view, "#plan-item-#{dryer.id}[data-on=#{washer.id}]")
-    refute has_element?(view, "#plan-item-#{washer.id}[data-on]")
-
-    # The dryer paints after the washer.
-    [ground | _] = Cutaway.view(build(view)).levels
-    ids = Enum.map(ground.objects, & &1.id)
-    assert Enum.find_index(ids, &(&1 == washer.id)) < Enum.find_index(ids, &(&1 == dryer.id))
-
-    # The dryer has no shadow: it is not on the floor.
-    refute has_element?(view, "#plan-item-#{dryer.id} polygon.p-shadow")
-    assert has_element?(view, "#plan-item-#{washer.id} polygon.p-shadow")
+    # In the scene, the dryer stands on the top of the washer.
+    scene = DIYWeb.SceneFacts.facts(view)
+    {_w, _d, high} = Layout.size(washer)
+    floor = DIYWeb.SceneFacts.item(scene, washer.id)["base"]
+    assert_in_delta DIYWeb.SceneFacts.item(scene, dryer.id)["base"], floor + high * 0.0254, 1.0e-9
 
     render_hook(view, "open_item", %{"id" => dryer.id})
     assert has_element?(view, "#item-where", "Under it: Clothes washer.")

@@ -181,7 +181,7 @@ defmodule DIYWeb.HomeLiveTest do
 
     view |> element("#house-picture") |> render_click()
     assert_patch view, ~p"/inside"
-    assert has_element?(view, "#plan-svg")
+    assert has_element?(view, "#house-scene[phx-hook=Scene]")
     assert outside.() == nil
 
     for page <- [~p"/power", ~p"/estimate", ~p"/settings"] do
@@ -198,7 +198,9 @@ defmodule DIYWeb.HomeLiveTest do
 
     html = render(view)
     assert html =~ "Drag an item to move it"
-    assert has_element?(view, "#plan-svg[data-axes][data-arrows='1 0 0 1']")
+    # The house as one scene: the back of the house is at the top of the
+    # view from above, as the move buttons have it.
+    assert %{"kind" => "house", "top" => "back"} = DIYWeb.SceneFacts.facts(view)
     assert has_element?(view, "#list-f1")
     assert has_element?(view, "#pill")
     assert html =~ "Kitchen"
@@ -218,10 +220,12 @@ defmodule DIYWeb.HomeLiveTest do
     view |> element("#item-#{fridge.id}") |> render_click()
     assert_patch view, ~p"/inside?item=#{fridge.id}"
     html = render(view)
-    # The plan shows the layer of the open item (the hook). An id that is
-    # not an item of the house does not go to the plan.
-    assert html =~ ~s(data-open="#{fridge.id}")
-    refute render_patch(view, ~p"/inside?#{[item: ~s(x"])]}") =~ "data-open"
+    # The scene has a frame round the open item. An id that is not an item
+    # of the house does not go to the scene.
+    assert has_element?(view, "#house-scene[data-item=#{fridge.id}]")
+    _ = html
+    render_patch(view, ~p"/inside?#{[item: ~s(x"])]}")
+    refute has_element?(view, "#house-scene[data-item]")
     html = render_patch(view, ~p"/inside?item=#{fridge.id}")
     assert html =~ "Energy in one year"
     assert html =~ "kWh in one year"

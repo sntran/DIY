@@ -62,10 +62,10 @@ defmodule DIYWeb.HomeLive do
   }
 
   alias DIYWeb.{
-    Cutaway,
     Device,
     Format,
     HomeAssistant,
+    HouseScene,
     Inside,
     Outside,
     Picture,
@@ -108,7 +108,7 @@ defmodule DIYWeb.HomeLive do
      |> assign(:van_scene, nil)
      |> assign(:van_view, nil)
      |> assign(:shown_van, nil)
-     |> assign(:cutaway, nil)
+     |> assign(:house_scene, nil)
      |> assign(ghosts: [], ha_count: 0, ha_away: 0, ghost_key: nil)
      |> assign(:outside, nil)
      |> assign(:room, nil)
@@ -1628,9 +1628,9 @@ defmodule DIYWeb.HomeLive do
     |> then(
       &assign(
         &1,
-        :cutaway,
+        :house_scene,
         if(&1.assigns.live_action == :inside,
-          do: Cutaway.view(Build.house_view(build), &1.assigns.ghosts)
+          do: HouseScene.scene(Build.house_view(build), &1.assigns.ghosts)
         )
       )
     )
@@ -2034,7 +2034,7 @@ defmodule DIYWeb.HomeLive do
                 estimate={@full}
                 bill={@bill}
                 price={@price}
-                view={@cutaway}
+                scene={@house_scene}
                 item={@item}
                 add={@add}
                 add_query={@add_query}

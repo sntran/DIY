@@ -39,6 +39,14 @@ defmodule DIYWeb.CutawayTest do
     Enum.sum(xs) / length(xs)
   end
 
+  test "the pill of a hub of Home Assistant: pale when the hub is planned" do
+    build = house()
+    {build, hub} = add(build, room(build, "Living room"), "home_assistant")
+    assert html(build) =~ ~r/class="p-hub-label"[^>]*data-item="#{hub}"/
+    {:ok, build} = Build.flag_item(build, hub, :planned, true)
+    assert html(build) =~ ~r/class="p-hub-label p-planned"[^>]*data-item="#{hub}"/
+  end
+
   test "a tracker has its panels at each position of the sun, and a rack has none" do
     build = house()
     yard = room(build, "Backyard")

@@ -49,17 +49,9 @@ defmodule DIYWeb.VanPlanLiveTest do
     assert has_element?(view, "#van-scene-#{van} button[data-level=inside]", "Inside")
     assert has_element?(view, "#van-scene-#{van} button[data-level=roof]", "Roof")
 
-    scene =
-      view
-      |> element("#van-scene-#{van}")
-      |> render()
-      |> LazyHTML.from_fragment()
-      |> LazyHTML.attribute("data-scene")
-      |> hd()
-      |> Jason.decode!()
-
-    assert Enum.any?(scene["zones"], &(&1["id"] == galley.id))
-    assert Enum.any?(scene["items"], &(&1["id"] == fridge and &1["zone"] == galley.id))
+    scene = DIYWeb.SceneFacts.facts(view, "#van-scene-#{van}")
+    assert DIYWeb.SceneFacts.room(scene, galley.id)["level"] == "inside"
+    assert DIYWeb.SceneFacts.item(scene, fridge)["room"] == galley.id
 
     # In the house, the sheet of the van has no size: the model gives it.
     render_patch(view, ~p"/inside?#{[item: van]}")
