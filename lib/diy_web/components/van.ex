@@ -101,12 +101,8 @@ defmodule DIYWeb.VanPage do
         <p :if={@van.typical} class="alert alert-warning text-sm">
           {if @van.params["model"] == "other",
             do:
-              "The app does not have the numbers of this van: the numbers now are of the last model. The label in the door frame gives the ratings, and a truck scale gives the weight of each axle.",
-            else:
-              "These numbers are typical of the model. The label in the door frame gives the ratings, and a truck scale gives the weight of each axle."}
-        </p>
-        <p :if={@van.typical and source(@van)} id="van-source" class="text-xs opacity-80">
-          The numbers of the model: {source(@van)}
+              "The app does not have the numbers of this van: the numbers now are of the last model. Check them on the label in the door frame.",
+            else: "These numbers are typical of the model. Check them on the label in the door frame."}
         </p>
 
         <div id="van-picture" class="overflow-hidden rounded-box">
@@ -408,11 +404,19 @@ defmodule DIYWeb.VanPage do
         </div>
         <.zone_bar :if={@zone} van={@van} zone={@zone} build={@build} />
         <.shell build={@build} van={@van} />
-        <p id="van-size-source" class="text-xs opacity-80">
-          The sizes of the model: {Catalog.van_size(@van.params["model"]).source} The depth of the cab ({Inside.feet(
-            DIY.Layout.cab()
-          )}) and the thickness of the doors at the back ({Inside.feet(Van.doors())}) are guesses of the app. The places of the seats, the dash and the wheel wells are for the picture only.
-        </p>
+        <details id="van-sources" class="text-xs">
+          <summary class="cursor-pointer opacity-70">Where the numbers come from</summary>
+          <div class="space-y-1 pt-1 opacity-80">
+            <p :if={@van.typical and source(@van)} id="van-source">
+              The numbers of the model: {source(@van)} A truck scale gives the weight of each axle.
+            </p>
+            <p id="van-size-source">
+              The sizes of the model: {Catalog.van_size(@van.params["model"]).source} The depth of the cab ({Inside.feet(
+                DIY.Layout.cab()
+              )}) and the thickness of the doors at the back ({Inside.feet(Van.doors())}) are guesses of the app. The places of the seats, the dash and the wheel wells are for the picture only.
+            </p>
+          </div>
+        </details>
         <.list build={@build} van={@van} temps={@temps} />
         <p id="plan-status" class="sr-only" aria-live="polite">{@status}</p>
       </div>
@@ -442,9 +446,7 @@ defmodule DIYWeb.VanPage do
           <.icon name="hero-plus" class="size-4" /> Item
         </.link>
       </div>
-      <p class="text-xs opacity-80">
-        The insulation, the walls and the floor. They have no place on the plan: the picture shows them as the materials of the van.
-      </p>
+      <p class="text-xs opacity-80">The insulation, the walls and the floor of the van.</p>
       <ul :if={Build.items_in(@build, @zone.id) != []} class="flex flex-wrap gap-2">
         <li :for={item <- Build.items_in(@build, @zone.id)}>
           <.link

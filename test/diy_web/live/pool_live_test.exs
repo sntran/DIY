@@ -79,10 +79,16 @@ defmodule DIYWeb.PoolLiveTest do
     assert has_element?(view, "#add-search input[type=search]")
     assert has_element?(view, "#add-fridge")
     refute has_element?(view, "#add-solar_panels")
+    # The items of a kitchen come first. The other items follow.
+    assert has_element?(view, "#add-usual #add-fridge")
+    refute has_element?(view, "#add-usual #add-pool")
+    assert has_element?(view, "#add-sheet h3", "More items")
+    assert has_element?(view, "#add-pool")
 
     view |> form("#add-search", %{"q" => "Tesla"}) |> render_change()
     assert has_element?(view, "#add-ev")
     refute has_element?(view, "#add-fridge")
+    refute has_element?(view, "#add-usual")
     refute has_element?(view, "#add-elsewhere")
 
     # A spa goes in the kitchen: a pool, its pump, its heater and a hot

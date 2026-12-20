@@ -80,7 +80,7 @@ defmodule DIYWeb.VanStageLiveTest do
     refute has_element?(view, "#item-sheet")
     assert has_element?(view, "#item-stage-title", "12 V fridge")
     assert has_element?(view, "#item-stage .stage-note", "In Galley, in the van")
-    assert has_element?(view, "#item-stage a.stage-back[href='/van?id=#{van}']", "Put it back")
+    assert has_element?(view, "#item-stage a.stage-back[href='/van?id=#{van}']", "Done")
 
     %{start: {sx, sy, sw, sh}} = Stage.frames("van_fridge", :van)
     start = Enum.map_join([sx, sy, sw, sh], " ", &format/1)

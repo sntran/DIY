@@ -142,7 +142,7 @@ defmodule DIYWeb.HomeLive do
      |> assign(:item_said, if(item == socket.assigns[:item], do: socket.assigns[:item_said]))
      |> assign(:item, item)
      # The error of a ZIP code is for the page that showed it.
-     |> assign(zip_error: nil, zip_text: nil)
+     |> assign(zip_error: nil, zip_text: nil, preset_picks: %{})
      |> item_frames()
      |> assign(:add, if(sheets?, do: params["add"]))
      # A new sheet Add starts with no search.
@@ -343,6 +343,12 @@ defmodule DIYWeb.HomeLive do
            gettext("Choose one of each: the size, the age, the floors and the heat.")
          )}
     end
+  end
+
+  # A choice on the form of the preset: the picture of the house changes at
+  # once (`DIYWeb.Start.preset/1`). The page keeps only the known values.
+  def handle_event("preset_pick", %{"preset" => preset}, socket) when is_map(preset) do
+    {:noreply, assign(socket, :preset_picks, DIYWeb.Start.picks(preset))}
   end
 
   def handle_event("hint", %{"hint" => hint}, socket) do
@@ -2019,7 +2025,7 @@ defmodule DIYWeb.HomeLive do
           <% is_nil(@build.zip) -> %>
             <DIYWeb.Start.zip build={@build} error={@zip_error} typed={@zip_text} />
           <% is_nil(@build.house) -> %>
-            <DIYWeb.Start.preset build={@build} />
+            <DIYWeb.Start.preset build={@build} picks={@preset_picks} />
           <% @live_action == :inside -> %>
             <div lang="en" class="contents">
               <DIYWeb.Inside.inside

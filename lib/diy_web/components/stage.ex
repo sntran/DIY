@@ -268,7 +268,7 @@ defmodule DIYWeb.Stage do
   @doc """
   The stage of an item: the frames of its model, its tags, and its panel.
   It is a modal dialog. The Escape key, a tap next to the panel and the
-  key Put it back put the item back.
+  key Done put the item back.
   """
   def stage(assigns) do
     params = Map.new(Catalog.kind(assigns.type).params, &{&1.key, &1.label})
@@ -333,7 +333,7 @@ defmodule DIYWeb.Stage do
                 <h2 id={"#{@id}-title"} class="stage-title" tabindex="-1">{@title}</h2>
                 <p :if={@note} class="stage-note">{@note}</p>
               </div>
-              <.link patch={@close} class="stage-btn stage-back" data-close>Put it back</.link>
+              <.link patch={@close} class="stage-btn stage-back" data-close>Done</.link>
             </header>
             {render_slot(@inner_block)}
           </div>

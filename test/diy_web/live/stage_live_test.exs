@@ -107,7 +107,7 @@ defmodule DIYWeb.StageLiveTest do
     assert has_element?(
              view,
              "#item-stage a.stage-back[data-close][href='/inside']",
-             "Put it back"
+             "Done"
            )
   end
 

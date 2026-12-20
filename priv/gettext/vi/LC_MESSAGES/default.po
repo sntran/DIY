@@ -11,7 +11,7 @@ msgstr ""
 "Language: vi\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: lib/diy_web/components/start.ex:186
+#: lib/diy_web/components/start.ex:221
 #, elixir-autogen, elixir-format
 msgid "%{size} · %{area} sq ft"
 msgstr "%{size} · %{area} ft²"
@@ -41,7 +41,7 @@ msgstr "Lò sưởi dùng gas, máy nước nóng dùng gas và bếp gas."
 msgid "A house I'm planning"
 msgstr "Ngôi nhà tôi đang lên kế hoạch"
 
-#: lib/diy_web/components/start.ex:148
+#: lib/diy_web/components/start.ex:172
 #, elixir-autogen, elixir-format
 msgid "A house like mine"
 msgstr "Một ngôi nhà giống nhà tôi"
@@ -91,7 +91,7 @@ msgstr "Tạo mô hình ngôi nhà của bạn. Xem ngay hóa đơn tiền đi�
 msgid "Change"
 msgstr "Thay đổi"
 
-#: lib/diy_web/components/start.ex:150
+#: lib/diy_web/components/start.ex:174
 #, elixir-autogen, elixir-format
 msgid "Choose the house that is most like yours. You can change each number later."
 msgstr "Chọn ngôi nhà giống nhà bạn nhất. Bạn có thể thay đổi từng con số sau."
@@ -107,7 +107,7 @@ msgid "Find your next small step"
 msgstr "Tìm bước nhỏ tiếp theo của bạn"
 
 #: lib/diy_web/components/settings.ex:179
-#: lib/diy_web/components/start.ex:216
+#: lib/diy_web/components/start.ex:252
 #, elixir-autogen, elixir-format
 msgid "Floors"
 msgstr "Số tầng"
@@ -122,13 +122,13 @@ msgstr "Từ (giờ)"
 msgid "Gas"
 msgstr "Gas"
 
-#: lib/diy_web/components/start.ex:143
+#: lib/diy_web/components/start.ex:167
 #, elixir-autogen, elixir-format
 msgid "Give the size of the lot, if you know it. Then start from a house like the one that you plan, or from nothing."
 msgstr "Nhập diện tích lô đất, nếu bạn biết. Sau đó bắt đầu từ một ngôi nhà giống ngôi nhà bạn đang lên kế hoạch, hoặc từ đầu."
 
 #: lib/diy_web/components/settings.ex:187
-#: lib/diy_web/components/start.ex:237
+#: lib/diy_web/components/start.ex:274
 #, elixir-autogen, elixir-format
 msgid "Heat"
 msgstr "Sưởi ấm"
@@ -219,7 +219,7 @@ msgstr "Chưa lưu"
 msgid "Now: %{price} for each kWh, %{source}."
 msgstr "Hiện tại: %{price} mỗi kWh, %{source}."
 
-#: lib/diy_web/components/start.ex:167
+#: lib/diy_web/components/start.ex:201
 #, elixir-autogen, elixir-format
 msgid "One acre is 43,560 square feet."
 msgstr "Một mẫu Anh (acre) là 43,560 ft²."
@@ -275,7 +275,7 @@ msgstr "Lưu ngôi nhà"
 msgid "Saved on this device"
 msgstr "Đã lưu trên thiết bị này"
 
-#: lib/diy_web/components/start.ex:270
+#: lib/diy_web/components/start.ex:308
 #, elixir-autogen, elixir-format
 msgid "See my house"
 msgstr "Xem nhà của tôi"
@@ -302,12 +302,12 @@ msgstr "Nhỏ"
 msgid "Start again"
 msgstr "Bắt đầu lại"
 
-#: lib/diy_web/components/start.ex:269
+#: lib/diy_web/components/start.ex:307
 #, elixir-autogen, elixir-format
 msgid "Start from a house like this"
 msgstr "Bắt đầu từ nhà mẫu này"
 
-#: lib/diy_web/components/start.ex:280
+#: lib/diy_web/components/start.ex:318
 #, elixir-autogen, elixir-format
 msgid "Start from nothing"
 msgstr "Bắt đầu từ đầu"
@@ -317,7 +317,7 @@ msgstr "Bắt đầu từ đầu"
 msgid "Step 1 of 2"
 msgstr "Bước 1/2"
 
-#: lib/diy_web/components/start.ex:139
+#: lib/diy_web/components/start.ex:163
 #, elixir-autogen, elixir-format
 msgid "Step 2 of 2"
 msgstr "Bước 2/2"
@@ -342,7 +342,7 @@ msgstr "Kiểu sưởi ở đây chỉ dùng cho nhà mẫu. Các thiết bị t
 msgid "The house"
 msgstr "Ngôi nhà"
 
-#: lib/diy_web/components/start.ex:141
+#: lib/diy_web/components/start.ex:165
 #, elixir-autogen, elixir-format
 msgid "The lot and the house"
 msgstr "Lô đất và ngôi nhà"
@@ -362,17 +362,17 @@ msgstr "Địa điểm"
 msgid "The price of power"
 msgstr "Giá điện"
 
-#: lib/diy_web/components/start.ex:171
+#: lib/diy_web/components/start.ex:205
 #, elixir-autogen, elixir-format
 msgid "The size of the house"
 msgstr "Diện tích ngôi nhà"
 
-#: lib/diy_web/components/start.ex:157
+#: lib/diy_web/components/start.ex:191
 #, elixir-autogen, elixir-format
 msgid "The size of the lot (square feet)"
 msgstr "Diện tích lô đất (ft²)"
 
-#: lib/diy_web/components/start.ex:195
+#: lib/diy_web/components/start.ex:230
 #, elixir-autogen, elixir-format
 msgid "The year that the house was built"
 msgstr "Năm xây nhà"
@@ -459,37 +459,37 @@ msgstr "giá do bạn nhập"
 msgid "A different tab changed this build. This page shows that build now."
 msgstr "Một thẻ khác đã thay đổi mô hình này. Trang này hiện đang hiển thị mô hình đó."
 
-#: lib/diy_web/live/home_live.ex:1407
+#: lib/diy_web/live/home_live.ex:1413
 #, elixir-autogen, elixir-format
 msgid "A room or a zone cannot go over a different one."
 msgstr "Một phòng hoặc một khu vực không thể chồng lên phòng khác."
 
-#: lib/diy_web/live/home_live.ex:1405
+#: lib/diy_web/live/home_live.ex:1411
 #, elixir-autogen, elixir-format
 msgid "A wall of a room is from 2 to 200 feet long, and a room stays near the house."
 msgstr "Mỗi bức tường của phòng dài từ 2 đến 200 feet, và phòng phải ở gần ngôi nhà."
 
-#: lib/diy_web/live/home_live.ex:1410
+#: lib/diy_web/live/home_live.ex:1416
 #, elixir-autogen, elixir-format
 msgid "A zone stays in the van."
 msgstr "Khu vực phải ở trong xe van."
 
-#: lib/diy_web/live/home_live.ex:1546
+#: lib/diy_web/live/home_live.ex:1552
 #, elixir-autogen, elixir-format
 msgid "Choose a floor of the house."
 msgstr "Chọn một tầng của ngôi nhà."
 
-#: lib/diy_web/live/home_live.ex:1548
+#: lib/diy_web/live/home_live.ex:1554
 #, elixir-autogen, elixir-format
 msgid "Choose a house first."
 msgstr "Hãy chọn một ngôi nhà trước."
 
-#: lib/diy_web/live/home_live.ex:1547
+#: lib/diy_web/live/home_live.ex:1553
 #, elixir-autogen, elixir-format
 msgid "Choose a place: inside, outside or the roof."
 msgstr "Chọn một vị trí: bên trong, bên ngoài hoặc trên mái."
 
-#: lib/diy_web/live/home_live.ex:1543
+#: lib/diy_web/live/home_live.ex:1549
 #, elixir-autogen, elixir-format
 msgid "Choose how you use the batteries."
 msgstr "Chọn cách bạn dùng pin."
@@ -504,32 +504,32 @@ msgstr "Chọn một mục cho mỗi phần: diện tích, tuổi nhà, số t�
 msgid "Close"
 msgstr "Đóng"
 
-#: lib/diy_web/live/home_live.ex:1542
+#: lib/diy_web/live/home_live.ex:1548
 #, elixir-autogen, elixir-format
 msgid "Give a part from 0 to 100%."
 msgstr "Nhập một phần từ 0 đến 100%."
 
-#: lib/diy_web/live/home_live.ex:1538
+#: lib/diy_web/live/home_live.ex:1544
 #, elixir-autogen, elixir-format
 msgid "Give an hour from 0 to 23."
 msgstr "Nhập một giờ từ 0 đến 23."
 
-#: lib/diy_web/live/home_live.ex:1349
+#: lib/diy_web/live/home_live.ex:1355
 #, elixir-autogen, elixir-format
 msgid "Give each number of the plan in the limits: dollars, cents or kWh."
 msgstr "Nhập mỗi con số của gói điện trong giới hạn: đô la, xu hoặc kWh."
 
-#: lib/diy_web/live/home_live.ex:1012
+#: lib/diy_web/live/home_live.ex:1018
 #, elixir-autogen, elixir-format
 msgid "Give numbers in the limits of each field."
 msgstr "Nhập các con số trong giới hạn của mỗi ô."
 
-#: lib/diy_web/live/home_live.ex:1343
+#: lib/diy_web/live/home_live.ex:1349
 #, elixir-autogen, elixir-format
 msgid "Give the delivery charges of your utility: its EFL gives them."
 msgstr "Nhập phí phân phối của công ty điện: EFL của gói có ghi các phí này."
 
-#: lib/diy_web/live/home_live.ex:1346
+#: lib/diy_web/live/home_live.ex:1352
 #, elixir-autogen, elixir-format
 msgid "Give the kWh of the minimum usage fee: the fee is for a month under that kWh."
 msgstr "Nhập số kWh của phí dùng tối thiểu: phí này áp dụng cho tháng dùng ít hơn số kWh đó."
@@ -539,67 +539,67 @@ msgstr "Nhập số kWh của phí dùng tối thiểu: phí này áp dụng cho
 msgid "Give the lot in square feet, from 100 to 100,000,000, or leave it empty."
 msgstr "Nhập diện tích lô đất theo feet vuông, từ 100 đến 100,000,000, hoặc để trống."
 
-#: lib/diy_web/live/home_live.ex:1340
+#: lib/diy_web/live/home_live.ex:1346
 #, elixir-autogen, elixir-format
 msgid "Give the plan a name."
 msgstr "Đặt tên cho gói điện."
 
-#: lib/diy_web/live/home_live.ex:1535
+#: lib/diy_web/live/home_live.ex:1541
 #, elixir-autogen, elixir-format
 msgid "Give the price at night in cents, from 0 to 200, or leave it empty."
 msgstr "Nhập giá ban đêm theo xu, từ 0 đến 200, hoặc để trống."
 
-#: lib/diy_web/live/home_live.ex:926
+#: lib/diy_web/live/home_live.ex:932
 #, elixir-autogen, elixir-format
 msgid "Give the price in cents for one kWh, for example 14.5."
 msgstr "Nhập giá theo xu cho mỗi kWh, ví dụ 14.5."
 
-#: lib/diy_web/live/home_live.ex:1541
+#: lib/diy_web/live/home_live.ex:1547
 #, elixir-autogen, elixir-format
 msgid "Give the price in cents, from 0 to 200."
 msgstr "Nhập giá theo xu, từ 0 đến 200."
 
-#: lib/diy_web/live/home_live.ex:1545
+#: lib/diy_web/live/home_live.ex:1551
 #, elixir-autogen, elixir-format
 msgid "Give the room a name."
 msgstr "Đặt tên cho phòng."
 
-#: lib/diy_web/live/home_live.ex:988
+#: lib/diy_web/live/home_live.ex:994
 #, elixir-autogen, elixir-format
 msgid "Give the total of the bill in dollars and its kWh, for example 150 and 1,100."
 msgstr "Nhập tổng tiền hóa đơn theo đô la và số kWh, ví dụ 150 và 1,100."
 
-#: lib/diy_web/live/home_live.ex:1008
+#: lib/diy_web/live/home_live.ex:1014
 #, elixir-autogen, elixir-format
 msgid "Remove the rooms of the top floor first."
 msgstr "Hãy xóa các phòng ở tầng trên cùng trước."
 
-#: lib/diy_web/live/home_live.ex:1310
+#: lib/diy_web/live/home_live.ex:1316
 #, elixir-autogen, elixir-format
 msgid "The app cannot keep this plan. A number of the plan is not in the range that the app accepts."
 msgstr "Ứng dụng không thể lưu gói điện này. Một con số của gói nằm ngoài khoảng mà ứng dụng chấp nhận."
 
-#: lib/diy_web/live/home_live.ex:1108
+#: lib/diy_web/live/home_live.ex:1114
 #, elixir-autogen, elixir-format
 msgid "The app cannot read the text of this file."
 msgstr "Ứng dụng không đọc được nội dung của tệp này."
 
-#: lib/diy_web/live/home_live.ex:542
+#: lib/diy_web/live/home_live.ex:548
 #, elixir-autogen, elixir-format
 msgid "The app cannot read the usage of this file."
 msgstr "Ứng dụng không đọc được mức tiêu thụ trong tệp này."
 
-#: lib/diy_web/live/home_live.ex:1102
+#: lib/diy_web/live/home_live.ex:1108
 #, elixir-autogen, elixir-format
 msgid "The app cannot read this EFL: it has no average prices."
 msgstr "Ứng dụng không đọc được EFL này: nó không có giá trung bình."
 
-#: lib/diy_web/live/home_live.ex:1117
+#: lib/diy_web/live/home_live.ex:1123
 #, elixir-autogen, elixir-format
 msgid "The app cannot read this file. Open the PDF of an EFL."
 msgstr "Ứng dụng không đọc được tệp này. Hãy mở tệp PDF của một EFL."
 
-#: lib/diy_web/live/home_live.ex:967
+#: lib/diy_web/live/home_live.ex:973
 #, elixir-autogen, elixir-format
 msgid "The app now uses the price of your bill: %{price} for each kWh."
 msgstr "Ứng dụng hiện dùng giá trong hóa đơn của bạn: %{price} cho mỗi kWh."
@@ -614,12 +614,12 @@ msgstr "Mô hình quá lớn cho thiết bị này. Hãy xóa bớt một số t
 msgid "The build on this device comes from a newer version of the app. Load the page again."
 msgstr "Mô hình trên thiết bị này đến từ phiên bản mới hơn của ứng dụng. Hãy tải lại trang."
 
-#: lib/diy_web/live/home_live.ex:1496
+#: lib/diy_web/live/home_live.ex:1502
 #, elixir-autogen, elixir-format
 msgid "The file is not a build of this app."
 msgstr "Tệp này không phải là mô hình của ứng dụng này."
 
-#: lib/diy_web/live/home_live.ex:1540
+#: lib/diy_web/live/home_live.ex:1546
 #, elixir-autogen, elixir-format
 msgid "The night must start and end at different hours."
 msgstr "Ban đêm phải bắt đầu và kết thúc ở hai giờ khác nhau."
@@ -629,54 +629,54 @@ msgstr "Ban đêm phải bắt đầu và kết thúc ở hai giờ khác nhau."
 msgid "The page cannot read the build on this device. It starts a new build, and keeps a copy of the old one."
 msgstr "Trang không đọc được mô hình trên thiết bị này. Trang bắt đầu một mô hình mới và giữ một bản sao của mô hình cũ."
 
-#: lib/diy_web/live/home_live.ex:565
+#: lib/diy_web/live/home_live.ex:571
 #, elixir-autogen, elixir-format
 msgid "The page has 1 month of your usage from Home Assistant."
 msgid_plural "The page has %{count} months of your usage from Home Assistant."
 msgstr[0] "Trang có %{count} tháng tiêu thụ của bạn từ Home Assistant."
 
-#: lib/diy_web/live/home_live.ex:533
+#: lib/diy_web/live/home_live.ex:539
 #, elixir-autogen, elixir-format
 msgid "The page has 1 month of your usage. The file stayed on this device."
 msgid_plural "The page has %{count} months of your usage. The file stayed on this device."
 msgstr[0] "Trang có %{count} tháng tiêu thụ của bạn. Tệp vẫn chỉ ở trên thiết bị này."
 
-#: lib/diy_web/live/home_live.ex:2012
+#: lib/diy_web/live/home_live.ex:2018
 #, elixir-autogen, elixir-format
 msgid "The page reads your build from this device."
 msgstr "Trang đang đọc mô hình của bạn từ thiết bị này."
 
-#: lib/diy_web/live/home_live.ex:1493
+#: lib/diy_web/live/home_live.ex:1499
 #, elixir-autogen, elixir-format
 msgid "The page shows the build of the file now."
 msgstr "Trang hiện đang hiển thị mô hình từ tệp."
 
-#: lib/diy_web/live/home_live.ex:1037
+#: lib/diy_web/live/home_live.ex:1043
 #, elixir-autogen, elixir-format
 msgid "The planned items are part of your house now."
 msgstr "Các thiết bị dự kiến giờ là một phần của ngôi nhà."
 
-#: lib/diy_web/live/home_live.ex:665
+#: lib/diy_web/live/home_live.ex:671
 #, elixir-autogen, elixir-format
 msgid "The power station is at home now."
 msgstr "Trạm sạc dự phòng giờ đã ở nhà."
 
-#: lib/diy_web/live/home_live.ex:1299
+#: lib/diy_web/live/home_live.ex:1305
 #, elixir-autogen, elixir-format
 msgid "The worksheet has %{plan} now."
 msgstr "Bảng tính giờ đã có %{plan}."
 
-#: lib/diy_web/live/home_live.ex:1303
+#: lib/diy_web/live/home_live.ex:1309
 #, elixir-autogen, elixir-format
 msgid "The worksheet has 10 plans. Remove a plan first."
 msgstr "Bảng tính có 10 gói điện. Hãy xóa một gói trước."
 
-#: lib/diy_web/live/home_live.ex:976
+#: lib/diy_web/live/home_live.ex:982
 #, elixir-autogen, elixir-format
 msgid "These numbers give %{price} for each kWh. Check the total and the kWh of the bill."
 msgstr "Các con số này cho ra %{price} mỗi kWh. Hãy kiểm tra tổng tiền và số kWh của hóa đơn."
 
-#: lib/diy_web/live/home_live.ex:1997
+#: lib/diy_web/live/home_live.ex:2003
 #, elixir-autogen, elixir-format
 msgid "This app needs JavaScript. Turn on JavaScript in the browser."
 msgstr "Ứng dụng này cần JavaScript. Hãy bật JavaScript trong trình duyệt."
@@ -686,12 +686,12 @@ msgstr "Ứng dụng này cần JavaScript. Hãy bật JavaScript trong trình d
 msgid "This device did not save the build: %{error}"
 msgstr "Thiết bị này chưa lưu được mô hình: %{error}"
 
-#: lib/diy_web/live/home_live.ex:1408
+#: lib/diy_web/live/home_live.ex:1414
 #, elixir-autogen, elixir-format
 msgid "This item cannot go in that room."
 msgstr "Thiết bị này không thể đặt trong phòng đó."
 
-#: lib/diy_web/live/home_live.ex:1417
+#: lib/diy_web/live/home_live.ex:1423
 #, elixir-autogen, elixir-format
 msgid "This item or this room is not on the plan now."
 msgstr "Thiết bị hoặc phòng này hiện không còn trên mặt bằng."
@@ -936,7 +936,7 @@ msgstr "Liên kết không đầy đủ, hoặc thuộc một phiên bản khác
 msgid "The link shows your house and its numbers to a different person. The link carries the house: the app keeps no copy of it."
 msgstr "Liên kết cho người khác thấy nhà của bạn và các con số của nó. Liên kết mang theo ngôi nhà: ứng dụng không giữ bản sao nào."
 
-#: lib/diy_web/live/home_live.ex:1245
+#: lib/diy_web/live/home_live.ex:1251
 #, elixir-autogen, elixir-format
 msgid "This house is your house now. Change it to your own house."
 msgstr "Ngôi nhà này giờ là nhà của bạn. Hãy sửa nó cho giống nhà của bạn."
@@ -1107,32 +1107,32 @@ msgstr "Liên kết cho người khác thấy nhà của bạn và các con số
 msgid "The app cannot open short links now. Try again later."
 msgstr "Ứng dụng không thể mở liên kết ngắn lúc này. Hãy thử lại sau."
 
-#: lib/diy_web/live/home_live.ex:1329
+#: lib/diy_web/live/home_live.ex:1335
 #, elixir-autogen, elixir-format
 msgid "The worksheet has 10 plans. Some plans of the link are not in it. Remove a plan first."
 msgstr "Bảng tính có 10 gói điện. Một số gói điện trong liên kết chưa có trong bảng. Hãy xóa một gói trước."
 
-#: lib/diy_web/live/home_live.ex:1325
+#: lib/diy_web/live/home_live.ex:1331
 #, elixir-autogen, elixir-format
 msgid "The worksheet has the plans of the link now."
 msgstr "Bảng tính giờ đã có các gói điện trong liên kết."
 
-#: lib/diy_web/live/home_live.ex:1324
+#: lib/diy_web/live/home_live.ex:1330
 #, elixir-autogen, elixir-format
 msgid "The worksheet has these plans already."
 msgstr "Bảng tính đã có các gói điện này."
 
-#: lib/diy_web/live/home_live.ex:1266
+#: lib/diy_web/live/home_live.ex:1272
 #, elixir-autogen, elixir-format
 msgid "These plans are for Texas, in an area with retail choice. The house on this device is not in such an area."
 msgstr "Các gói điện này dành cho Texas, ở khu vực được chọn nhà cung cấp điện. Ngôi nhà trên thiết bị này không ở khu vực như vậy."
 
-#: lib/diy_web/live/home_live.ex:1413
+#: lib/diy_web/live/home_live.ex:1419
 #, elixir-autogen, elixir-format
 msgid "The cab, the engine bay and the roof of the van stay where they are."
 msgstr "Cabin, khoang động cơ và mái của xe van giữ nguyên vị trí."
 
-#: lib/diy_web/live/home_live.ex:1409
+#: lib/diy_web/live/home_live.ex:1415
 #, elixir-autogen, elixir-format
 msgid "An item cannot stand in front of a door."
 msgstr "Một món đồ không thể đặt chắn trước cửa."

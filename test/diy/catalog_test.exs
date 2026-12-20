@@ -65,6 +65,21 @@ defmodule DIY.CatalogTest do
     assert Enum.any?(Catalog.kinds_for(:roof), &(&1.type == "other"))
   end
 
+  test "the kinds that are usual in a room, from its name" do
+    kitchen = %{name: "Kitchen", level: "f1", place: :indoor}
+    assert [%{type: "fridge"}, %{type: "range"} | _] = Catalog.usual(kitchen)
+    # Each usual kind can go in the room: the attic has no water heater.
+    attic = %{name: "Attic", level: "roof", place: :indoor}
+    assert Enum.map(Catalog.usual(attic), & &1.type) == ~w(furnace heat_strips dehumidifier)
+
+    assert [%{type: "ac"}, %{type: "smart_meter"} | _] =
+             Catalog.usual(%{name: "Front yard", level: "outside", place: :outdoor})
+
+    # A name with no known part, and a zone of a van, have none.
+    assert Catalog.usual(%{name: "Studio", level: "f1", place: :indoor}) == []
+    assert Catalog.usual(%{name: "Roof of the van", level: "van", place: :van_roof}) == []
+  end
+
   test "the months of a season" do
     assert Catalog.season_months("summer") == [5, 6, 7, 8, 9]
     assert Catalog.season_months("winter") == [12, 1, 2]

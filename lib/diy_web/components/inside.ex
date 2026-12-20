@@ -155,7 +155,7 @@ defmodule DIYWeb.Inside do
       <div :if={"plan" not in @build.hints} id="plan-hint" class="alert alert-info text-sm">
         <.icon name="hero-hand-raised" class="size-6" />
         <span>
-          Drag an item to move it. Tap an item to open it. Tap a room to change it. Pinch or use the buttons to zoom.
+          Tap a room or an item to open it. Drag an item to move it.
         </span>
         <button type="button" phx-click="hint" phx-value-hint="plan" class="btn btn-sm">OK</button>
       </div>
@@ -1101,16 +1101,26 @@ defmodule DIYWeb.Inside do
         do: Solar.notes(assigns.build, assigns.item),
         else: []
 
+    fields = Enum.filter(kind.params, &shown?(&1, assigns.item, van or in_van))
+
+    # A camper van shows its model first. Its numbers show on a tap.
+    {main, van_numbers} =
+      if assigns.item.type == "camper_van",
+        do: Enum.split_with(fields, &(&1.key == "model")),
+        else: {fields, []}
+
     assigns =
       assign(assigns,
         no_use: Estimate.no_use(),
+        main: main,
+        van_numbers: van_numbers,
         kind: kind,
         room: room,
         rooms: rooms,
         in_van: in_van,
         on_van_page: assigns.van != nil,
         features: features,
-        fields: Enum.filter(kind.params, &shown?(&1, assigns.item, van or in_van)),
+        fields: fields,
         spots: MapSet.new(assigns.frames.spots, & &1.key),
         gas: Prices.gas(assigns.build),
         solar: solar,
@@ -1405,13 +1415,32 @@ defmodule DIYWeb.Inside do
         >
           <input type="hidden" name="item_id" value={@item.id} />
           <.field
-            :for={param <- @fields}
+            :for={param <- @main}
             item={@item}
             param={param}
             value={@item.params[param.key]}
             error={@error == param.key}
             spot={MapSet.member?(@spots, param.key)}
           />
+          <%!-- The numbers of a van are many: they show when the person asks
+          for them, on the page of the van, or with an error. --%>
+          <details
+            :if={@van_numbers != []}
+            id="van-numbers-more"
+            open={@on_van_page or Enum.any?(@van_numbers, &(&1.key == @error))}
+          >
+            <summary class="stage-btn">The numbers of the van</summary>
+            <div class="stage-fields pt-4">
+              <.field
+                :for={param <- @van_numbers}
+                item={@item}
+                param={param}
+                value={@item.params[param.key]}
+                error={@error == param.key}
+                spot={MapSet.member?(@spots, param.key)}
+              />
+            </div>
+          </details>
         </form>
         <button
           :if={@item.type in ~w(camper_van power_station) and @item.params["model"] != "other"}
@@ -2299,9 +2328,13 @@ defmodule DIYWeb.Inside do
     # "Other" takes any name and power: it always shows.
     other = Enum.filter(fits, &(&1.type == "other" and &1 not in matched))
 
+    # With no search, the kinds that are usual in the room come first.
+    usual = if search?, do: [], else: Catalog.usual(assigns.room)
+
     assigns =
       assign(assigns,
-        kinds: matched ++ other,
+        usual: usual,
+        kinds: Enum.reject(matched, &(&1 in usual)) ++ other,
         others: others,
         none: search? and matched == [] and others == [],
         count: if(search?, do: count_text(length(matched), length(others)))
@@ -2323,18 +2356,15 @@ defmodule DIYWeb.Inside do
           />
         </label>
       </form>
+      <ul :if={@usual != []} id="add-usual" class="grid grid-cols-2 gap-2">
+        <li :for={kind <- @usual}>
+          <.add_kind kind={kind} room={@room} />
+        </li>
+      </ul>
+      <h3 :if={@usual != []} class="text-sm font-semibold pt-2">More items</h3>
       <ul class="grid grid-cols-2 gap-2">
         <li :for={kind <- @kinds}>
-          <button
-            type="button"
-            id={"add-#{kind.type}"}
-            phx-click="add_item"
-            phx-value-room={@room.id}
-            phx-value-type={kind.type}
-            class="btn btn-block justify-start h-auto py-2 text-left"
-          >
-            <Icon.item type={kind.type} class="size-8" /> {kind.name}
-          </button>
+          <.add_kind kind={kind} room={@room} />
         </li>
       </ul>
       <p :if={@none} id="add-none" class="text-sm opacity-70">
@@ -2351,6 +2381,25 @@ defmodule DIYWeb.Inside do
         </ul>
       </div>
     </.sheet>
+    """
+  end
+
+  attr :kind, :map, required: true
+  attr :room, :map, required: true
+
+  # The button of a kind of item in the sheet: a tap adds it to the room.
+  defp add_kind(assigns) do
+    ~H"""
+    <button
+      type="button"
+      id={"add-#{@kind.type}"}
+      phx-click="add_item"
+      phx-value-room={@room.id}
+      phx-value-type={@kind.type}
+      class="btn btn-block justify-start h-auto py-2 text-left"
+    >
+      <Icon.item type={@kind.type} class="size-8" /> {@kind.name}
+    </button>
     """
   end
 
