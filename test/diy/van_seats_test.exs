@@ -93,6 +93,30 @@ defmodule DIY.VanSeatsTest do
     assert {"out", "Out of the van"} in choices
   end
 
+  test "the rows of the seats in a plan of the planner" do
+    plan = %{
+      "seats" => %{
+        "b3" => %{"row" => 3},
+        "b36" => %{"row" => nil},
+        "cap" => %{"row" => 2},
+        "b31l" => %{"row" => 4},
+        "b31r" => %{"row" => 9},
+        "sofa" => %{"row" => 2},
+        "b99" => "text"
+      }
+    }
+
+    assert VanSeats.plan_values(plan) == %{
+             "seat_bench3" => "3",
+             "seat_bench36" => "out",
+             "seat_single" => "2",
+             "seat_bench31d" => "4"
+           }
+
+    assert VanSeats.plan_values(%{"seats" => "text"}) == %{}
+    assert VanSeats.plan_values(%{}) == %{}
+  end
+
   test "a van of a different model has no seats in the back" do
     van = van(%{}, "transit_148")
     refute VanSeats.passenger?(van)

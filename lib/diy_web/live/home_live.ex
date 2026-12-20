@@ -58,7 +58,6 @@ defmodule DIYWeb.HomeLive do
     Share,
     Usage,
     Van,
-    VanSeats,
     Weather
   }
 
@@ -677,33 +676,9 @@ defmodule DIYWeb.HomeLive do
     end
   end
 
-  # The seats of a passenger van: a layout, or the row of one seat
-  # (`DIY.VanSeats`). A row with no room for the seat does not change.
-  def handle_event("van_layout", %{"van" => id, "count" => count}, socket) do
-    case List.keyfind(VanSeats.layouts(), parse_int(count), 0) do
-      {_count, rows} ->
-        with_build(
-          socket,
-          Build.update_item(socket.assigns.build, id, VanSeats.layout_values(rows))
-        )
-
-      nil ->
-        {:noreply, socket}
-    end
-  end
-
-  def handle_event("van_seat", %{"van" => id, "seat" => key, "row" => row}, socket) do
-    with {:ok, van} <- Build.item(socket.assigns.build, id),
-         %{} = seat <- Enum.find(VanSeats.seats(), &(&1.key == key)),
-         true <- VanSeats.fits?(van, key, row) do
-      with_build(
-        socket,
-        Build.update_item(socket.assigns.build, id, %{VanSeats.param(seat) => row})
-      )
-    else
-      _ -> {:noreply, socket}
-    end
-  end
+  # A change in the planner of the Ford Transit (the hook VanPlanner).
+  def handle_event("van_plan", %{"van" => id, "plan" => plan}, socket),
+    do: with_build(socket, Build.put_van_plan(socket.assigns.build, id, plan))
 
   def handle_event("use_model", %{"id" => id}, socket) do
     case Build.use_model(socket.assigns.build, id) do

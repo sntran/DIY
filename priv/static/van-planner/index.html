@@ -1,0 +1,1620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base target="_blank">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transit van planner</title>
+<style>
+/* VOICE: an upfitter's shop sheet — exact, calm, numbers you can trust.
+   IDEA: the floor-plan drawing an upfitter pins to the wall, with the seats as cut-outs you move.
+   PICTURE: the van from above, seats on their rows; World's 3D van beside it on a tab.
+   COLOUR and TYPE: van-blue body, graphite floor, light seat cut-outs, one safety-orange accent; Barlow / Barlow Condensed.
+   LAYOUT: drawing first and large, tool bar on top of it, numbers and the seats out of the van at the side. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c141c);--ink:light-dark(#0e1c2b,#e6edf3);--mute:light-dark(#52606e,#9aabbb);--line:light-dark(#d5dce3,#24323f);--panel:light-dark(#f3f6f8,#121e29);--body:light-dark(#163f6b,#1d4d80);--hood:light-dark(#1e5288,#275f99);--floor:light-dark(#2a3138,#1a2128);--seat:light-dark(#e9eef3,#d9e1e9);--back:light-dark(#b7c3cf,#9fb0c0);--front:light-dark(#cfd8e1,#bccad6);--acc:#ff6a13;--ok:light-dark(#11734b,#5fd49e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html.embed body{background:transparent}
+html.embed .tool{background:transparent}
+html.embed #layoutdata{display:none}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(30px,4.4vw,46px);text-wrap:balance}h2{font-size:20px;margin-bottom:8px}
+header{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:end;justify-content:space-between;padding:22px max(4vw,16px) 14px;border-bottom:1px solid var(--line)}
+header p{margin:6px 0 0;color:var(--mute)}
+.count{display:flex;align-items:baseline;gap:10px}.count .big{font-size:clamp(44px,6vw,64px);color:var(--acc)}.count span{color:var(--mute)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;padding:18px max(4vw,16px) 40px;max-width:1400px;margin:0 auto}
+@media(max-width:960px){main{grid-template-columns:minmax(0,1fr)}}
+.tabs,.seg,.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--mute)}button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+.tool{position:sticky;top:0;z-index:3;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line);margin-bottom:10px;min-height:66px}
+.seg{display:flex;gap:4px}@media(max-width:600px){.tool button{padding:0 10px}.tool b{flex-basis:100%}}
+.tool .hint{color:var(--mute)}.tool b{margin-right:6px}
+.fig{position:relative;border-radius:14px;background:var(--panel);overflow:hidden}
+#plan{display:block;width:100%;height:auto;touch-action:pan-y}
+#plan .piece{cursor:grab;touch-action:none}#plan .piece.drag{cursor:grabbing}
+.fig3d{height:min(68vh,520px);min-height:320px}.fig3d canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.status{position:absolute;inset:auto 12px 12px 12px;color:var(--mute);font-size:14px}
+.roof3d{position:absolute;top:10px;left:10px;z-index:2;display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:12px;background:var(--bg);box-shadow:0 1px 4px #0003;font-size:14px;font-weight:600}
+.note{color:var(--mute);font-size:14px;margin:10px 0 0}
+.wgrid{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center}.wgrid>span:nth-child(odd){color:var(--mute);font-size:14px}.chip{min-height:40px;padding:0 10px;font-size:14px}
+aside{display:grid;gap:18px;align-content:start}
+.card{background:var(--panel);border-radius:14px;padding:16px}
+dl{margin:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px}dt{color:var(--mute)}dd{margin:0;text-align:right;font-weight:600;white-space:nowrap}
+.warn{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:6px}.warn li{border-left:4px solid var(--acc);padding:4px 10px;background:var(--bg);border-radius:4px}
+.warn li.good{border-color:var(--ok)}
+.vopts{display:grid;gap:8px}.vopts .row{justify-content:space-between}.vopts span{font-weight:600}.vopts .grp{display:inline-flex;gap:4px;align-items:center}.vopts .hint{color:var(--mute);font-weight:400}.vopts label{font-weight:600}.vopts input[type=number]{font:inherit;font-weight:600;width:76px;min-height:44px;padding:0 8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.door{cursor:pointer}
+.out{display:grid;gap:10px;margin:0;padding:0;list-style:none}.out li{display:grid;gap:6px}.out .row button{min-height:40px;padding:0 10px}
+.empty{color:var(--mute);margin:0}.mute{color:var(--mute)}
+.sizes{width:100%;border-collapse:collapse;font-size:15px}.sizes th{text-align:left;color:var(--mute);font-weight:500}.sizes td,.sizes th{padding:5px 6px 5px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.note a{color:inherit}
+details{margin-top:4px}summary{cursor:pointer;font-weight:600;min-height:32px}pre{overflow-x:auto;font-size:13px;background:var(--bg);padding:10px;border-radius:8px}
+svg text{font-family:Barlow,sans-serif;fill:var(--ink)}
+@media(prefers-reduced-motion:no-preference){#plan .piece{transition:transform .12s}}
+#sidebox{overflow-x:auto}#side{display:block;width:100%;min-width:680px;height:auto;touch-action:pan-x pan-y}#side .piece,#side .pick{cursor:grab;touch-action:none}
+.sidecap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;margin:14px 0 6px}.sidecap h2{margin:0}
+.tool input[type=number]{font:inherit;font-weight:600;width:76px;min-height:44px;padding:0 8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.tool input[type=range]{width:150px;accent-color:var(--acc)}
+.tool select{font:inherit;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 8px}
+.tool .grp{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center;padding-right:10px;margin-right:4px;border-right:1px solid var(--line)}
+.tool .grp:last-child{border-right:0}.tool label{color:var(--mute);font-size:14px}
+.make{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}.make button{min-height:40px;padding:0 8px;font-size:15px}
+.cut{margin:0;padding-left:18px;display:grid;gap:4px}
+</style>
+</head>
+<body>
+<script>if(window.parent!==window)document.documentElement.classList.add('embed')</script>
+<header>
+  <div class="count"><div class="big" id="count">12</div><span>seats with belts</span></div>
+</header>
+<main>
+  <section>
+    <div class="tool" id="tool" aria-live="polite"></div>
+    <div class="tabs" role="tablist" style="margin-bottom:10px">
+      <button role="tab" id="tab-plan" aria-pressed="true">Floor plan</button>
+      <button role="tab" id="tab-3d" aria-pressed="false">3D (World models)</button>
+      <span class="seg" id="planview" role="group" aria-label="What the plan shows"><button data-pv="in" aria-pressed="true">Inside</button><button data-pv="roof" aria-pressed="false">Roof</button></span>
+      <span style="flex:1"></span>
+      <button id="undo">Undo</button><button id="reset">Reset</button>
+    </div>
+    <div class="fig" id="planbox"><svg id="plan" role="img" aria-label="The van from above with its seats"></svg></div>
+    <div id="sidewrap"><div class="sidecap"><h2>Side view, from the sliding door</h2><span class="mute">Drag a bed or a galley up or down. Drag a seat or an item along the van.</span></div>
+    <div class="fig" id="sidebox"><svg id="side" role="img" aria-label="The van from the side, with the height of each part"></svg></div></div>
+    <div class="fig fig3d" id="box3d" hidden><div class="roof3d" id="roof3d"><span>Roof</span><span class="seg"><button data-roof="1" aria-pressed="true">Show</button><button data-roof="0" aria-pressed="false">Lift off</button></span></div><div class="status" id="status3d">Loading the World models…</div></div>
+    <details class="note" id="note3d" hidden><summary>About the 3D view</summary><p>3D models from World (sntran/World, commit e22e001): <code>ford_transit_148_camper</code>, <code>seat_van</code> and <code>bench_van_3</code>. The windows are drawn on the catalog camper shell from the window places of the floor plan, and each one follows its own switch in Your van. The shell has no window openings, so this page cuts one in the wall for each window that is on. All the glass has a light tint, so you can see in from outside. World's windshield has a gap between its parts, and its front door glass stops short of the opening: this page draws the windshield again as one piece and makes the door glass longer. Tap a seat, an item or a part to pick it, and drag it to move it; drag anywhere else to turn the view. Tap a sliding slat bed to slide it shut or pull it out. Tap the sliding door to open or shut it (in 3D it slides back 49 in, as World's model does). Tap a rear door to swing both rear doors open to 180° or shut. Tap the awning window to open its vent part way or shut it (Your van also has All the way). The rear lamps are drawn new, tall and narrow as on a real Transit, because the model's own lamps sit too low. The galley and the rear A/C are simple boxes. World has no 2-seat bench yet: this page makes one from <code>bench_van_3</code> without its middle place. Each seat is scaled to the width and depth of its Ford seat (see Seat sizes). Drag to turn the view. Tap Roof: Lift off to see the seats inside.</p></details>
+  </section>
+  <aside>
+    <div class="card"><h2>Layouts</h2><div class="row" id="presets"></div></div>
+    <div class="card"><h2>Your van</h2><div class="vopts" id="vopts"></div><p class="note" style="margin:10px 0 0">You can also tap the sliding door or the rear doors in the floor plan, the side view or the 3D view. In 3D, tap the awning window to open or shut it.</p></div>
+    <div class="card"><h2>Roof rack</h2><div class="vopts" id="roofopts"></div><p class="note" style="margin:10px 0 0">Two 80/20 rails stand on brackets at the factory roof holes, with crossbars between them. A crossbar goes at each end and under the front and back edge of each panel. Tap Roof above the plan to see it from above.</p></div>
+    <div class="card"><h2>The numbers</h2><dl id="stats"></dl><ul class="warn" id="warn"></ul></div>
+    <div class="card"><h2>Build</h2><p class="note" style="margin:0 0 10px">Make a part. A bed or a galley comes with its beams. Put a deck on beams and it goes to their height.</p>
+      <div class="make" id="make">
+        <button data-make="bed">Bed</button><button data-make="galley">Galley</button>
+        <button data-make="beam1530">Beam, 80/20</button><button data-make="beam2x4">Beam, 2×4</button>
+        <button data-make="birch34">Deck, birch</button><button data-make="slats">Deck, slats</button></div></div>
+    <div class="card"><h2>Inventory</h2><p class="note" style="margin:0 0 10px">A seat, an item or a part that you take out comes back here.</p><ul class="out" id="out"></ul></div>
+    <div class="card"><h2>Cut list</h2><div id="cuts"></div></div>
+    <div class="card"><details><summary><h2 style="display:inline">Sizes and sources</h2></summary>
+      <table class="sizes stack"><thead><tr><th>Seat</th><th>Width</th><th>Depth</th><th>Row</th></tr></thead><tbody>
+      <tr><td>Driver, passenger (swivel)</td><td>23&nbsp;in</td><td>24&nbsp;in</td><td>1</td></tr>
+      <tr><td>3-seat bench</td><td>54&nbsp;in</td><td>22&nbsp;in</td><td>2</td></tr>
+      <tr><td>2-seat bench</td><td>36&nbsp;in</td><td>20.5&nbsp;in</td><td>3, driver side</td></tr>
+      <tr><td>Captain (single)</td><td>16&nbsp;in</td><td>20&nbsp;in</td><td>3, door side</td></tr>
+      <tr><td>2-seat bench, driver side</td><td>31&nbsp;in</td><td>20.5&nbsp;in</td><td>4</td></tr>
+      <tr><td>2-seat bench, door side</td><td>31&nbsp;in</td><td>20.5&nbsp;in</td><td>4</td></tr></tbody></table>
+      <table class="sizes stack" style="margin-top:12px"><thead><tr><th>Item</th><th>Size</th><th>Height</th><th>Weight</th></tr></thead><tbody>
+      <tr><td>Lagun table (mount and top kit)</td><td>22&nbsp;×&nbsp;19&nbsp;in top</td><td>about 28&nbsp;in to the top</td><td>10&nbsp;lb</td></tr>
+      <tr><td>Nature's Head composting toilet</td><td>19&nbsp;×&nbsp;21&nbsp;in</td><td>21&nbsp;in</td><td>28&nbsp;lb</td></tr>
+      <tr><td>EcoFlow Glacier fridge, 38 L</td><td>30.6&nbsp;×&nbsp;15.2&nbsp;in</td><td>17.5&nbsp;in</td><td>50.7&nbsp;lb</td></tr>
+      <tr><td>NW Conversions 36 gal wheel well tank (SP-C-36)</td><td>48&nbsp;×&nbsp;16&nbsp;in</td><td>16&nbsp;in</td><td>31&nbsp;lb empty, about 331&nbsp;lb full</td></tr>
+      <tr><td>Pecron E3600LFP power station, 3072 Wh</td><td>17.5&nbsp;×&nbsp;12.1&nbsp;in</td><td>13.8&nbsp;in</td><td>79&nbsp;lb</td></tr>
+      <tr><td>Pecron EP3800 expansion battery, 3840 Wh</td><td>17.3&nbsp;×&nbsp;12.2&nbsp;in</td><td>8.8&nbsp;in</td><td>66.8&nbsp;lb</td></tr>
+      <tr><td>EcoFlow WAVE 3 air conditioner and heater</td><td>20.4&nbsp;×&nbsp;11.7&nbsp;in</td><td>13.2&nbsp;in (17.6&nbsp;in on its battery)</td><td>33.7&nbsp;lb (55.1&nbsp;lb with its battery)</td></tr>
+      <tr><td>Your e-bike (type its size when you pick it)</td><td>starts at 68&nbsp;in long, 27&nbsp;in at the bars</td><td>starts at 43&nbsp;in</td><td>starts at 70&nbsp;lb</td></tr>
+      <tr><td>Segway Ninebot Max G30P scooter, folded or open</td><td>45.9&nbsp;×&nbsp;18.6&nbsp;in</td><td>21&nbsp;in folded, 47.4&nbsp;in open</td><td>41.2&nbsp;lb</td></tr>
+      <tr><td>Scepter water jug, 20 L (5.3 gal), for the galley</td><td>13.7&nbsp;×&nbsp;6.8&nbsp;in</td><td>18.8&nbsp;in</td><td>4.3&nbsp;lb empty, about 48&nbsp;lb full</td></tr>
+      <tr><td>Microwave on the galley shelf (drawn from your photo)</td><td>17.3&nbsp;×&nbsp;13&nbsp;in</td><td>10.2&nbsp;in</td><td></td></tr>
+      <tr><td>Galley top on the captain seat (type yours)</td><td>starts at 34&nbsp;×&nbsp;24&nbsp;in, 3/4&nbsp;in pine</td><td>rests on the seat back, 40&nbsp;in here</td><td></td></tr>
+      <tr><td>Ford rear A/C unit with its cover (an estimate from photos)</td><td>19&nbsp;in along the van, 15&nbsp;in out from the wall</td><td>18&nbsp;in</td><td></td></tr>
+      <tr><td>Rear A/C ducts (an estimate from photos)</td><td>8.5&nbsp;×&nbsp;4.5&nbsp;in up the back corner; about 4&nbsp;in out from each wall</td><td>about 66 to 72&nbsp;in on the walls</td><td></td></tr></tbody></table>
+      <table class="sizes stack" style="margin-top:12px"><thead><tr><th>Build part</th><th>Size</th><th>Comes in</th></tr></thead><tbody>
+      <tr><td>80/20 1530 beam</td><td>1.5&nbsp;×&nbsp;3&nbsp;in</td><td>120&nbsp;in bars</td></tr>
+      <tr><td>80/20 1515-LITE, roof rack rails and crossbars</td><td>1.5&nbsp;×&nbsp;1.5&nbsp;in, 0.0873&nbsp;lb an inch</td><td>120 or 145&nbsp;in bars</td></tr>
+      <tr><td>2×4 lumber beam</td><td>1.5&nbsp;×&nbsp;3.5&nbsp;in</td><td>96&nbsp;in boards</td></tr>
+      <tr><td>Baltic birch, 3/4 or 1/2 in</td><td>0.75 or 0.5&nbsp;in thick</td><td>48&nbsp;×&nbsp;96&nbsp;in sheets</td></tr>
+      <tr><td>Slats, 1×4</td><td>0.75&nbsp;×&nbsp;3.5&nbsp;in</td><td>cut to length</td></tr></tbody></table>
+      <p class="note">The water tank sits against the wall with its arch over the rear wheel well. It fits the well on either side. Water adds about 8.34 lb a gallon, so 36 gallons is about 300 lb on top of the 31 lb tank. The tank is vented, not pressurized: it has 1.5 in and 1/2 in NPT ports on each end and a 1.5 in port on top. The Transit wheel well is about 35 in long, 11 in tall and 8 in out from the wall. The arch size in the 3D view is drawn from the photos and the well, not from a published drawing.</p>
+      <p class="note">The E3600 stands on its expansion battery when you drag it over the battery, and they move together. The e-bike and the scooter are drawn as boxes as big as their outside size (the bike's handlebars are its widest part), so the real floor they take is less. Pick the e-bike to type its length, width at the bars, height and weight. It starts at the size of a common 20&nbsp;in fat-tire e-bike. A bike up to 69&nbsp;in long can turn across the van. Pick the scooter to fold it or open it.</p>
+      <p class="note">The captain seat turns into the galley under Your van, or when you pick the seat. The pine top rests on the top of the seat back, the same way the headrest does: the headrest posts go through the top into their holes, and the headrest sits on the top. The aluminum frame holds its front. The planner draws the seat back up to 40 in; if your seat is lower or higher, pick the seat and type its height under Seat top, and the galley moves with it. The galley takes 1 seat away. With the 36 gal tank in the van, the sink takes its water from the tank, so the 20 L jug is not drawn and its floor spot under the microwave is free. Take the tank out and the jug comes back. The top size starts from your photo: type your real one.</p>
+      <p class="note">The windows (light blue) are at the usual places of a Transit passenger van: the driver side has 3, the door side has one in the sliding door and 2 behind it, and each rear door has one. Each window has its own switch under Your van. The side windows are drawn, not measured. The rear door windows are drawn at their real size, the AM Auto FT14 glass (31.4 × 32.8 in); each rear door is about 32.7 in wide, so the glass fills nearly all of it. The awning window is the VWD TR215-AW (door side) or TL215-AW (driver side): a 15 × 16.5 in vent near the top of the window. It starts on the driver side; under Your van you can put it on the door side, on both, or on neither. VWD says it opens out up to 70° on gas struts that lock part way. On your van it opens about 30° all the way, and part open it just touches the ladder, so All the way shows 30° and Part open shows it where it meets the ladder here (about 16.5°). VWD says not to fit it on a door with a ladder. The ladder is the Prime Design AAL-8011 on the driver-side rear door. Prime Design gives no sizes, so the ladder here (14 in wide, 65 in long, 6 steps, 18 lb) is a guess from photos. The rear doors open 180°, which is Ford's standard on a passenger van, and the opening is 72.2 in tall and 59.8 in wide (Ford 2025 specifications). Ford's rear A/C unit is on the floor in the driver-side back corner, behind the wheel well and against the rear door frame, under a gray cover (Havis, Ford Transit USA Forum). Its duct goes up that corner, across over the rear doors, and forward along both upper walls to the vents in the roof. The rear heater is a different unit, under the front passenger seat. Ford publishes no sizes for any of these, so the sizes here are estimates from owners' photos: measure yours. An item, a beam or a deck that runs into the unit or a duct gets a warning. Tap the sliding door to open or shut it: it slides back on the outside of the van, about as far as it is long. The shut rear doors lean in at the top: the room at the back is about 3 in shorter at 34 in up and about 9 in shorter at the roof than at the floor. So a bed, a beam or an item at the back stops where the doors are at its top, and a higher bed reaches less far back (the side view shows the lean).</p>
+      <p class="note">The roof rack (Roof above the plan, and the Roof rack card): two 80/20 1515-LITE rails, 58.5 in apart center to center, with 57 in crossbars between them, as in DIYvan's 80/20 roof rack brackets. Each rail stands on a bracket at each factory roof hole (M8 × 1.25) under it. The van here has 5 holes a side, spread evenly along the flat roof: that is a guess, so measure yours before you cut. A crossbar goes at each end of the rails and under the front and back edge of each panel; Unaka bolts a solar panel to the crossbars with 1/4-20 bolts on a 1/4 in spacer. DIYvan rates its brackets at 40 lb each and says a rail should not run more than 4 in past its last bracket. The solar panel starts at the size of an ECO-WORTHY 195 W bifacial panel (52.6 × 26.4 × 1.4 in, 20.5 lb); type yours. The deck panels are Flatline's universal decking panels (3/16 in aluminum, 4 sizes). Unaka and DIYvan both say not to put a deck on their racks or to stand on them, and Flatline gives no standing load. Ford's owner's manual gives roof load limits of 220 lb and 331 lb by model, so check yours. Ford gives 108.6 in for the height of the 148 high-roof passenger van; the rack adds about 1 in of bracket, 1.5 in of rail and, for a solar panel, 1/4 in of spacer and the panel. The weight on the roof does not count the brackets and bolts. Sources for the roof rack: <a href="https://reach.dog/shop/diyvan/products/transit-rail-mounting-brackets-v2-for-8020">DIYvan brackets for 80/20</a>, <a href="https://cdn.shopify.com/s/files/1/0412/9898/5124/files/Transit_8020_Kit_Installation_Instructions_Rev_0_6-5-2023.pdf">Unaka 80/20 kit instructions</a>, <a href="https://8020.net/1515-lite.html">80/20 1515-LITE</a>, <a href="https://eco-worthy.com/products/bifacial-195w-12v-monocrystalline-solar-panel">ECO-WORTHY 195 W bifacial</a>, <a href="https://www.flatlinevanco.com/products/universal-decking-panels">Flatline decking panels</a>, <a href="https://www.manualslib.com/manual/706045/Ford-Transit.html?page=132">Ford Transit owner's manual, roof load</a>.</p>
+      <p class="note">The EcoFlow WAVE 3 cools (6,100 BTU) and heats (6,800 BTU). Its add-on battery (1,024 Wh) goes under it, which makes it 17.6 in tall and 55.1 lb. It needs its air hoses led out of the van, and it makes water when it cools. The Pecron EP3800, the E3600, the WAVE 3 and the Glacier can sit on the water tank: drag one onto it, and the things on it move with it. <a href="https://www.ecoflow.com/us/wave-3-portable-air-conditioner/specs">EcoFlow WAVE 3 specifications</a>.</p>
+      <p class="note">The bed is a sliding slat bed: two sets of 1×4 slats along the van, side by side in turn. The back set is screwed to the beams under the back part of the bed. The front set is screwed to the front beam, and slides back between the fixed slats, 1/8 in apart. Shut, the two sets make one solid deck, about half as long, and you can get to what is under the front part. Open, the two sets still overlap 8 in, so each slat that slides rests on a fixed beam. The front beam moves with the slats that slide: run its ends in a track or on a ledge on each wall, or give it legs. This is how common pull-out van beds are built (<a href="https://gnomadhome.com/diy-van-build-pullout-bed-frame/">Gnomad Home</a>, <a href="https://vandogtraveller.com/expanding-bed-for-van">Vandog Traveller</a>). Pick a slat bed and pick Fixed for slats that do not slide.</p>
+      <p class="note">A beam that ends at a wall is bolted to the wall (for example on a 80/20 rail on the wall, so you can move it up and down). A beam end that does not touch a wall gets a leg to the floor. Height in the side view is the top of the beam; the deck sits on it. The roof is 77.0 in over the floor in the passenger van (81.5 in in the cargo van). The width wall to wall is 70.2 in at the belt line; the walls lean in higher up, so check a bed over about 40 in in your van.</p>
+      <p class="note">Sources for the build: <a href="https://th.pecron.com/en/pages/e3600lfp">Pecron E3600LFP</a>, <a href="https://www.pecron.com/products/pecron-ep3800-48v-expansion-battery-3840wh-for-e1500lfp-e3600lfp-e1000lfp-e2400lfp-f3000lfp">Pecron EP3800 battery</a>, <a href="https://segway.com/ninebot-kickscooter-max/kickscooter-max-specs">Segway Ninebot Max</a>, <a href="https://www.vanlifeoutfitters.com/products/nw-conversions-36-gallon-wheel-well-water-tank-centered-sp-c-36">NW Conversions 36 gal tank (Vanlife Outfitters)</a>, <a href="https://nomadicsupply.com/universal-36-gallon-camper-van-wheel-well-water-tank-sp-c-36/">the same tank (Nomadic Supply)</a>, <a href="https://www.fromtheroad.ford.com/content/dam/fordmediasite/us/en/library/2025/specs/2025%20Ford%20Transit%20Technical%20Specifications.pdf">Ford Transit specifications (roof height)</a>, <a href="https://upfitsupply.com/measurements/ford-transit-148-extended-wb-interior-cargo-measurements">Upfit Supply: wheel well size</a>, <a href="https://thevansmith.com/blogs/beginners-guide-to-the-vanlife/ford-transit-van-dimensions">The Vansmith: width at the belt line</a>, <a href="https://www.globalindustrial.com/p/8020-15-series-1-12-x-3-six-t-slotted-extrusion-profile-120l-stock-bar">80/20 1530 bar</a>, <a href="https://www.bairdbrothers.com/mobile/Baltic-Birch-Plywood-C6168.aspx">Baltic birch sheets</a>, <a href="https://www.havis.com/faqs/what-rear-air-conditioning-and-heat-options-do-i-have-in-a-transit-van/">Havis: the Transit rear A/C</a>, <a href="https://www.fordtransitusaforum.com/threads/what-to-do-with-these-things-rear-ac.82115/">photos of the rear A/C unit and ducts</a>, <a href="https://www.fordtransitusaforum.com/threads/rear-a-c-question.79105/">the rear A/C cover</a>, <a href="https://www.fordtransitusaforum.com/threads/rear-ac-relocation.97556/">where the unit sits</a>, <a href="https://www.fordtransitusaforum.com/threads/floor-width-with-rear-ac.3353/">floor width next to the cover</a>, <a href="https://www.rei.com/product/153389/scepter-water-container-20-liters5-gal">Scepter 20 L jug (REI)</a>, <a href="https://www.fromtheroad.ford.com/content/dam/fordmediasite/us/en/library/2026/order-guides/2026_Ford_Transit_Order_Guide.pdf">Ford 2026 order guide (rear doors open 180°)</a>, <a href="https://nomadicsupply.com/am-auto-ft14-lb-ford-transit-solid-rear-door-window-driver-side/">AM Auto FT14 rear door glass</a>, <a href="https://www.campervan-hq.com/products/vwd-2015-ford-transit-awning-window-medium-high-roof-passenger-side-rear-cargo-door-tr215-aw">VWD TR215-AW awning window</a>, <a href="https://canadarv.com/shop/awning-window-driver-side-rear-cargo-door-ford-transit-tl215-aw-4864">VWD TL215-AW</a>, <a href="https://Americanvan.com/prime-design-rear-access-ladders.html">Prime Design rear door ladders</a>.</p>
+      <p class="note">The Lagun mount goes on a wall (or another flat, upright face): its leg is 23 in to the top of the table plate, its arm is 15.7 in, and it takes a top up to 30 × 40 in. The height of the top depends on where you put the bracket. The Glacier size has no wheels and no handle (33.6 in long with them). Sellers give the Nature's Head from 19 × 19 to 19 × 21 in: the larger one is used here.</p>
+      <p class="note">Room across each row at the hips (Ford): row 2 69.6 in, row 3 67.3 in, row 4 68.0 in. The gray strips at the walls show it. As delivered, the 54 in bench leaves a 15.6 in aisle, row 3 has a 15.3 in aisle, and the two 31 in benches touch in the middle (62 in) with 3 in to each wall.</p>
+      <p class="note">The two 31 in benches are not the same: each has its legs for its own side, over the wheel well. The front seat width includes the armrest. The 36 in bench depth is not published; it is the same as the 31 in benches here.</p>
+      <p class="note">Row 2 and row 3 are at Ford's "cargo length at floor to seat" numbers (107.1 in and 76.2 in from the rear doors). Ford gives no number for row 4: it is 0.79 m behind row 3 here, the same as from row 2 to row 3.</p>
+      <p class="note">Sources: <a href="https://www.fordtransitusaforum.com/threads/3-2-3-rear-seat-configuration-ideas.73760/">Ford Transit USA Forum: the 12-passenger seats</a>, <a href="https://www.fordtransitusaforum.com/threads/2-person-seat-32-vs-36.61666/">36 in and 31 in seats</a>, <a href="https://knarlyvans.com/2022/02/seats-and-seat-holes/">Knarly Vans: seats and seat holes</a>, <a href="https://offerup.com/item/detail/6247e4d2-3193-34db-9671-4ca486d8dfb6">a 3-seat bench for sale</a>, <a href="https://truckseatwarehouse.com/products/2018-ford-transit-van-quick-release-universal-fit-2-position-black-cloth-bench-seat-31-in-wide-cargo-sprinter-savanna-express-vanlife">31 in bench</a>, <a href="https://truckseatwarehouse.com/products/ford-transit-passenger-van-2022-black-cloth-quick-release-universal-fit-single-seat-cargo-sprinter-work-van-life-vanlife-camper-savanna-savana-express">16 in single</a>, <a href="https://dicksautoparts.com/i-23896987-15-18-ford-transit-150-250-350-van-rh-black-cloth-manual-bucket-seat.html">front bucket seat</a>, <a href="https://www.auto123.com/en/specs/ford/transit-commercial/ford-transit-commercial-2024-xl-t-350-148-low-roof-awd-448483/">cargo length to each seat</a>, <a href="https://www.cornerstoneford.com/2025-ford-transit-interior/">hip room by row</a>, <a href="https://www.fordtransitusaforum.com/threads/passenger-van-interior-dimensions.84294/">15 in row 3 aisle</a>, <a href="https://www.amazon.com/VanSpeed-Lagun-Table-System-Top/dp/B0BRP4SFBC">Lagun table kit</a>, <a href="https://www.vanlifeoutfitters.com/store/lagun-table-mount/">Lagun mount parts</a>, <a href="https://sandyvans.com/products/standard-leg-lagun-table-system">Lagun leg</a>, <a href="https://www.amazon.com/Natures-Head-Contained-Composting-Quarters/dp/B009Z7EKIC">Nature's Head</a>, <a href="https://wildoaktrail.com/products/ecoflow-glacier-portable-refrigerator">EcoFlow Glacier</a>.</p>
+    </details></div>
+    <div class="card" id="layoutdata"><h2>Layout data</h2>
+      <p class="note" style="margin:0 0 8px">In World's terms: <code>d</code> is meters back from the front axle, <code>x</code> is meters across from the center line (driver side is less than 0).</p>
+      <details><summary>Show the data</summary><pre id="json"></pre></details>
+      <button id="copy" style="margin-top:8px">Copy the data</button>
+    </div>
+  </aside>
+</main>
+<script>
+{
+// The van, from World priv/data/vans.json (transit_148) and the Ford sizes (meters).
+const FRONT=-1.023, REAR=4.958, HALF=1.033, IN=0.892, WELL_IN=0.696, WELL=[3.30,4.20], REAR_IN=4.86, FIREWALL=-0.40;
+// The seats, from Ford and from the seats sold out of Ford passenger vans (see "Seat sizes").
+// A row is the line where the back of its seats meets the floor: d of Ford's "cargo length at floor to seat N" from REAR_IN.
+const round=v=>Math.round(v*10000)/10000;
+const FRONT_BACK=1.261, FRONT_X=0.45, FRONT_W=0.584, FRONT_D=0.61, LEAN=0.12, BED=1.905;
+const ROWS={2:2.140,3:2.925,4:3.71};
+const KINDS={
+ bench3:{name:'3-seat bench (54 in)',short:'3-seat 54"',w:1.372,d:0.56,places:3},
+ bench36:{name:'2-seat bench (36 in)',short:'2-seat 36"',w:0.914,d:0.52,places:2},
+ bench31L:{name:'2-seat bench (31 in, driver side)',short:'2-seat 31"',w:0.787,d:0.52,places:2},
+ bench31R:{name:'2-seat bench (31 in, door side)',short:'2-seat 31"',w:0.787,d:0.52,places:2},
+ single:{name:'Captain seat (16 in single)',short:'Captain 16"',w:0.406,d:0.51,places:1}};
+const PIECES=[{id:'b3',kind:'bench3'},{id:'b36',kind:'bench36'},{id:'cap',kind:'single'},{id:'b31l',kind:'bench31L'},{id:'b31r',kind:'bench31R'}];
+// The room across each row at the hips (Ford: 69.6, 67.3 and 68.0 in): the seats stand against these walls, not the 70.2 in cargo width.
+const HIP={2:0.884,3:0.855,4:0.864};
+// The factory floor brackets: [seat, row, x of its center]. The left rails run straight back, so a 36 in or a driver-side 31 in bench is at the same x in each row.
+// The two 31 in benches touch in the middle (62 in across). The 15 in aisle of row 3 is between the 36 in bench and the single seat.
+const X36=round(-HIP[3]+KINDS.bench36.w/2), X31=KINDS.bench31L.w/2;
+const MOUNTS=[['bench3',2,round(-HIP[2]+KINDS.bench3.w/2)],['bench36',2,X36],['bench36',3,X36],['bench36',4,X36],
+ ['bench31L',2,-X31],['bench31L',3,-X31],['bench31L',4,-X31],['bench31R',2,X31],['bench31R',4,X31],['single',3,round(HIP[3]-KINDS.single.w/2)]];
+const mountX=(k,r)=>{const m=MOUNTS.find(([a,b])=>a===k&&b===r);return m?m[2]:null};
+const onMount=(k,r,x)=>MOUNTS.some(([a,b,mx])=>a===k&&b===r&&Math.abs(x-mx)<0.005);
+const PRESETS=[
+ {name:'As delivered (12)',s:{b3:2,b36:3,cap:3,b31l:4,b31r:4},sw:[0,0]},
+ {name:'8 seats + cargo',s:{b3:2,b36:3,cap:3},sw:[0,0]},
+ {name:'5 seats, long floor',s:{b3:2},sw:[0,0]},
+ {name:'Camp lounge',s:{b3:2},sw:[1,1]},
+ {name:'Cargo (2)',s:{},sw:[0,0]},
+ {name:'Camper: bed, galley, tank',s:{b3:2},sw:[1,1],camper:true}];
+// The things to add, from the sizes of their makers and sellers (see "Sizes"). w goes across the van and d along it, before a turn.
+// h: the top over the floor. lift: the item is up over the seats (the top of the Lagun table), so it takes no floor.
+const ITEMS={
+ lagun:{name:'Lagun table, 22 × 19 in top',short:'Lagun table',w:0.559,d:0.483,h:0.70,lb:10,fill:'#c8a06a',lift:true},
+ toilet:{name:"Nature's Head composting toilet",short:'Toilet',w:0.483,d:0.533,h:0.533,lb:28,fill:'#e9e4d8'},
+ glacier:{name:'EcoFlow Glacier fridge, 38 L',short:'Glacier',w:0.386,d:0.777,h:0.445,lb:50.7,fill:'#9fb6c8',on:['tank']},
+ tank:{name:'NW Conversions 36 gal wheel well water tank',short:'Water 36 gal',w:0.4064,d:1.2192,h:0.4064,lb:31,fill:'#eef1f4',well:true},
+ ep3800:{name:'Pecron EP3800 expansion battery, 3840 Wh',short:'EP3800',w:0.3099,d:0.4394,h:0.2235,lb:66.8,fill:'#7d8a96',on:['tank']},
+ e3600:{name:'Pecron E3600LFP power station, 3072 Wh',short:'E3600',w:0.3073,d:0.4445,h:0.3505,lb:79,fill:'#55636f',on:['ep3800','tank']},
+ wave3:{name:'EcoFlow WAVE 3 air conditioner and heater',short:'WAVE 3',w:0.2972,d:0.5182,h:0.3353,lb:33.7,fill:'#e3e7eb',on:['ep3800','tank']},
+ ebike:{name:'Your e-bike',short:'E-bike',w:0.6858,d:1.7272,h:1.0922,lb:70,fill:'#3d8b7a',ride:'bike'},
+ scooter:{name:'Segway Ninebot Max G30P scooter, folded',short:'Scooter',w:0.4724,d:1.1659,h:0.5334,lb:41.2,fill:'#8a96a3',ride:'scooter'}};
+const ITEM_IDS=Object.keys(ITEMS), ARM=0.40, INCH=0.0254;
+// The rear doors lean in at the top. REAR_IN3 is the inside face of the shut doors, measured on World's model: [height in the
+// 3D model (the floor is at 0.73), d]. dIn3 gives the last d that a thing can reach at that height, 12 mm clear of the doors.
+const REAR_IN3=[[0.73,4.869],[1.1,4.821],[1.4,4.819],[1.7,4.780],[2.0,4.756],[2.3,4.724],[2.55,4.681],[2.65,4.648],[2.75,4.60]];
+function dIn3(y){const t=REAR_IN3;if(y<=t[0][0])return t[0][1]-0.012;for(let i=1;i<t.length;i++)if(y<=t[i][0]){const [a,p]=t[i-1],[b,q]=t[i];return p+(q-p)*(y-a)/(b-a)-0.012}return t[t.length-1][1]-0.012}
+// The last d for the top of a thing that is hm meters over the floor: a bed higher up reaches less far back.
+const backAtM=hm=>Math.min(REAR_IN,dIn3(0.73+Math.max(0,hm)));
+// How high an item is at its back end: the e-bike and the scooter, along the van, have only a wheel and a rack (or the
+// folded stem) at the back; the handlebar is at the front.
+function backTop(id){const it=ITEMS[id],p=S.items[id];if(!it.ride||p.turn%2)return itemTop(id);
+  const back=it.ride==='bike'?Math.max(2*bikeR(),25*it.h/INCH/42.5):(gearOf().open?10:20);return itemBot(id)+Math.min(it.h,back*INCH)}
+// Keep the build and the items inside the shut rear doors: a group that goes past them moves forward, all together.
+function keepInside(){const done=new Set(),mm=v=>Math.ceil(v/0.001-1e-6)*0.001;
+  for(const p of onParts()){if(done.has(p.id))continue;const g=group(p);for(const r of g)done.add(r.id);
+    const over=Math.max(0,...g.map(r=>pbox(r).d1-backAtM(vr(r)[1]*INCH)));if(over>1e-6){const dd=mm(over);for(const r of g)r.d=round(r.d-dd)}}
+  for(const id of ITEM_IDS){const p=S.items[id];if(!p.on||ITEMS[id].lift)continue;const over=itemBox(id).d1-backAtM(backTop(id));if(over<=1e-6)continue;
+    // A thing that stands on another (the E3600 on its battery) takes the one under it along, so they stay one stack.
+    const u=onTop(id),dd=mm(over);if(u&&Math.abs(S.items[u].d-p.d)<1e-6)S.items[u].d=round(S.items[u].d-dd);p.d=round(p.d-dd)}}
+const WATER_LB=Math.round(36*8.34);
+// Where an item goes when it comes out of the inventory: the Lagun table between row 1 and row 2, the others at the back, clear of the wells.
+// The water tank goes against the wall, centered over the driver-side wheel well.
+const WELL_D=(WELL[0]+WELL[1])/2, wellX=s=>s*(IN-ITEMS.tank.w/2);
+const ITEM_HOME={lagun:{d:1.42,x:-0.40},toilet:{d:4.57,x:0.45},glacier:{d:4.47,x:-0.48},tank:{d:WELL_D,x:wellX(-1)},
+  ep3800:{d:4.58,x:0.73},e3600:{d:4.58,x:0.73},wave3:{d:3.75,x:0.50},ebike:{d:3.92,x:0.0},scooter:{d:4.27,x:0.25}};
+const newItems=()=>Object.fromEntries(ITEM_IDS.map(id=>[id,{on:id==='lagun',d:ITEM_HOME[id].d,x:ITEM_HOME[id].x,turn:0}]));
+// Your e-bike: a size you type (in inches and lb). The start size is a common 20 in fat-tire e-bike.
+// The scooter: folded (stem down, 21 in tall) or open (47.4 in tall). Its floor size is the same both ways (Segway).
+// The WAVE 3 (EcoFlow): 20.4 × 11.7 × 13.2 in and 33.7 lb; its add-on battery (1024 Wh) is 20.3 × 11.1 × 4.4 in and 21.4 lb,
+// and goes under the unit.
+const WAVE={h:13.2,lb:33.7,bh:4.4,blb:21.4};
+const BIKE0={l:68,w:27,h:43,lb:70}, BIKE_MAX={l:90,w:36,h:60,lb:150}, BIKE_MIN={l:30,w:12,h:20,lb:20}, SCOOT_H={fold:21,open:47.4};
+function gearOf(){if(!S.gear||typeof S.gear!=='object'||!S.gear.bike||typeof S.gear.bike!=='object')S.gear={bike:{...BIKE0},open:!!(S.gear&&S.gear.open===true)};
+  S.gear.open=S.gear.open===true;
+  for(const k in BIKE0){const v=S.gear.bike[k];S.gear.bike[k]=typeof v==='number'&&isFinite(v)?Math.min(BIKE_MAX[k],Math.max(BIKE_MIN[k],v)):BIKE0[k]}return S.gear}
+// The wheel of the bike, in inches: bigger for a longer bike (a 72.5 in bike has about 20 in wheels).
+const bikeR=()=>Math.min(14,Math.max(8,ITEMS.ebike.d/INCH*0.14));
+function applyGear(){const g=gearOf(),b=g.bike,e=ITEMS.ebike,c=ITEMS.scooter;
+  {const w=ITEMS.wave3,q=S.items.wave3,bt=!!(q&&q.batt);w.h=(bt?WAVE.h+WAVE.bh:WAVE.h)*INCH;w.lb=bt?WAVE.lb+WAVE.blb:WAVE.lb;w.name='EcoFlow WAVE 3 air conditioner and heater'+(bt?', on its add-on battery':'')}
+  e.d=b.l*INCH;e.w=b.w*INCH;e.h=b.h*INCH;e.lb=b.lb;e.name=`Your e-bike, ${b.l} in long`;
+  c.h=(g.open?SCOOT_H.open:SCOOT_H.fold)*INCH;c.name='Segway Ninebot Max G30P scooter, '+(g.open?'open':'folded');
+  const p=S.items.ebike;if(p&&p.turn%2&&!canTurn('ebike'))p.turn=0;
+  for(const id of['ebike','scooter'])if(S.items[id]&&S.items[id].on)place(id,S.items[id].d,S.items[id].x)}
+// Your van: windows all around, the rear A/C, and the sliding door open or closed.
+// The side windows on a 148 in van, 3 on each side. The glass sizes are from the aftermarket windows made to fit the
+// factory openings: sliding door (and the driver window across from it) 1365 × 751 mm, middle (VWD TR202) 999 × 730 mm,
+// rear quarter (VWD TL204, TR204) 668 × 712 mm. About an inch of each edge goes under the body, so the glass you see
+// is about 2 in less each way. The places along the van and the height (33 to 60 in over the floor) are from photos,
+// so they are a guess. The driver side is the same as the door side.
+const WIN={driver:[[1.379,2.694],[2.80,3.75],[3.86,4.48]],door:[[1.379,2.694],[2.80,3.75],[3.86,4.48]],h:[33,60]};
+// The rear door windows: the glass with its black edge is 31.4 in wide and 32.8 in high (AM Auto FT14, made to fit the
+// factory opening). Its bottom is about 60 in over the ground, so 31 in over the floor (a guess from photos).
+// It is drawn at its real size. World's rear doors are only 29 in wide, too narrow for that glass, so the 3D view makes each
+// door DOOR_W wide (32.7 in), as on a real Transit, where the glass fills nearly all of the door.
+const RWIN={w:31.4,h:32.8,z0:31};
+const DOOR_W=0.83;
+// The awning vent window: VWD TR215-AW (door side) or TL215-AW (driver side), for the rear doors of a medium or high roof
+// Transit, 2015 on: 31.3 × 32.6 in. The vent in it is 15.0 in wide and 16.5 in high, 7.8 in from the top; it opens up to 70 degrees
+// out on gas struts, hinged at its top, and the struts lock part way. VWD says not to fit it on a door with a ladder.
+// On Son's van it opens about 30 degrees all the way, and part open it just touches the ladder. So "All the way" is drawn
+// at 30 degrees, and "Part open" at VENT.part, where its sash meets the ladder (from the ladder's place here, a guess).
+const PART_DEG=16.5;
+const VENT={w:15.0,h:16.5,top:7.8,deg:70,full:30,part:PART_DEG};
+const VENT_POS=['shut','part','full'];
+const ventDeg=()=>({shut:0,part:VENT.part,full:VENT.full})[vanOf().ventOpen];
+// The ladder: Prime Design rear door access ladder, AAL-8011 (aluminum, 18 lb), for the high roof Transit. It clamps on the
+// driver-side rear door at its top and bottom, with no holes. Prime Design gives no sizes: these are guesses from photos
+// (14 in wide, 65 in long, 6.5 in off the door, 6 steps), and so is its place on the door.
+const LADDER={w:14,len:65,off:6.5,steps:6,lb:18,bot:9,from:0.49};
+// The rear A/C: Ford puts its blower at the rear of the van, on the driver side, under the roof (Havis). Its size is a guess.
+// Ford's rear A/C (passenger van): the unit is on the floor in the driver-side back corner, behind the wheel well and against the
+// rear door frame, under a gray cover. One duct goes up the D-pillar, across over the rear doors (medium and high roof),
+// and forward along both upper walls to the roof vents. No Ford sizes found: the sizes here are estimates from photos.
+const AC={d0:4.38,d1:4.86,x0:-IN,x1:-IN+0.38,h:18};
+
+const DOOR=[1.30,2.75], DOOR_H=65;
+// Each window on or off, in this order: driver side front, middle, back; door side in the sliding door, middle, back;
+// the rear doors, door side then driver side. "windows" is true when any is on (for the parts that ask only that).
+const WIN_NAMES=['Driver side, front','Driver side, middle','Driver side, back','Sliding door','Door side, middle','Door side, back','Rear door, door side','Rear door, driver side'];
+function vanOf(){const v=S.van&&typeof S.van==='object'?S.van:{},all=v.windows!==false;
+  const win=WIN_NAMES.map((n,i)=>Array.isArray(v.win)&&typeof v.win[i]==='boolean'?v.win[i]:all);
+  const vent=['none','driver','door','both'].includes(v.vent)?v.vent:'driver';
+  S.van={win,windows:win.some(Boolean),ac:v.ac!==false,door:v.door===true,rear:v.rear===true,ladder:v.ladder!==false,vent,ventOpen:VENT_POS.includes(v.ventOpen)?v.ventOpen:(v.ventOpen===true?'part':'shut')};return S.van}
+// The awning vent window in a rear door: i is 6 (door side) or 7 (driver side). It is there only when that window is on.
+function ventIn(i){const v=vanOf();return v.win[i]&&(v.vent==='both'||(v.vent==='door'&&i===6)||(v.vent==='driver'&&i===7))}
+// The roof rack. Ford gives 108.6 in over the ground for the 148 high-roof passenger van (2025 specifications).
+// On World's model the roof is flat from d 1.74 to 4.65 m and out to 0.84 m from the middle; in front of that it slopes down to the cab.
+const ROOF_H=108.6, ROOF_FLAT=[1.739,4.649], ROOF_W=0.84, ROOF_EDGE=0.93;
+// The slope at the front of the roof on World's model: d (m back from the front axle) and the height over the ground (m).
+const ROOF_SLOPE=[[0.709,2.175],[0.809,2.246],[0.909,2.318],[1.009,2.394],[1.109,2.472],[1.209,2.550],[1.309,2.604],[1.409,2.646],[1.509,2.687],[1.609,2.730],[1.709,2.773],[1.739,2.785]];
+const ROOF_Y3=2.785;
+function roofY3(d){if(d>=ROOF_FLAT[0])return ROOF_Y3;if(d<=ROOF_SLOPE[0][0])return ROOF_SLOPE[0][1];
+  for(let i=1;i<ROOF_SLOPE.length;i++){const [d0,y0]=ROOF_SLOPE[i-1],[d1,y1]=ROOF_SLOPE[i];if(d<=d1)return y0+(y1-y0)*(d-d0)/(d1-d0)}return ROOF_Y3}
+// 80/20 1515-LITE: 1.5 × 1.5 in, 0.0873 lb an inch (8020.net). Two rails, 58.5 in apart center to center, with the crossbars
+// (57 in) between them, as in DIYvan's 80/20 roof rack brackets. A bracket (a "foot", about 1 in tall here) stands on each factory
+// roof hole (M8 × 1.25). DIYvan: up to 40 lb on each bracket, and a rail end not more than 4 in past its last bracket.
+// Unaka: a solar panel bolts to the crossbars with 1/4-20 bolts on a 1/4 in spacer.
+const RACK={sz:1.5,lb:0.0873,cc:58.5,bar:57,foot:1.0,spacer:0.25,footLb:40,over:4,back:4.59,len0:112,min:48,max:140,limit:220,limit2:331};
+const RX=RACK.cc/2*INCH, RACK_X=(RACK.cc/2+RACK.sz/2)*INCH;
+// The factory roof holes: 5 on each side, here spread evenly from d 1.80 to 4.50 m. Where they are is a guess: measure yours.
+const ROOF_PTS=[1.80,2.475,3.15,3.825,4.50];
+// The panels. Solar: the ECO-WORTHY 195 W 12 V bifacial panel (52.6 × 26.4 × 1.4 in, 20.5 lb); type the size of yours.
+// Deck: Flatline's universal decking panels, 3/16 in aluminum, made for 80/20 crossbars (size in in, weight in lb).
+const SOLAR={long:52.6,short:26.4,t:1.4,lb:20.5,watt:195};
+const DECKS=[[31.6,17.75,8.7],[31.6,11.75,6.2],[16.6,17.75,4.5],[16.6,11.75,3.2]], DECK_T=0.1875;
+const SOLAR_MIN={long:20,short:10,watt:10,lb:2,t:0.5}, SOLAR_MAX={long:90,short:50,watt:600,lb:80,t:3};
+const num0=(v,a,b,d)=>{v=+v;return isFinite(v)?Math.min(b,Math.max(a,v)):d};
+// The roof rack in S.roof: on or off, the rail length (in) and the panels on it. A panel's id starts with "r".
+function roofOf(){const r=S.roof&&typeof S.roof==='object'?S.roof:(S.roof={});
+  r.on=r.on===true;r.len=Math.round(num0(r.len,RACK.min,RACK.max,RACK.len0));
+  r.items=(Array.isArray(r.items)?r.items:[]).filter(q=>q&&typeof q.id==='string'&&/^r\d+$/.test(q.id)&&(q.kind==='solar'||q.kind==='deck'));
+  for(const q of r.items){if(q.kind==='solar'){for(const f of['long','short','watt','lb','t'])q[f]=num0(q[f],SOLAR_MIN[f],SOLAR_MAX[f],SOLAR[f])}
+    else{const z=DECKS.find(([l,w])=>l===q.long&&w===q.short)||DECKS[0];q.long=z[0];q.short=z[1];q.lb=z[2];q.t=DECK_T}
+    q.across=!!q.across;q.d=num0(q.d,0,6,3);q.x=num0(q.x,-1,1,0)}
+  r.next=Math.max(r.next|0,...r.items.map(q=>parseInt(q.id.slice(1))||0));
+  for(const q of r.items)placeRoof(q,q.d,q.x,r);return r}
+const rackOn=()=>roofOf().on;
+const roofItem=id=>typeof id==='string'&&id[0]==='r'&&S.roof&&Array.isArray(S.roof.items)?S.roof.items.find(q=>q.id===id):null;
+function rails(r=roofOf()){return[RACK.back-r.len*INCH,RACK.back]}
+// A panel's size: a along the van, c across it (m). "across" means its long side goes across the van.
+function rsize(q){return{a:(q.across?q.short:q.long)*INCH,c:(q.across?q.long:q.short)*INCH}}
+function rbox(q){const z=rsize(q);return{d0:q.d-z.a/2,d1:q.d+z.a/2,x0:q.x-z.c/2,x1:q.x+z.c/2}}
+// A panel stays on the rack: between the ends of the rails and the outside of the rails.
+function placeRoof(q,d,x,r=roofOf()){const [d0,d1]=rails(r),z=rsize(q),m=0.0005;
+  q.d=round(z.a>=d1-d0?(d0+d1)/2:Math.min(d1-z.a/2-m,Math.max(d0+z.a/2+m,d)));
+  q.x=round(z.c>=2*RACK_X?0:Math.min(RACK_X-z.c/2-m,Math.max(-RACK_X+z.c/2+m,x)))}
+const rname=q=>q.kind==='solar'?`Solar panel, ${Math.round(q.watt)} W`:`Deck panel, ${q.long} × ${q.short} in`;
+const rshort=q=>q.kind==='solar'?`Solar ${Math.round(q.watt)} W`:`Deck ${q.long}×${q.short}`;
+// The brackets: one at each roof hole that is under the rails, on each side.
+function feet(){const [d0,d1]=rails();return ROOF_PTS.filter(p=>p>=d0-1e-6&&p<=d1+1e-6)}
+// The crossbars: one at each end of the rails and one under the front and the back edge of each panel.
+// Two bars closer than 1.6 in are one bar.
+function crossbars(){const r=roofOf(),[d0,d1]=rails(r),o=RACK.sz/2*INCH,ds=[d0+o,d1-o];
+  for(const q of r.items){const b=rbox(q);ds.push(b.d0+o,b.d1-o)}
+  const out=[];for(const d of ds.map(d=>Math.min(d1-o,Math.max(d0+o,d))).sort((a,b)=>a-b))if(!out.length||d-out[out.length-1]>=1.6*INCH)out.push(round(d));return out}
+// Heights over the ground (in): the top of the rails and of each panel.
+const railTop=()=>ROOF_H+RACK.foot+RACK.sz;
+const rTop=q=>railTop()+(q.kind==='solar'?RACK.spacer:0)+q.t;
+function rackHeight(){return Math.max(railTop(),...roofOf().items.map(rTop))}
+// The weight on the roof (lb): the rails, the crossbars and the panels (the brackets and bolts are not in it).
+function rackLb(){const r=roofOf(),alu=(2*r.len+crossbars().length*RACK.bar)*RACK.lb,pan=r.items.reduce((a,q)=>a+q.lb,0);return{alu,pan,all:alu+pan}}
+function hitR(a,b){return a.d0<b.d1-1e-4&&b.d0<a.d1-1e-4&&a.x0<b.x1-1e-4&&b.x0<a.x1-1e-4}
+// A new panel goes to the first free place, from the back forward.
+function addRoof(kind){const r=roofOf();r.on=true;const q=kind==='solar'?{kind,...SOLAR,across:true}:{kind,long:DECKS[0][0],short:DECKS[0][1],lb:DECKS[0][2],t:DECK_T,across:false};
+  q.id='r'+(++r.next);const [d0,d1]=rails(r),z=rsize(q),n=Math.floor(2*RACK_X/z.c+1e-6),xs=n>=3?[-z.c,0,z.c]:n===2?[-RACK_X+z.c/2,RACK_X-z.c/2]:[0];
+  let spot=null;for(let d=d1-z.a/2-0.001;d>=d0+z.a/2&&!spot;d-=INCH)for(const x of xs){const t={...q,d,x};if(!r.items.some(o=>hitR(rbox(o),rbox(t)))){spot=[d,x];break}}
+  placeRoof(q,spot?spot[0]:(d0+d1)/2,spot?spot[1]:0,r);r.items.push(q);return q}
+// The plan shows the inside of the van or its roof. It is a way to look, kept apart from the plan itself.
+let planView='in';try{planView=localStorage.getItem('transit148-van-plan-view')==='roof'?'roof':'in'}catch(e){}
+function setPlanView(v){planView=v==='roof'?'roof':'in';try{localStorage.setItem('transit148-van-plan-view',planView)}catch(e){}
+  for(const b of document.querySelectorAll('#planview button'))b.setAttribute('aria-pressed',String(b.dataset.pv===planView))}
+const rlow=q=>q.kind==='solar'?`${Math.round(q.watt)} W solar panel`:`${q.long} × ${q.short} in deck panel`;
+function rackData(){const r=roofOf(),[d0,d1]=rails(r);return{profile:'80/20 1515-LITE',rail_length_in:r.len,rails_center_to_center_in:RACK.cc,rails_d:[round(d0),round(d1)],crossbar_length_in:RACK.bar,crossbars_d:crossbars(),brackets_d:feet(),brackets_where:'a guess: measure your roof holes',
+  panels:r.items.map(q=>({panel:q.kind,...(q.kind==='solar'?{watts:q.watt}:{}),long_in:q.long,wide_in:q.short,long_side:q.across?'across':'along',d:q.d,x:q.x,lb:q.lb,top_in_over_ground:+rTop(q).toFixed(2)})),
+  weight_lb:+rackLb().all.toFixed(1),height_in_over_ground:+rackHeight().toFixed(2)}}
+// The captain seat as a galley: a pine top that hooks into the headrest holes and lies on the seat, with an aluminum
+// frame in front of the seat (a microwave on a shelf, a 20 L water jug on the floor). Sizes in inches, from your photo: a guess.
+const GAL0={l:34,w:24,h:40}, GAL_MIN={l:20,w:16,h:30}, GAL_MAX={l:48,w:36,h:46}, JUG={w:13.7,d:6.8,h:18.8,lb:48}, MICRO={w:17.3,d:13,h:10.2}, SHELF=19.5;
+function galOf(){const g=S.galley&&typeof S.galley==='object'?S.galley:{};const o={on:g.on===true,v:2};
+  for(const k in GAL0){const v=k==='h'&&g.v!==2?undefined:g[k];o[k]=typeof v==='number'&&isFinite(v)?Math.min(GAL_MAX[k],Math.max(GAL_MIN[k],v)):GAL0[k]}return S.galley=o}
+// The galley, when the captain seat is in the van and is a galley: its top (from the seat back to the front of the frame,
+// from the wall side of the seat in), and the frame on the floor in front of the seat.
+function galley(){const g=galOf(),p=S.seats.cap;if(!g.on||!p||!p.row)return null;const kd=KINDS.single,back=ROWS[p.row],sx=p.x<0?-1:1;
+  const wall=p.x+sx*kd.w/2,inner=wall-sx*g.w*INCH,d0=back-g.l*INCH,front=back-kd.d;
+  const x0=Math.max(-IN,Math.min(wall,inner)),x1=Math.min(IN,Math.max(wall,inner));
+  return{top:{d0,d1:back,x0,x1},frame:{d0,d1:Math.max(d0,front),x0,x1},h:g.h,back,front,sx,row:p.row}}
+// Only a bike shorter than the van is wide can turn across it.
+const canTurn=id=>!ITEMS[id].ride||ITEMS[id].ride!=='bike'||ITEMS[id].d<=2*IN-INCH;
+const itemLb=id=>ITEMS[id].lb+(id==='tank'&&S.items.tank.full?WATER_LB:0);
+// Heights are in inches over the floor (the side view). Wheel well: about 35 in long, 11 in tall, 8 in out from the wall (Upfit Supply).
+// Roof: 77.0 in in the passenger van (Ford, "cargo height max"). The seats are drawn up to about 40 in at the back.
+const WELL_H=11, CEIL=77, SEAT_H=40;
+// The rear door opening of the passenger van: 72.2 in high and 59.8 in wide (Ford, 2025 Transit tech specs).
+// The ducts at the back go up beside it and across over it, not in it.
+const REAR_OPEN={h:72.2,w:59.8*INCH};
+const DUCT_Z=[66,72],DUCT_D0=1.30;
+const ACP=[{name:'rear A/C unit',d0:AC.d0,d1:AC.d1,x0:AC.x0,x1:AC.x1,z0:0,z1:AC.h},
+  {name:'rear A/C duct up the back corner',d0:4.75,d1:REAR_IN,x0:-IN,x1:-REAR_OPEN.w/2,z0:AC.h,z1:CEIL},
+  {name:'rear A/C duct over the rear doors',d0:4.75,d1:REAR_IN,x0:-IN,x1:IN,z0:REAR_OPEN.h+0.3,z1:CEIL},
+  {name:'rear A/C duct on the driver-side wall',d0:DUCT_D0,d1:REAR_IN,x0:-IN,x1:-IN+0.10,z0:DUCT_Z[0],z1:DUCT_Z[1]},
+  {name:'rear A/C duct on the door-side wall',d0:DUCT_D0,d1:REAR_IN,x0:IN-0.10,x1:IN,z0:DUCT_Z[0],z1:DUCT_Z[1]}];
+// Build parts. A beam: h is its top; it goes across the van (turn 0) or along it (turn 1); len in inches.
+// A deck: h is where its bottom sits (the top of its beams); w across, l along, in inches.
+const PROF={'1530':{name:'80/20 1530 (1.5 × 3 in)',short:'80/20',w:1.5,t:3,stock:120,fill:'#c3ccd4'},'2x4':{name:'2×4 lumber (1.5 × 3.5 in)',short:'2×4',w:1.5,t:3.5,stock:96,fill:'#d8b57a'}};
+const DECK={birch34:{name:'Baltic birch, 3/4 in',short:'Birch ¾"',t:0.75,fill:'#ead2a0'},birch12:{name:'Baltic birch, 1/2 in',short:'Birch ½"',t:0.5,fill:'#efdcb3'},slats:{name:'Slats, 1×4 (0.75 × 3.5 in)',short:'Slats',t:0.75,slat:3.5,fill:'#d9b67c'}};
+const KITS={bed:'Bed',galley:'Galley'};
+const KEY='transit148-van-plan-v5', OLD_KEY='transit148-seat-plan-v4';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inch=m=>Math.round(m/0.0254)+' in';
+const both=m=>inch(m)+' ('+m.toFixed(2)+' m)';
+
+function fromPreset(p){return {seats:Object.fromEntries(PIECES.map(q=>{const v=p.s[q.id];return [q.id,v?{row:v,x:mountX(q.kind,v)}:{row:null,x:0}]})),swivel:{driver:!!p.sw[0],passenger:!!p.sw[1]}}}
+// In DIY the page is in a frame of the page Van: the plan comes from the build of DIY, and each change goes back to it
+// (a message to the page Van). Alone, the page keeps the plan on this device.
+const EMBED=window.parent!==window;
+const tell=m=>{if(EMBED)window.parent.postMessage(m,location.origin)};
+// A stored plan, made whole, or null when it is not a plan.
+function fit(saved){if(!(saved&&typeof saved==='object'&&saved.seats&&PIECES.every(q=>saved.seats[q.id])&&saved.items&&typeof saved.items==='object'))return null;
+  const base=newItems();for(const id of ITEM_IDS)if(!saved.items[id])saved.items[id]=base[id];
+  if(!Array.isArray(saved.parts))saved.parts=[];saved.next=Math.max(saved.next||0,...saved.parts.map(p=>parseInt(String(p.id).slice(1))||0));return saved}
+let S={...fromPreset(PRESETS[0]),items:newItems(),parts:[],next:0};
+if(!EMBED)try{let saved=JSON.parse(localStorage.getItem(KEY));if(!saved)saved=JSON.parse(localStorage.getItem(OLD_KEY));S=fit(saved)||S}catch(e){}
+let sel=null, hist=[], drag=null, horiz=true, k=1;
+const kind=id=>KINDS[PIECES.find(q=>q.id===id).kind];
+const save=()=>{if(EMBED)tell({type:'diy-van-plan',plan:S});else try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const push=()=>{hist.push(JSON.stringify(S));if(hist.length>60)hist.shift()};
+
+// A free place in a row for a seat of width w, near x; null if the row has no room.
+function spot(row,w,want,ignore){
+  const others=PIECES.filter(q=>q.id!==ignore&&S.seats[q.id].row===row).map(q=>{const h=kind(q.id).w/2,x=S.seats[q.id].x;return{l:x-h,r:x+h}});
+  const hw=HIP[row],clamp=v=>Math.min(hw-w/2,Math.max(-hw+w/2,v));
+  const c=[clamp(want)];for(const o of others)c.push(clamp(o.l-w/2),clamp(o.r+w/2));
+  const ok=v=>others.every(o=>v+w/2<=o.l+1e-6||v-w/2>=o.r-1e-6);
+  const good=c.filter(ok).sort((a,b)=>Math.abs(a-want)-Math.abs(b-want));
+  return good.length?round(good[0]):null;
+}
+const nearRow=d=>+Object.keys(ROWS).sort((a,b)=>Math.abs(ROWS[a]-0.27-d)-Math.abs(ROWS[b]-0.27-d))[0];
+// The size of an item on the floor (a turn swaps w and d), its box, and the boxes of the seats.
+const dims=id=>{const it=ITEMS[id];return S.items[id].turn%2?{w:it.d,d:it.w}:{w:it.w,d:it.d}};
+const itemBox=id=>{const p=S.items[id],z=dims(id);return{d0:p.d-z.d/2,d1:p.d+z.d/2,x0:p.x-z.w/2,x1:p.x+z.w/2}};
+// The E3600 can sit on its expansion battery: when it is over the battery (half of it or more), it stands on it.
+const area=(a,b)=>Math.max(0,Math.min(a.d1,b.d1)-Math.max(a.d0,b.d0))*Math.max(0,Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0));
+function onTop(id){const us=ITEMS[id].on;if(!us||!S.items[id].on||ITEMS[id].lift)return null;const a=itemBox(id),half=0.5*(a.d1-a.d0)*(a.x1-a.x0);
+  for(const u of us)if(u!==id&&S.items[u]&&S.items[u].on&&area(a,itemBox(u))>=half-1e-9)return u;return null}
+const itemBot=id=>{const u=onTop(id);return u?itemTop(u):0}, itemTop=id=>itemBot(id)+ITEMS[id].h;
+// Everything that stands on a thing, and on those, with where each is from it (to move them all together).
+function stackOf(id){const p=S.items[id],out=[],seen=new Set([id]);for(let i=-1;i<out.length;i++){const b=i<0?id:out[i].id;
+    for(const r of ITEM_IDS)if(!seen.has(r)&&onTop(r)===b){seen.add(r);out.push({id:r,d:S.items[r].d-p.d,x:S.items[r].x-p.x})}}return out}
+const sameUp=(a,b)=>itemBot(a)<itemTop(b)-1e-6&&itemBot(b)<itemTop(a)-1e-6;
+function seatBoxes(){
+  const b=[];for(const [n,sx] of[['driver',-1],['passenger',1]]){const x=sx*FRONT_X,sw=S.swivel[n];b.push({name:`${n} seat`,d0:FRONT_BACK-FRONT_D-(sw?0.10:0),d1:FRONT_BACK+(sw?0:0.10),x0:x-FRONT_W/2,x1:x+FRONT_W/2})}
+  for(const q of PIECES){const p=S.seats[q.id];if(!p.row)continue;const kd=KINDS[q.kind];b.push({name:kd.name,d0:ROWS[p.row]-kd.d,d1:ROWS[p.row]+0.10,x0:p.x-kd.w/2,x1:p.x+kd.w/2})}
+  const g=galley();if(g)b.push({name:'galley on the captain seat',...g.top,top:g.h+0.75,galley:true});
+  return b}
+const hit=(a,b)=>a.d0<b.d1-1e-6&&b.d0<a.d1-1e-6&&a.x0<b.x1-1e-6&&b.x0<a.x1-1e-6;
+const wells=[{d0:WELL[0],d1:WELL[1],x0:WELL_IN,x1:IN},{d0:WELL[0],d1:WELL[1],x0:-IN,x1:-WELL_IN}];
+// An item stays on the floor of the van, behind the dash, and moves in steps of 1 in.
+function place(id,d,x){const z=dims(id),q=v=>round(Math.round(v/INCH)*INCH);
+  S.items[id].d=Math.min((ITEMS[id].lift?REAR_IN:backAtM(backTop(id)))-z.d/2,Math.max(0.35+z.d/2,q(d)));S.items[id].x=Math.min(IN-z.w/2,Math.max(-IN+z.w/2,q(x)))}
+const wantX=(id,r)=>{const m=mountX(PIECES.find(q=>q.id===id).kind,r);return m===null?-HIP[r]:m};
+
+// The water tank: does it sit over a wheel well, as it is made to?
+function tankFit(){const p=S.items.tank;if(!p.on||p.turn%2)return 0;const b=itemBox('tank');
+  for(const s of[-1,1])if(Math.abs(p.x-wellX(s))<0.013&&b.d0<=WELL[0]+1e-6&&b.d1>=WELL[1]-1e-6)return s;return 0}
+const wellName=s=>s<0?'driver-side':'door-side';
+
+// Build parts: beams and decks.
+const fq=v=>Math.round(v*4)/4; // heights in steps of 1/4 in
+const frac=v=>{const n=Math.round(v*4)/4,w=Math.floor(n),f=n-w;return (w||!f?w:'')+(f?['','¼','½','¾'][f*4]:'')};
+const fin=v=>frac(v)+' in';
+const P=id=>S.parts.find(p=>p.id===id);
+const isPart=id=>typeof id==='string'&&id[0]==='p'&&!!P(id);
+const onParts=()=>S.parts.filter(p=>p.on);
+const thick=p=>p.type==='beam'?PROF[p.prof].t:DECK[p.mat].t;
+const vr=p=>p.type==='beam'?[p.h-PROF[p.prof].t,p.h]:[p.h,p.h+DECK[p.mat].t];
+const pname=p=>p.type==='beam'?`${PROF[p.prof].short} beam, ${p.len} in`:(KITS[p.kit]||'Deck');
+const plong=p=>p.type==='beam'?`Beam, ${PROF[p.prof].name}, ${p.len} in long`:`${KITS[p.kit]||'Deck'}: ${DECK[p.mat].name}, ${p.l} × ${p.w} in`;
+function pbox(p){if(p.type==='beam'){const L=p.len*INCH,W=PROF[p.prof].w*INCH;return p.turn?{d0:p.d-L/2,d1:p.d+L/2,x0:p.x-W/2,x1:p.x+W/2}:{d0:p.d-W/2,d1:p.d+W/2,x0:p.x-L/2,x1:p.x+L/2}}
+  const w=p.w*INCH,l=p.l*INCH,e=p.d+l/2;return{d0:e-(p.l-(p.shut||0))*INCH,d1:e,x0:p.x-w/2,x1:p.x+w/2}}
+const near=(a,b)=>Math.abs(a-b)<0.13;
+// The beams that hold a deck: under it, with their top at its height.
+const support=dk=>onParts().filter(b=>b.type==='beam'&&near(b.h,dk.h)&&hit(pbox(b),pbox(dk)));
+// The decks that rest on a beam.
+const carried=b=>onParts().filter(d=>d.type==='deck'&&near(b.h,d.h)&&hit(pbox(b),pbox(d)));
+// What moves together: a deck with its beams (a bed or a galley), or a beam with the decks on it and their beams.
+function group(p){const seen=new Set([p.id]);const todo=[p];
+  while(todo.length){const q=todo.pop();const more=q.type==='deck'?support(q):carried(q);for(const r of more)if(!seen.has(r.id)){seen.add(r.id);todo.push(r)}}
+  return S.parts.filter(r=>seen.has(r.id))}
+// The legs: a beam end that does not touch a wall goes down to the floor.
+const WALLGAP=0.5*INCH;
+function legs(b){const L=b.len*INCH,o=0.75*INCH,out=[];
+  if(!b.turn){for(const s of[-1,1]){const e=b.x+s*L/2;if(Math.abs(e)<IN-WALLGAP)out.push({d:b.d,x:e-s*o})}}
+  else if(Math.abs(b.x)+PROF[b.prof].w*INCH/2<IN-WALLGAP)for(const s of[-1,1])out.push({d:b.d+s*(L/2-o),x:b.x});
+  return out.map(l=>({...l,box:{d0:l.d-o,d1:l.d+o,x0:l.x-o,x1:l.x+o},top:b.h-PROF[b.prof].t}))}
+const atWall=b=>!b.turn?[-1,1].filter(s=>Math.abs(b.x+s*b.len*INCH/2)>=IN-WALLGAP):(Math.abs(b.x)+PROF[b.prof].w*INCH/2>=IN-WALLGAP?[Math.sign(b.x)]:[]);
+// Move parts together by dd, dx (meters); they stay inside the walls, in steps of 1 in, and snap to a wall within 1 in.
+const FLOOR_D0=0.35;
+function moveParts(list,orig,dd,dx){
+  const q=v=>Math.round(v/INCH)*INCH;dd=q(dd);dx=q(dx);
+  const U=list.reduce((u,p)=>{const o=orig[p.id],b=pbox({...p,d:o.d,x:o.x});return{d0:Math.min(u.d0,b.d0),d1:Math.max(u.d1,b.d1),x0:Math.min(u.x0,b.x0),x1:Math.max(u.x1,b.x1)}},{d0:9,d1:-9,x0:9,x1:-9});
+  // The back limit is the shut rear doors, which lean in: each part stops where the doors are at its top.
+  const lim=Math.min(...list.map(p=>{const o=orig[p.id];return backAtM(vr(p)[1]*INCH)-pbox({...p,d:o.d,x:o.x}).d1}));
+  dd=Math.min(lim,Math.max(FLOOR_D0-U.d0,dd));dx=Math.min(IN-U.x1,Math.max(-IN-U.x0,dx));
+  if(Math.abs(IN-(U.x1+dx))<INCH*1.01)dx=IN-U.x1;if(Math.abs(-IN-(U.x0+dx))<INCH*1.01)dx=-IN-U.x0;if(Math.abs(lim-dd)<INCH*1.01)dd=lim;
+  for(const p of list){p.d=round(orig[p.id].d+dd);p.x=round(orig[p.id].x+dx)}}
+// Set the height of a part and of all that moves with it; nothing goes under the floor or over the roof.
+// A part that was against the shut rear doors stays against them: lower, it can go further back; higher, it moves forward.
+const toDoors=g=>Math.min(...g.map(r=>backAtM(vr(r)[1]*INCH)-pbox(r).d1));
+function setHeight(p,h){const g=group(p);let dh=fq(h)-p.h;
+  const lo=Math.min(...g.map(r=>vr(r)[0])),hi=Math.max(...g.map(r=>vr(r)[1]));dh=Math.min(CEIL-hi,Math.max(-lo,dh));
+  const atBack=toDoors(g)<INCH*1.01;
+  for(const r of g)r.h=fq(r.h+dh);
+  if(atBack){const dd=toDoors(g);for(const r of g)r.d=round(r.d+dd)}}
+// A lone deck goes to the top of the beams under it; a lone beam goes up to the deck over it.
+function settle(p){if(p.type==='deck'){if(support(p).length)return;const bs=onParts().filter(b=>b.type==='beam'&&hit(pbox(b),pbox(p)));if(bs.length)p.h=Math.max(...bs.map(b=>b.h))}
+  else{if(carried(p).length)return;const ds=onParts().filter(d=>d.type==='deck'&&hit(pbox(p),pbox(d)));if(ds.length)p.h=Math.max(...ds.map(d=>d.h))}}
+// New parts. Bed: a 70 × 60 in deck of sliding 1×4 slats on three 80/20 beams across, wall to wall, at the back, 34 in up.
+// Galley: a 48 × 24 in counter on two short beams from the driver-side wall, with a leg at the aisle end; the top is at 36 in.
+const WALL_IN=Math.floor(2*IN/INCH);
+function newPart(o){const p={id:'p'+(S.next=(S.next||0)+1),on:true,turn:0,...o};S.parts.push(p);return p}
+function make(kind,at,long){const ids=[];
+  if(kind==='bed'||kind==='galley'){const bed=kind==='bed';
+    const w=bed?WALL_IN:24,l=long||(bed?60:48),h=bed?34:35.25,x=bed?0:round(-IN+w*INCH/2),d=at??(bed?round(REAR_IN-l*INCH/2):2.90);
+    const dk=newPart({type:'deck',kit:kind,mat:bed?'slats':'birch34',gap:2,w,l,h,d,x});ids.push(dk.id);
+    const n=bed?3:2;for(let i=0;i<n;i++){const bd=round(d-l*INCH/2+0.75*INCH+i*(l-1.5)*INCH/(n-1));ids.push(newPart({type:'beam',prof:'1530',len:w,h,d:bd,x}).id)}
+    return ids}
+  if(kind.startsWith('beam'))return[newPart({type:'beam',prof:kind==='beam2x4'?'2x4':'1530',len:WALL_IN,h:30,d:at??3.0,x:0}).id];
+  const dk=newPart({type:'deck',kit:null,mat:kind==='slats'?'slats':'birch34',gap:2,w:48,l:24,h:30,d:at??3.0,x:0});settle(dk);return[dk.id]}
+// Slats run across the beams under them.
+function slatAlongD(dk){const bs=support(dk);if(!bs.length)return true;return bs.filter(b=>!b.turn).length>=bs.length/2}
+function slatList(dk){const s=DECK.slats.slat,g=dk.gap||2,along=slatAlongD(dk),span=along?dk.w:dk.l,n=Math.max(1,Math.floor((span+g)/(s+g))),pitch=n>1?(span-s)/(n-1):0;
+  if(slideOk(dk)){const w=dk.w,m=Math.max(3,Math.floor((w+PLAY)/(s+PLAY))),p=(w-s)/(m-1),hf=halfL(dk),sh=dk.shut||0;
+    const segs=Array.from({length:m},(_,i)=>({a:-w/2+s/2+i*p,fixed:i%2===0,off:i%2===0?dk.l/2-hf/2:-dk.l/2+hf/2+sh}));
+    return{along:true,slide:true,n:m,len:hf,at:segs.map(q=>q.a),segs,fixed:segs.filter(q=>q.fixed).length,gap:Math.round((p-s)*100)/100}}
+  return{along,n,len:along?dk.l:dk.w,at:Array.from({length:n},(_,i)=>-span/2+s/2+i*pitch)}}
+// A sliding slat bed: two sets of slats along the van, side by side in turn. The back set is fixed to the beams under its part;
+// the front set is fixed to the front beam and slides back between the fixed slats. Shut, the two sets make one solid deck.
+// Each set is half the bed and OVER in more, so open, the sets still overlap and the slats that slide rest on a fixed beam.
+// The slats are PLAY apart, which is just room to slide.
+const PLAY=0.125, OVER=8;
+const halfL=p=>Math.min(p.l,Math.ceil((p.l+OVER)/2));
+const slideOn=p=>p.type==='deck'&&p.mat==='slats'&&!!(p.slide??p.kit==='bed');
+const slideOk=p=>slideOn(p)&&p.l-halfL(p)>=4&&slatAlongD(p);
+// Shut: the front slats and the beams under the front part go back; open: they come back out.
+function setShut(p,on){
+  if(on&&!p.shut&&slideOk(p)){const hf=halfL(p),sh=p.l-hf,edge=p.d+p.l*INCH/2-hf*INCH;
+    const bs=support(p).filter(b=>!b.turn&&b.d<edge-1e-6);for(const b of bs)b.d=round(b.d+sh*INCH);p.shut=sh;p.ride=bs.map(b=>b.id)}
+  else if(!on&&p.shut){const sh=p.shut;for(const id of p.ride||[]){const b=P(id);if(b)b.d=round(b.d-sh*INCH)}delete p.shut;delete p.ride;
+    // Open, it must not go past the front of the floor.
+    const d0=pbox(p).d0;if(d0<FLOOR_D0){const dd=FLOOR_D0-d0;for(const r of group(p))r.d=round(r.d+dd)}}}
+// Before a change to a deck's size, stuff or way, it opens.
+const openUp=p=>{if(p&&p.type==='deck'&&p.shut)setShut(p,false)};
+const toggleShut=p=>{if(!slideOk(p))return false;setShut(p,!p.shut);return true};
+// Everything a part runs into: seats, items, wheel wells, other decks; for a beam, also its legs on the floor.
+function partHits(p){const out=[],b=pbox(p),[lo,hi]=vr(p),g=new Set(group(p).map(r=>r.id));
+  const tall=(o,top,bot=0)=>hit(b,o)&&lo<top-1e-6&&hi>bot+1e-6;
+  for(const o of seatBoxes())if(tall(o,o.top||SEAT_H))out.push('the '+o.name);
+  if(vanOf().ac)for(const a of ACP)if(tall(a,a.z1,a.z0))out.push('the '+a.name);
+  for(const id of ITEM_IDS){if(!S.items[id].on)continue;const it=ITEMS[id],top=itemTop(id)/INCH;if(it.lift?tall(itemBox(id),top,top-1.5):tall(itemBox(id),top,itemBot(id)/INCH))out.push('the '+it.short)}
+  if(wells.some(w=>tall(w,WELL_H)))out.push('a wheel well');
+  for(const r of onParts())if(r.id!==p.id&&!g.has(r.id)&&(r.type==='deck'||p.type==='deck')){const [a,z]=vr(r);if(hit(b,pbox(r))&&lo<z-1e-6&&hi>a+1e-6)out.push('the '+pname(r))}
+  if(p.type==='beam')for(const l of legs(p)){
+    for(const o of seatBoxes())if(hit(l.box,o))out.push('the '+o.name+' (a leg)');
+    for(const id of ITEM_IDS)if(S.items[id].on&&!ITEMS[id].lift&&!onTop(id)&&hit(l.box,itemBox(id)))out.push('the '+ITEMS[id].short+' (a leg)');
+    if(wells.some(w=>hit(l.box,w)))out.push('a wheel well (a leg)')}
+  return[...new Set(out)]}
+// The room under a deck: down to the bottom of its beams.
+const under=dk=>{const bs=support(dk);return bs.length?Math.min(...bs.map(b=>vr(b)[0])):dk.h};
+
+// The drawing: van coordinates (d back from the front axle, x across) to SVG units (cm).
+const M=46, MR=80;   // MR: the room left behind the van, for the rear doors when they swing open
+// MS: the room at each side of the plan, so the rear doors still show when they are open 180 degrees, out to the sides.
+const MS=Math.max(M,Math.ceil((2*DOOR_W+0.03-HALF)*100)+4);
+function pt(d,x){return horiz?[(REAR-d)*100+MR,(x+HALF)*100+MS]:[(x+HALF)*100+MS,(d-FRONT)*100+M]}
+function box(d0,d1,x0,x1){const a=pt(d0,x0),b=pt(d1,x1);return{x:Math.min(a[0],b[0]),y:Math.min(a[1],b[1]),w:Math.abs(a[0]-b[0]),h:Math.abs(a[1]-b[1])}}
+const rect=(r,a='')=>`<rect x="${r.x.toFixed(1)}" y="${r.y.toFixed(1)}" width="${r.w.toFixed(1)}" height="${r.h.toFixed(1)}" ${a}/>`;
+const text=(d,x,t,size,a='')=>{const p=pt(d,x);return `<text x="${p[0].toFixed(1)}" y="${p[1].toFixed(1)}" font-size="${size.toFixed(1)}" text-anchor="middle" dominant-baseline="central" ${a}>${esc(t)}</text>`};
+
+function seatSVG(id,back,x,w,dep,places,label,facing,cls,fill){
+  // back: where the back of the seat meets the floor. facing 1: to the front; -1: turned to the rear.
+  const c=back-dep/2;
+  const b0=facing>0?back-LEAN:back-dep-0.10, b1=facing>0?back+0.10:back-dep+LEAN, on=sel===id;
+  let g=`<g class="${cls}" data-id="${id}" tabindex="0" role="button" aria-label="${esc(label)}">`;
+  g+=rect(box(Math.min(back-dep,b0),Math.max(back,b1),x-w/2-0.03,x+w/2+0.03),'fill="transparent"');
+  g+=rect(box(b0,b1,x-w/2,x+w/2),`rx="5" fill="var(--back)"`);
+  for(let i=0;i<places;i++){const l=x-w/2+w*i/places+(i?0.012:0),r=x-w/2+w*(i+1)/places-(i<places-1?0.012:0);
+    g+=rect(box(back-dep,back,l,r),`rx="6" fill="${fill}" stroke="${on?'var(--acc)':'#0006'}" stroke-width="${on?4.5/k:1/k}"`)}
+  // Across the van, a bench label turns to run along the bench.
+  const turn=horiz&&places>1, room=(horiz&&!turn?dep:w)*100*0.92, fs=Math.max(Math.min(13/k,room/(label.length*0.56)),9/k), mid=pt(c,x);
+  g+=text(c,x,label,fs,`style="fill:#0e1c2b;font-weight:600;pointer-events:none;stroke:${fill};stroke-width:${3/k};paint-order:stroke"`+(turn?` transform="rotate(-90 ${mid.join(' ')})"`:''));
+  return g+'</g>';
+}
+
+function itemSVG(id){
+  const it=ITEMS[id],p=S.items[id],z=dims(id),on=sel===id,f=13/k;
+  let g=`<g class="piece item" data-id="${id}" tabindex="0" role="button" aria-label="${esc(it.name)}">`;
+  if(it.lift){const wx=p.x<0?-IN:IN,a=pt(p.d,wx),b=pt(p.d,p.x);
+    g+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#d8dee4" stroke-width="${4/k}" stroke-linecap="round"/>`;
+    g+=rect(box(p.d-0.086,p.d+0.086,p.x<0?-IN:IN-0.03,p.x<0?-IN+0.03:IN),'fill="#d8dee4"')}
+  if(it.ride){g+=rideTop(id,on);
+    const along=(horiz?z.d:z.w)*100,across=(horiz?z.w:z.d)*100,turn=along<across,mid=pt(p.d,p.x),fs=Math.max(Math.min(f,Math.max(along,across)*0.9/(it.short.length*0.56)),9/k),tr=p.turn%2,lx=it.ride==='bike'&&!tr?p.x+0.16:p.x,ld=it.ride==='bike'&&tr?p.d+0.16:p.d;
+    const lm=pt(ld,lx);g+=text(ld,lx,it.short,fs,`style="fill:#e6edf3;font-weight:600;pointer-events:none;stroke:#0e1c2b;stroke-width:${3/k};paint-order:stroke"`+(turn?` transform="rotate(-90 ${lm.join(' ')})"`:''));return g+'</g>'}
+  g+=rect(box(p.d-z.d/2,p.d+z.d/2,p.x-z.w/2,p.x+z.w/2),`rx="${it.lift?4:6}" fill="${it.fill}" fill-opacity="${it.lift?0.6:1}" stroke="${on?'var(--acc)':it.lift?'#7a5a2c':'#0006'}" stroke-width="${on?4.5/k:1.4/k}"`+(it.lift?` stroke-dasharray="${6/k} ${3/k}"`:''));
+  g+=tankArch(id);
+  const along=(horiz?z.d:z.w)*100, across=(horiz?z.w:z.d)*100, turn=along<across, room=Math.max(along,across)*0.9;
+  const fs=Math.max(Math.min(f,room/(it.short.length*0.56)),9/k), mid=pt(p.d,p.x);
+  g+=text(p.d,p.x,it.short,fs,`style="fill:#0e1c2b;font-weight:600;pointer-events:none"`+(turn?` transform="rotate(-90 ${mid.join(' ')})"`:''));
+  return g+'</g>';
+}
+
+// The e-bike and the scooter from above: their outside box (dashed), then the wheels, the frame or deck, and the handlebar.
+function rideTop(id,on){const it=ITEMS[id],p=S.items[id],z=dims(id),I=INCH,tr=p.turn%2,L=(tr?z.w:z.d),a=tr?'x':'d';
+  // u: along the ride (from its front end), v: across it.
+  const P2=(u,v)=>tr?pt(p.d+v,p.x-L/2+u):pt(p.d-L/2+u,p.x+v),B=(u0,u1,v0,v1)=>{const A=P2(u0,v0),C=P2(u1,v1);return{x:Math.min(A[0],C[0]),y:Math.min(A[1],C[1]),w:Math.abs(A[0]-C[0]),h:Math.abs(A[1]-C[1])}};
+  const ln=(u0,v0,u1,v1,w,c)=>{const A=P2(u0,v0),C=P2(u1,v1);return`<line x1="${A[0].toFixed(1)}" y1="${A[1].toFixed(1)}" x2="${C[0].toFixed(1)}" y2="${C[1].toFixed(1)}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`};
+  let g=rect(box(p.d-z.d/2,p.d+z.d/2,p.x-z.w/2,p.x+z.w/2),`rx="6" fill="${it.fill}" fill-opacity=".18" stroke="${on?'var(--acc)':it.fill}" stroke-width="${on?4.5/k:1.4/k}" stroke-dasharray="${on?'none':`${5/k} ${3/k}`}"`);
+  if(it.ride==='bike'){const r=bikeR()*I,tw=3.3*I,s=L/(72.5*I);
+    for(const c of[r+0.5*I,L-r-0.5*I])g+=rect(B(c-r,c+r,-tw/2,tw/2),`rx="${3/k}" fill="#1b1f24"`);
+    g+=ln(r,0,L-r,0,5/k,it.fill)+ln(L-r-2*I*s,-7*I,L-r-2*I*s,7*I,4/k,'#c9d1d8')+ln(L-r-24*I*s,0,L-r-26*I*s,0,7/k,'#1b1f24');
+    g+=ln(r+9*I*s,-(it.w/2-I),r+9*I*s,it.w/2-I,4/k,'#d8dee4')+ln(r+9*I*s,0,r+3*I*s,0,4/k,'#d8dee4')}
+  else{const r=5*I,dw=6.5*I;
+    for(const c of[r,L-r])g+=rect(B(c-r,c+r,-1.2*I,1.2*I),`rx="${2/k}" fill="#1b1f24"`);
+    g+=rect(B(r+2*I,L-r-2*I,-dw/2,dw/2),`rx="${3/k}" fill="${it.fill}"`)+ln(r,0,L-6*I,0,3/k,'#d8dee4')+ln(L-6*I,-9.3*I,L-6*I,9.3*I,4/k,'#d8dee4')}
+  return g}
+// The e-bike and the scooter from the side: wheels, frame or deck, handlebar and seat.
+function rideSide(id,on){const it=ITEMS[id],p=S.items[id],z=dims(id),I=INCH,b=itemBot(id)/INCH,f=p.d-z.d/2,e=p.d+z.d/2,lw=2.2/ks;
+  const L=(d,h,d2,h2,w,c)=>{const A=sp(d,h),C=sp(d2,h2);return`<line x1="${A[0].toFixed(1)}" y1="${A[1].toFixed(1)}" x2="${C[0].toFixed(1)}" y2="${C[1].toFixed(1)}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`};
+  const C=(d,h,r)=>{const A=sp(d,h);return`<circle cx="${A[0].toFixed(1)}" cy="${A[1].toFixed(1)}" r="${(r*2.54).toFixed(1)}" fill="none" stroke="#c9d1d8" stroke-width="${3.3*2.54*0.6}"/>`};
+  let g=rect(sbox(f,e,b,b+it.h/I),`rx="3" fill="${it.fill}" fill-opacity=".12" stroke="${on?'var(--acc)':'#ffffff30'}" stroke-width="${on?3/ks:lw}" stroke-dasharray="${4/ks} ${3/ks}"`);
+  const H=it.h/I,open=it.ride==='scooter'&&gearOf().open;
+  if(p.turn%2){// Seen from the end: the wheel, the stem and the handlebar across.
+    const m=p.d,r=it.ride==='bike'?bikeR():5;g+=rect(sbox(m-1.6*I,m+1.6*I,b,b+2*r),`rx="${2/ks}" fill="#1b1f24"`);
+    if(it.ride==='scooter'&&!open){g+=rect(sbox(f,e,b+4,b+7),`rx="${2/ks}" fill="${it.fill}"`)+L(f+1*I,b+H-1,e-1*I,b+H-1,lw*2,'#c9d1d8');return g}
+    g+=L(m,b+r,m,b+H-1,lw*2,it.ride==='bike'?it.fill:'#c9d1d8')+L(f+1*I,b+H-1,e-1*I,b+H-1,lw*2,'#c9d1d8');return g}
+  if(it.ride==='bike'){const r=bikeR(),s=(e-f)/(72.5*I),v=H/42.5,fr=f+(r+0.5)*I,rr=e-(r+0.5)*I,bb=f+(72.5/2+2)*I*s,y=h=>b+h*v;
+    g+=C(fr,b+r,r)+C(rr,b+r,r);
+    g+=L(fr,b+r,f+(r+9*s)*I,y(40),lw*2,it.fill)+L(f+(r+7*s)*I,b+H,f+(r+12*s)*I,b+H,lw*2,'#c9d1d8');
+    g+=L(f+(r+9*s)*I,y(28),bb,y(11),lw*2.4,it.fill)+L(bb,y(11),rr,b+r,lw*2,it.fill)+L(bb,y(11),bb+4*I*s,y(30),lw*2,it.fill)+L(bb-1*I*s,y(32),bb+9*I*s,y(32),lw*3,'#1b1f24');
+    g+=L(bb+11*I*s,y(24),rr+6*I*s,y(24),lw*2.2,'#c9d1d8')}
+  else{const r=5,fr=f+r*I,rr=e-r*I;g+=C(fr,b+r,r)+C(rr,b+r,r)+rect(sbox(fr,rr,b+4,b+7),`rx="${2/ks}" fill="${it.fill}"`);
+    if(open)g+=L(fr,b+r,fr+3*I,b+H-1,lw*2,'#c9d1d8')+L(fr+1*I,b+H-1,fr+5*I,b+H-1,lw*3,'#1b1f24');
+    else g+=L(fr,b+r,fr+4*I,b+19,lw*2,'#c9d1d8')+L(fr+4*I,b+19,rr-2*I,b+19,lw*2,'#c9d1d8')}
+  return g}
+// A deck from above: see-through, so the beams under it show; slats as strips.
+function deckSVG(p){const b=pbox(p),dk=DECK[p.mat],on=sel===p.id||(sel&&isPart(sel)&&group(P(sel)).some(r=>r.id===p.id));
+  let g=`<g class="piece part" data-id="${p.id}" tabindex="0" role="button" aria-label="${esc(plong(p)+', '+fin(p.h)+' up')}">`;
+  if(p.mat==='slats'){const s=slatList(p),sw=DECK.slats.slat*INCH;g+=rect(box(b.d0,b.d1,b.x0,b.x1),'fill="transparent"');
+    if(s.slide){const L=s.len*INCH;for(const q of s.segs){const c=p.d+q.off*INCH,x=p.x+q.a*INCH;g+=rect(box(c-L/2,c+L/2,x-sw/2,x+sw/2),`rx="2" fill="${q.fixed?dk.fill:'#c99a55'}" fill-opacity=".85" stroke="#6b4e24" stroke-width="${0.8/k}"`)}
+      if(p.shut){const o=p.d-p.l*INCH/2;g+=rect(box(o,b.d0,b.x0,b.x1),`fill="none" pointer-events="none" stroke="#d9b67c" stroke-width="${1.6/k}" stroke-dasharray="${6/k} ${4/k}"`)}}
+    else for(const a of s.at){const r=s.along?box(b.d0,b.d1,p.x+a*INCH-sw/2,p.x+a*INCH+sw/2):box(p.d+a*INCH-sw/2,p.d+a*INCH+sw/2,b.x0,b.x1);g+=rect(r,`rx="2" fill="${dk.fill}" fill-opacity=".8" stroke="#6b4e24" stroke-width="${0.8/k}"`)}
+    g+=rect(box(b.d0,b.d1,b.x0,b.x1),`fill="none" stroke="${on?'var(--acc)':'#6b4e24'}" stroke-width="${on?4.5/k:1.2/k}" stroke-dasharray="${on?'none':`${5/k} ${3/k}`}"`)}
+  else g+=rect(box(b.d0,b.d1,b.x0,b.x1),`rx="3" fill="${dk.fill}" fill-opacity=".62" stroke="${on?'var(--acc)':'#6b4e24'}" stroke-width="${on?4.5/k:1.2/k}"`);
+  const pl=(b.d1-b.d0)/INCH,lab=`${pname(p)}${p.shut?' (shut)':''} · ${fin(p.h+dk.t)}`,along=(horiz?pl:p.w)*INCH*100,across=(horiz?p.w:pl)*INCH*100,turn=along<across*0.8,room=Math.max(along,across)*0.9;
+  const fs=Math.max(Math.min(14/k,room/(lab.length*0.56)),9/k);
+  // Move the label off the name of an item under the deck, so both can be read.
+  const perpX=horiz!==turn,half=lab.length*fs*0.28/100+0.2,tall=fs*1.3/100;
+  const under=ITEM_IDS.filter(id=>S.items[id].on&&!ITEMS[id].lift).map(id=>S.items[id]).filter(o=>o.d>b.d0&&o.d<b.d1&&o.x>b.x0&&o.x<b.x1);
+  const pd=(b.d0+b.d1)/2;let ld=pd,lx=p.x;
+  for(const o of[0,0.16,-0.16,0.3,-0.3]){const cd=perpX?pd:pd+o,cx=perpX?p.x+o:p.x;
+    if(perpX?(cx-tall/2<b.x0||cx+tall/2>b.x1):(cd-tall/2<b.d0||cd+tall/2>b.d1))continue;
+    if(!under.some(u=>perpX?(Math.abs(u.x-cx)<tall&&Math.abs(u.d-cd)<half):(Math.abs(u.d-cd)<tall&&Math.abs(u.x-cx)<half))){ld=cd;lx=cx;break}}
+  const mid=pt(ld,lx);
+  deckLabs.push(text(ld,lx,lab,fs,`style="fill:#0e1c2b;font-weight:700;pointer-events:none;stroke:${dk.fill};stroke-width:${3/k};paint-order:stroke"`+(turn?` transform="rotate(-90 ${mid.join(' ')})"`:'')));
+  return g+'</g>'}
+let deckLabs=[];
+// A beam from above, with a wide see-through edge to make it easy to pick, its legs and its wall ends.
+function beamSVG(p){const b=pbox(p),on=sel===p.id,pr=PROF[p.prof],pad=0.05;
+  let g=`<g class="piece part" data-id="${p.id}" tabindex="0" role="button" aria-label="${esc(plong(p)+', top at '+fin(p.h))}">`;
+  g+=rect(p.turn?box(b.d0,b.d1,b.x0-pad,b.x1+pad):box(b.d0-pad,b.d1+pad,b.x0,b.x1),'fill="transparent"');
+  g+=rect(box(b.d0,b.d1,b.x0,b.x1),`fill="${pr.fill}" stroke="${on?'var(--acc)':'#1d262e'}" stroke-width="${on?3.5/k:1/k}"`);
+  for(const l of legs(p))g+=rect(box(l.box.d0,l.box.d1,l.box.x0,l.box.x1),`fill="#1d262e" stroke="${pr.fill}" stroke-width="${1/k}"`);
+  for(const s of atWall(p)){const r=p.turn?box(b.d0,b.d1,s*IN-(s>0?0.012:0),s*IN+(s<0?0.012:0)):box(p.d-0.04,p.d+0.04,s*IN-(s>0?0.012:0),s*IN+(s<0?0.012:0));g+=rect(r,'fill="#ff6a13"')}
+  return g+'</g>'}
+// The tank from above: its arch shows as the dashed part over the well.
+function tankArch(id){const p=S.items[id];if(id!=='tank'||p.turn%2)return'';const s=p.x<0?-1:1,ar=box(p.d-0.445,p.d+0.445,s>0?p.x:p.x-ITEMS.tank.w/2,s>0?p.x+ITEMS.tank.w/2:p.x);
+  return rect(ar,`fill="none" stroke="#5a6b7a" stroke-width="${1.2/k}" stroke-dasharray="${5/k} ${3/k}" style="pointer-events:none"`)}
+
+// The galley on the captain seat, from above: the pine top (see-through, so you see what is under it), the sink,
+// the headrest posts, the frame in front of the seat, the microwave on its shelf and the water jug on the floor.
+function galleySVG(){const g=galley();if(!g)return'';const on=sel==='cap',t=g.top,p=S.seats.cap,inner=g.sx>0?t.x0:t.x1;
+  let h=`<g class="piece" data-id="cap" tabindex="0" role="button" aria-label="Galley on the captain seat">`;
+  h+=rect(box(t.d0,t.d1,t.x0,t.x1),`rx="4" fill="#d9b77e" fill-opacity=".82" stroke="${on?'var(--acc)':'#7a5a2b'}" stroke-width="${on?4.5/k:1.2/k}"`);
+  const fr=g.frame;if(fr.d1-fr.d0>0.02)for(const d of[fr.d0+0.02,fr.d1-0.02])for(const x of[t.x0+0.025,t.x1-0.025])h+=rect(box(d-0.015,d+0.015,x-0.015,x+0.015),'fill="#8d98a3"');
+  const md=(fr.d0+fr.d1)/2,mw=MICRO.w*INCH,mdp=Math.min(MICRO.d*INCH,Math.max(fr.d1-fr.d0,0.05)),mx=(t.x0+t.x1)/2;
+  if(fr.d1-fr.d0>0.05){h+=rect(box(md-mdp/2,md+mdp/2,mx-mw/2,mx+mw/2),`fill="none" stroke="#3b4652" stroke-width="${1.2/k}" stroke-dasharray="${4/k} ${3/k}"`);
+    if(!S.items.tank.on){const jw=JUG.w*INCH,jd=JUG.d*INCH;h+=rect(box(md-jd/2,md+jd/2,mx-jw/2,mx+jw/2),`rx="3" fill="#5c7a3a" fill-opacity=".75" stroke="#2f4220" stroke-width="${1/k}"`)}}
+  const sd=(t.d0+t.d1)/2,sr=Math.min(0.15,(t.d1-t.d0)/2-0.04,(t.x1-t.x0)/2-0.04),c=pt(sd,mx);
+  if(sr>0.04)h+=`<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="${(sr*100).toFixed(1)}" fill="#c9d3dc" stroke="#5a6b7a" stroke-width="${1.2/k}"/>`;
+  for(const x of[p.x-0.08,p.x+0.08]){const q=pt(g.back-0.06,x);h+=`<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${(1.6).toFixed(1)}" fill="#1d262e"/>`}
+  const fs=Math.max(Math.min(13/k,(t.x1-t.x0)*100*0.9/6*1.6),9/k),lab=pt(t.d0+0.09,mx);
+  h+=text(t.d0+0.09,mx,'Galley',fs,`style="fill:#3d2a10;font-weight:700;pointer-events:none"`+(horiz?` transform="rotate(-90 ${lab.join(' ')})"`:''));
+  return h+'</g>'}
+// The rear doors in the floor plan, seen from above: each one turns on its hinge at the back corner (tap to open or shut them).
+// u is along the door from its hinge, s is out from its outside face; the glass and the ladder ride on the door.
+const RHINGE=DOOR_W;
+function rearPlan(vw,k){const P=(sx,deg,u,s)=>{const t=deg*Math.PI/180;return pt(REAR-0.015+u*Math.sin(t)+s*Math.cos(t),sx*(RHINGE-u*Math.cos(t)+s*Math.sin(t)))};
+  const quad=(sx,deg,u0,u1,s0,s1,a)=>`<polygon points="${[[u0,s0],[u1,s0],[u1,s1],[u0,s1]].map(([u,q])=>P(sx,deg,u,q).map(v=>v.toFixed(1)).join(',')).join(' ')}" ${a}/>`;
+  const open=rearAt()>0.001,lab=`Rear doors, ${vw.rear?'open':'shut'}. Tap to ${vw.rear?'shut':'open'} them.`;
+  let s=`<g class="door" data-rear="1" tabindex="0" role="button" aria-label="${lab}" aria-pressed="${vw.rear}">`;
+  if(open)s+=`<line x1="${pt(REAR-0.015,-RHINGE)[0]}" y1="${pt(REAR-0.015,-RHINGE)[1]}" x2="${pt(REAR-0.015,RHINGE)[0]}" y2="${pt(REAR-0.015,RHINGE)[1]}" stroke="var(--acc)" stroke-width="${1.5/k}" stroke-dasharray="${5/k} ${4/k}"/>`;
+  for(const [sx,side,wi] of[[-1,'driver',7],[1,'door',6]]){const deg=rearDeg(side,rearAt());
+    s+=quad(sx,deg,-0.01,RHINGE+0.01,-0.07,0.10,'fill="transparent"');
+    s+=quad(sx,deg,0,RHINGE,-0.04,0.012,`fill="${open?'var(--acc)':'#cbd6e0'}"`);
+    if(vw.win[wi]){const c=RHINGE/2,h=RWIN.w*INCH/2;s+=quad(sx,deg,c-h,c+h,-0.03,0.0,'fill="#9ec5e8"')}
+    if(sx<0&&vw.ladder){const c=LADDER.from,h=LADDER.w*INCH/2,o=LADDER.off*INCH;s+=quad(sx,deg,c-h,c+h,0.012,0.012+o,`fill="#a9b3bd" fill-opacity=".75" stroke="#5a6b7a" stroke-width="${1/k}"`)}}
+  const tp=pt(REAR+0.5,0),f=13/k;
+  s+=`<text x="${tp[0]}" y="${tp[1]}" font-size="${(f*0.9).toFixed(1)}" text-anchor="middle" dominant-baseline="central" style="fill:var(--acc);font-weight:600"${horiz?` transform="rotate(-90 ${tp.join(' ')})"`:''}>${vw.rear?'Rear doors, open (tap)':'Rear doors (tap)'}</text>`;
+  return s+'</g>'}
+function draw(){
+  const svg=$('plan'),bw=$('planbox').clientWidth||800;
+  horiz=bw>=640;
+  const W=horiz?(REAR-FRONT)*100+M+MR:2*HALF*100+2*MS, H=horiz?2*HALF*100+2*MS:(REAR-FRONT)*100+M+MR;
+  svg.setAttribute('viewBox',`0 0 ${W.toFixed(0)} ${H.toFixed(0)}`);
+  k=bw/W;const f=13/k,line=1/k;
+  let s='';
+  if(planView==='roof'){svg.setAttribute('aria-label','The roof of the van from above, with the roof rack');svg.innerHTML=roofPlan(f);return}
+  svg.setAttribute('aria-label','The van from above with its seats');
+  // The body, the hood and the glass.
+  s+=rect(box(FRONT,REAR,-HALF,HALF),'rx="22" fill="var(--body)"');
+  s+=rect(box(FRONT,FIREWALL,-HALF+0.04,HALF-0.04),'rx="18" fill="var(--hood)"');
+  s+=rect(box(FIREWALL,-0.15,-IN+0.04,IN-0.04),'rx="6" fill="#9ec5e8" opacity=".55"');
+  for(const sx of[-1,1])s+=rect(box(-0.30,-0.10,sx>0?HALF:-HALF-0.16,sx>0?HALF+0.16:-HALF),'rx="4" fill="var(--body)"');
+  // The floor of the cab and of the back, the wells of the rear wheels.
+  s+=rect(box(-0.15,REAR_IN,-IN,IN),'rx="8" fill="var(--floor)"');
+  s+=rect(box(-0.15,0.35,-IN,IN),'rx="6" fill="#0b0f13"');
+  {const p=pt(0.5,-FRONT_X);s+=`<ellipse cx="${p[0]}" cy="${p[1]}" rx="${horiz?5:19}" ry="${horiz?19:5}" fill="none" stroke="#c9d3dc" stroke-width="${3/k}"/>`}
+  for(const sx of[-1,1])s+=rect(box(WELL[0],WELL[1],sx*WELL_IN,sx*IN),`rx="6" fill="#4a535c"`);
+  s+=text((WELL[0]+WELL[1])/2,(WELL_IN+IN)/2,'well',f*0.85,`style="fill:#d6dde4" transform="rotate(${horiz?0:90} ${pt((WELL[0]+WELL[1])/2,(WELL_IN+IN)/2).join(' ')})"`);
+  // The doors on the edges.
+  const edge=(d0,d1,sx,col,wd)=>rect(box(d0,d1,sx*(HALF-0.02),sx*(HALF+0.03)),`fill="${col}"`);
+  for(const sx of[-1,1])s+=edge(0.097,1.267,sx,'#cbd6e0');
+  const dk=doorAt(),dsh=dk*(DOOR[1]-DOOR[0]),dout=Math.min(1,dk*5)*0.07,vw=vanOf();
+  const glass=(d0,d1,sx,o=0)=>rect(box(d0,d1,sx*(HALF-0.015+o),sx*(HALF+0.025+o)),'fill="#9ec5e8" style="pointer-events:none"');
+  WIN.driver.forEach(([a,b],i)=>{if(vw.win[i])s+=glass(a,b,-1)});
+  WIN.door.slice(1).forEach(([a,b],i)=>{if(vw.win[4+i])s+=glass(a,b,1)});
+  s+=rearPlan(vw,k);
+  // The sliding door: tap it to open or shut it. Open, it slides back on the outside of the van.
+  {const lab=`Sliding door, ${vw.door?'open':'shut'}. Tap to ${vw.door?'shut':'open'} it.`;
+    s+=`<g class="door" data-door="1" tabindex="0" role="button" aria-label="${lab}" aria-pressed="${vw.door}">`;
+    s+=rect(box(DOOR[0]-0.05,DOOR[1]+dsh+0.05,HALF-0.12,HALF+0.42),'fill="transparent"');
+    if(dk>0.001)s+=rect(box(DOOR[0],DOOR[1],HALF-0.02,HALF+0.03),`fill="none" stroke="var(--acc)" stroke-width="${1.5/k}" stroke-dasharray="${5/k} ${4/k}"`);
+    s+=rect(box(DOOR[0]+dsh,DOOR[1]+dsh,HALF-0.02+dout,HALF+0.03+dout),'fill="var(--acc)"');
+    if(vw.win[3])s+=rect(box(WIN.door[0][0]+dsh,WIN.door[0][1]+dsh,HALF-0.012+dout,HALF+0.022+dout),'fill="#9ec5e8"');
+    s+='</g>'}
+  // The rows, with their names outside the van at the driver side.
+  for(const r in ROWS)for(const sx of[-1,1])s+=rect(box(ROWS[r]-0.58,ROWS[r]+0.12,sx*HIP[r],sx*IN),'fill="#5b6570" opacity=".55"');
+  for(const r in ROWS){const c=ROWS[r]-0.27;s+=rect(box(ROWS[r]-0.58,ROWS[r]+0.12,-IN+0.02,IN-0.02),`fill="none" stroke="#ffffff30" stroke-dasharray="${6/k} ${5/k}" stroke-width="${line}"`);
+    s+=text(c,-HALF-0.24,'Row '+r,f,`style="fill:var(--mute);font-weight:600"`)}
+  s+=text(FRONT_BACK-FRONT_D/2,-HALF-0.24,'Row 1',f,'style="fill:var(--mute);font-weight:600"');
+  {const dd=2.03+dsh,lab=vw.door?'Sliding door, open (tap)':'Sliding door (tap)';s+=text(dd,HALF+0.24,lab,f*0.9,`class="door" data-door="1" style="fill:var(--acc);font-weight:600"`+(horiz?'':` transform="rotate(90 ${pt(dd,HALF+0.24).join(' ')})"`))}
+  s+=text(FRONT-0.24,0,'Front',f*0.9,'style="fill:var(--mute)"'+(horiz?` transform="rotate(90 ${pt(FRONT-0.24,0).join(' ')})"`:''));
+  // The floor behind the last row.
+  const last=lastBack();const L=REAR_IN-last;
+  if(L>0.25){s+=rect(box(last+0.13,REAR_IN-0.03,-IN+0.08,IN-0.08),`rx="6" fill="none" stroke="var(--ok)" stroke-width="${1.5/k}" stroke-dasharray="${3/k} ${4/k}"`);
+    const lab=inch(L)+' of floor',need=lab.length*f*0.55,mid=pt((last+REAR_IN)/2,0),turn=horiz&&L*100<need+10;
+    const md=(last+REAR_IN)/2,spot0={d0:md-0.1,d1:md+0.1,x0:-0.3,x1:0.3},covered=onParts().some(q=>q.type==='deck'&&hit(pbox(q),spot0))||ITEM_IDS.some(id=>S.items[id].on&&!ITEMS[id].lift&&hit(itemBox(id),spot0));
+    if(!covered&&L*100>(turn?f*1.6:need+10))s+=text((last+REAR_IN)/2,0,lab,f,`style="fill:var(--ok);font-weight:600"`+(turn?` transform="rotate(-90 ${mid.join(' ')})"`:''))}
+  // The front seats, then the other seats.
+  for(const [n,sx] of[['driver',-1],['passenger',1]])s+=seatSVG(n,FRONT_BACK,sx*FRONT_X,FRONT_W,FRONT_D,1,S.swivel[n]?'Turned':(n==='driver'?'Driver':'Passenger'),S.swivel[n]?-1:1,'piece front','var(--front)');
+  for(const q of PIECES){const p=S.seats[q.id];if(!p.row)continue;const kd=KINDS[q.kind];s+=seatSVG(q.id,ROWS[p.row],p.x,kd.w,kd.d,kd.places,kd.short,1,'piece'+(drag&&drag.id===q.id?' drag':''),'var(--seat)')}
+  s+=galleySVG();
+  if(vw.ac)s+=rect(box(AC.d0,AC.d1,AC.x0,AC.x1),`rx="6" fill="#8d98a3" stroke="#5a6b7a" stroke-width="${1.2/k}" style="pointer-events:none"`);
+  for(const id of ITEM_IDS.slice().sort((a,b)=>itemBot(a)-itemBot(b)))if(S.items[id].on&&!ITEMS[id].lift)s+=itemSVG(id);
+  // The build, from the lowest up: decks (see-through), then the beams, so each beam can still be picked.
+  const ps=onParts().slice().sort((a,b)=>a.h-b.h);
+  deckLabs=[];for(const p of ps)if(p.type==='deck')s+=deckSVG(p);
+  for(const p of ps)if(p.type==='beam')s+=beamSVG(p);
+  s+=deckLabs.join('');
+  for(const id of ITEM_IDS)if(S.items[id].on&&ITEMS[id].lift)s+=itemSVG(id);
+  if(vw.ac){for(const a of ACP.slice(1))s+=rect(box(a.d0,a.d1,a.x0,a.x1),`fill="#cfd8e1" fill-opacity=".12" stroke="#cfd8e1" stroke-width="${1.2/k}" stroke-dasharray="${5/k} ${4/k}" style="pointer-events:none"`);
+    const c=pt((AC.d0+AC.d1)/2,(AC.x0+AC.x1)/2);s+=text((AC.d0+AC.d1)/2,(AC.x0+AC.x1)/2,'Rear A/C',f*0.8,`style="fill:#e6edf3;font-weight:600;pointer-events:none;stroke:#0e1c2b;stroke-width:${3/k};paint-order:stroke"`+(horiz?'':` transform="rotate(90 ${c.join(' ')})"`))}
+  if(drag&&drag.full){const p=pt(drag.d,drag.x);s+=`<g style="pointer-events:none"><rect x="${p[0]-62/k}" y="${p[1]-16/k}" width="${124/k}" height="${32/k}" rx="${8/k}" fill="var(--ink)"/>${text(drag.d,drag.x,'Row '+drag.full+' is full',f,'style="fill:var(--bg);font-weight:600"')}</g>`}
+  if(drag&&drag.out){const r=30/k,cx=Math.min(W-r,Math.max(r,pt(drag.d,drag.x)[0])),cy=Math.min(H-r,Math.max(r,pt(drag.d,drag.x)[1]));
+    s+=`<g style="pointer-events:none"><circle cx="${cx}" cy="${cy}" r="${r}" fill="var(--acc)"/><text x="${cx}" y="${cy}" font-size="${f}" text-anchor="middle" dominant-baseline="central" style="fill:#fff;font-weight:700">Out</text></g>`}
+  svg.innerHTML=s;
+}
+
+// The plan of the roof: the body, the flat roof and its slope to the cab, the factory roof holes, the rack and its panels.
+function roofPlan(f){const lw=1/k,r=roofOf(),rot=(d,x)=>horiz?'':` transform="rotate(90 ${pt(d,x).join(' ')})"`;let s='';
+  s+=rect(box(FRONT,REAR,-HALF,HALF),'rx="22" fill="var(--body)"');
+  s+=rect(box(FRONT,FIREWALL,-HALF+0.04,HALF-0.04),'rx="18" fill="var(--hood)"');
+  s+=rect(box(FIREWALL,-0.15,-IN+0.04,IN-0.04),'rx="6" fill="#9ec5e8" opacity=".55"');
+  for(const sx of[-1,1])s+=rect(box(-0.30,-0.10,sx>0?HALF:-HALF-0.16,sx>0?HALF+0.16:-HALF),'rx="4" fill="var(--body)"');
+  // The roof over the cab, the slope up from it and the flat roof (lighter the higher it is).
+  s+=rect(box(-0.15,ROOF_SLOPE[0][0],-ROOF_EDGE,ROOF_EDGE),'rx="10" fill="#3a434c" style="pointer-events:none"');
+  const n=6,[a0]=ROOF_SLOPE[0],a1=ROOF_FLAT[0];
+  for(let i=0;i<n;i++){const t=(i+0.5)/n,g=Math.round(0x3e+(0x56-0x3e)*t).toString(16);s+=rect(box(a0+(a1-a0)*i/n,a0+(a1-a0)*(i+1)/n+0.002,-ROOF_EDGE+0.03,ROOF_EDGE-0.03),`fill="#${g}${g}${(parseInt(g,16)+10).toString(16)}" style="pointer-events:none"`)}
+  s+=rect(box(ROOF_FLAT[0],ROOF_FLAT[1],-ROOF_EDGE,ROOF_EDGE),'rx="12" fill="#4b545e" style="pointer-events:none"');
+  s+=rect(box(ROOF_FLAT[0],ROOF_FLAT[1],-ROOF_W,ROOF_W),`rx="8" fill="#56606a" stroke="#ffffff18" stroke-width="${lw}" style="pointer-events:none"`);
+  {const c=(a0+a1)/2,lab='Roof slopes down to the cab';s+=text(c,0,lab,f*0.8,`style="fill:#c9d3dc;pointer-events:none"`+(horiz?` transform="rotate(90 ${pt(c,0).join(' ')})"`:''))}
+  // The factory roof holes, on each side.
+  for(const d of ROOF_PTS)for(const sx of[-1,1]){const p=pt(d,sx*RX);s+=`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(5/k).toFixed(1)}" fill="none" stroke="#e6edf3" stroke-width="${1.5/k}" style="pointer-events:none"/>`}
+  s+=text(ROOF_PTS[2],-HALF-0.24,'Driver side',f*0.85,'style="fill:var(--mute);font-weight:600"'+rot(ROOF_PTS[2],-HALF-0.24));
+  {const lab=(r.on?`Rack: ${r.len} in rails, ${crossbars().length} crossbars. `:'')+'Circles: factory roof holes (about where)';s+=text(ROOF_PTS[2],-HALF-0.5,lab,f*0.8,'style="fill:var(--mute)"'+rot(ROOF_PTS[2],-HALF-0.5))}
+  s+=text(ROOF_PTS[2],HALF+0.24,'Door side',f*0.85,'style="fill:var(--mute);font-weight:600"'+rot(ROOF_PTS[2],HALF+0.24));
+  s+=text(FRONT-0.24,0,'Front',f*0.9,'style="fill:var(--mute)"'+(horiz?` transform="rotate(90 ${pt(FRONT-0.24,0).join(' ')})"`:''));
+  if(!r.on){const c=(ROOF_FLAT[0]+ROOF_FLAT[1])/2;s+=text(c,0,'No roof rack yet. Add one under Roof rack.',f,'style="fill:#e6edf3;font-weight:600;pointer-events:none"'+rot(c,0));return s}
+  // The rack: the rails, the crossbars between them and a bracket at each roof hole under the rails.
+  const [d0,d1]=rails(r),hw=RACK.sz/2*INCH,alu='fill="#c9d1d8" stroke="#0006" stroke-width="'+lw+'" style="pointer-events:none"';
+  for(const d of crossbars())s+=rect(box(d-hw,d+hw,-RX,RX),alu);
+  for(const sx of[-1,1])s+=rect(box(d0,d1,sx*RX-hw,sx*RX+hw),alu);
+  for(const d of feet())for(const sx of[-1,1])s+=rect(box(d-1.25*INCH,d+1.25*INCH,sx*RX-hw-0.012,sx*RX+hw+0.012),'rx="2" fill="#1b1f24" style="pointer-events:none"');
+  // The panels, on the crossbars. Each one is a piece you can drag.
+  for(const q of r.items){const b=rbox(q),on=sel===q.id,st=`stroke="${on?'var(--acc)':'#0008'}" stroke-width="${on?3/k:lw}"`,z=rsize(q);
+    let g=`<g class="piece roofp" data-id="${q.id}" tabindex="0" role="button" aria-label="${esc(rname(q))}">`;
+    if(q.kind==='solar'){g+=rect(box(b.d0,b.d1,b.x0,b.x1),`rx="3" fill="#1d3557" ${st}`);
+      // The cells: a grid of thin lines, 6 along the short side and 10 along the long side (about as on a 195 W panel).
+      const na=q.across?6:10,nc=q.across?10:6;let ln='';
+      for(let i=1;i<na;i++){const d=b.d0+(b.d1-b.d0)*i/na,p=pt(d,b.x0+0.01),p2=pt(d,b.x1-0.01);ln+=`M${p[0].toFixed(1)} ${p[1].toFixed(1)}L${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`}
+      for(let i=1;i<nc;i++){const x=b.x0+(b.x1-b.x0)*i/nc,p=pt(b.d0+0.01,x),p2=pt(b.d1-0.01,x);ln+=`M${p[0].toFixed(1)} ${p[1].toFixed(1)}L${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`}
+      g+=`<path d="${ln}" stroke="#9ec5e8" stroke-opacity=".35" stroke-width="${lw}" style="pointer-events:none"/>`}
+    else{g+=rect(box(b.d0,b.d1,b.x0,b.x1),`rx="2" fill="#9aa4ae" ${st}`);
+      // The slots in the deck, along its long side.
+      let ln='';const along=!q.across,nn=Math.max(2,Math.floor((along?z.c:z.a)/(3*INCH)));
+      for(let i=1;i<nn;i++){if(along){const x=b.x0+(b.x1-b.x0)*i/nn,p=pt(b.d0+0.03,x),p2=pt(b.d1-0.03,x);ln+=`M${p[0].toFixed(1)} ${p[1].toFixed(1)}L${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`}
+        else{const d=b.d0+(b.d1-b.d0)*i/nn,p=pt(d,b.x0+0.03),p2=pt(d,b.x1-0.03);ln+=`M${p[0].toFixed(1)} ${p[1].toFixed(1)}L${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`}}
+      g+=`<path d="${ln}" stroke="#4a535c" stroke-width="${2.5/k}" stroke-linecap="round" style="pointer-events:none"/>`}
+    const lab=rshort(q),need=lab.length*f*0.85*0.55,wide=(horiz?z.a:z.c)*100,turn=wide<need+6&&(horiz?z.c:z.a)*100>wide,mid=pt(q.d,q.x);
+    g+=text(q.d,q.x,lab,f*0.85,`style="fill:#fff;font-weight:700;pointer-events:none;stroke:#0e1c2b;stroke-width:${3/k};paint-order:stroke"`+(turn?` transform="rotate(-90 ${mid.join(' ')})"`:''));
+    s+=g+'</g>'}
+  return s}
+
+// The side view: d along the van as in the plan (the front at the right), height in inches over the floor.
+const GROUND=28.7, SY0=24+(CEIL+8)*2.54;let ks=1;
+const sp=(d,h)=>[(REAR-d)*100+MR,SY0-h*2.54];
+function sbox(d0,d1,h0,h1){const a=sp(d0,h0),b=sp(d1,h1);return{x:Math.min(a[0],b[0]),y:Math.min(a[1],b[1]),w:Math.abs(a[0]-b[0]),h:Math.abs(a[1]-b[1])}}
+const stext=(d,h,t,size,a='')=>{const p=sp(d,h);return `<text x="${p[0].toFixed(1)}" y="${p[1].toFixed(1)}" font-size="${size.toFixed(1)}" text-anchor="middle" dominant-baseline="central" ${a}>${esc(t)}</text>`};
+// The rear doors in the side view, seen from the door side: shut, they are the back end; open, they stand out behind.
+// The driver-side door (with the ladder) is behind the door-side one, so it is drawn lighter.
+function rearSide(vw){const k0=rearAt(),top=(2.66-FLOOR)/INCH,bot=(0.71-FLOOR)/INCH;
+  const span=(deg,u0,u1,s0,s1)=>{const t=deg*Math.PI/180,ds=[];for(const u of[u0,u1])for(const q of[s0,s1])ds.push(REAR-0.015+u*Math.sin(t)+q*Math.cos(t));return[Math.min(...ds),Math.max(...ds)]};
+  let s=`<g class="door" data-rear="1" tabindex="0" role="button" aria-label="Rear doors, ${vw.rear?'open':'shut'}. Tap to ${vw.rear?'shut':'open'} them." aria-pressed="${vw.rear}">`;
+  for(const [side,wi,op] of[['driver',7,.45],['door',6,1]]){const deg=rearDeg(side,k0),[d0,d1]=span(deg,0,RHINGE,-0.04,0.012);
+    s+=rect(sbox(d0-0.04,Math.max(d1,d0+0.06)+0.04,bot,top),'fill="transparent" style="pointer-events:all"');
+    if(k0>0.001)s+=rect(sbox(d0,Math.max(d1,d0+0.02),bot,top),`rx="3" fill="var(--acc)" fill-opacity="${(.35*op).toFixed(2)}" stroke="var(--acc)" stroke-opacity="${op}" stroke-width="${2/ks}"`);
+    if(side==='driver'&&vw.ladder){const c=LADDER.from,h=LADDER.w*INCH/2,[l0,l1]=span(deg,c-h,c+h,0.012,0.012+LADDER.off*INCH);
+      s+=rect(sbox(l0,Math.max(l1,l0+0.02),LADDER.bot,LADDER.bot+LADDER.len),`fill="#a9b3bd" fill-opacity=".5" stroke="#cfd8e1" stroke-width="${1/ks}" style="pointer-events:none"`)}}
+  if(k0>0.001){const tp=sp(REAR+0.42,top+6);s+=`<text x="${tp[0]}" y="${tp[1]}" font-size="${(11/ks).toFixed(1)}" text-anchor="middle" style="fill:var(--acc);font-weight:600">Rear doors open</text>`}
+  return s+'</g>'}
+// The roof rack in the side view: the door-side rail on its brackets, the panels on the crossbars, and the height with the rack.
+function rackSide(f,lw){const r=roofOf();if(!r.on)return'';const top0=ROOF_H-GROUND,[d0,d1]=rails(r),rb=top0+RACK.foot,rt=rb+RACK.sz;let s='';
+  for(const d of feet())s+=rect(sbox(d-1.25*INCH,d+1.25*INCH,top0,rb),'fill="#1b1f24" style="pointer-events:none"');
+  s+=rect(sbox(d0,d1,rb,rt),`fill="#c9d1d8" stroke="#0006" stroke-width="${lw}" style="pointer-events:none"`);
+  for(const q of r.items){const b=rbox(q),bot=q.kind==='solar'?rt+RACK.spacer:rt,top=bot+q.t,on=sel===q.id;
+    s+=rect(sbox(b.d0,b.d1,bot,top),`fill="${q.kind==='solar'?'#1d3557':'#9aa4ae'}" stroke="${on?'var(--acc)':'#0008'}" stroke-width="${on?3/ks:lw}" style="pointer-events:none"`)}
+  const h=rackHeight(),c=(d0+d1)/2;
+  s+=stext(c,rt+6.5,`About ${frac(h)} in tall with the rack (${ROOF_H} in without it)`,f*0.9,'style="fill:var(--ink);font-weight:600;pointer-events:none"');
+  return s}
+function drawSide(){
+  const svg=$('side'),bw=Math.max(680,$('sidebox').clientWidth||800),W=(REAR-FRONT)*100+M+MR,H=SY0+(GROUND+4)*2.54+8;
+  svg.setAttribute('viewBox',`0 0 ${W.toFixed(0)} ${H.toFixed(0)}`);ks=bw/W;const f=12/ks,lw=1/ks;
+  let s='';
+  // The body, the hood, the ground and the wheels.
+  s+=rect(sbox(FIREWALL,REAR,-GROUND+12,ROOF_H-GROUND),'rx="14" fill="var(--body)"');
+  s+=rect(sbox(FRONT,FIREWALL+0.1,-GROUND+12,24),'rx="14" fill="var(--hood)"');
+  {const a=sp(FIREWALL+0.05,24),b=sp(0.35,CEIL-6),c=sp(0.35,24);s+=`<path d="M${a.join(' ')} L${b.join(' ')} L${c.join(' ')} Z" fill="#9ec5e8" opacity=".5"/>`}
+  {const g=sp(FRONT-0.1,-GROUND),g2=sp(REAR+0.1,-GROUND);s+=`<line x1="${g[0]}" y1="${g[1]}" x2="${g2[0]}" y2="${g2[1]}" stroke="var(--mute)" stroke-width="${2/ks}"/>`}
+  for(const d of[0,WELL_D]){const c=sp(d,-GROUND+15);s+=`<circle cx="${c[0]}" cy="${c[1]}" r="${15*2.54}" fill="#1b1f24"/><circle cx="${c[0]}" cy="${c[1]}" r="${8*2.54}" fill="#8b96a1"/>`}
+  // The room inside, the roof and a height scale every 12 in at the back.
+  s+=rect(sbox(-0.15,REAR_IN,0,CEIL),'rx="6" fill="var(--floor)"');
+  // The shut rear doors lean in at the top, so the room gets shorter higher up (the inside face of the doors, from World's model).
+  if(!vanOf().rear){const pts=[[REAR_IN,0],...REAR_IN3.map(([y,d])=>[Math.min(REAR_IN,d),(y-0.73)/INCH]).filter(([,h])=>h<CEIL),[dIn3(0.73+CEIL*INCH)+0.012,CEIL],[REAR_IN,CEIL]];
+    s+=`<path d="M${pts.map(([d,h])=>sp(d,h).map(v=>v.toFixed(1)).join(' ')).join(' L')} Z" fill="var(--body)" style="pointer-events:none"/>`}
+  for(let h=12;h<CEIL;h+=12){const a=sp(REAR_IN,h),b=sp(-0.15,h);s+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#ffffff14" stroke-width="${lw}"/>`;
+    if(CEIL-h>=6)s+=`<text x="${(a[0]-6/ks).toFixed(1)}" y="${a[1].toFixed(1)}" font-size="${(f*0.9).toFixed(1)}" text-anchor="end" dominant-baseline="central" style="fill:var(--mute)">${h}"</text>`}
+  {const a=sp(REAR_IN,CEIL);s+=`<text x="${(a[0]-6/ks).toFixed(1)}" y="${a[1].toFixed(1)}" font-size="${(f*0.9).toFixed(1)}" text-anchor="end" dominant-baseline="central" style="fill:var(--mute);font-weight:600">${CEIL}"</text>`}
+  s+=stext(1.0,CEIL-4,'Roof, 77 in over the floor',f,'style="fill:#c9d3dc"');
+  s+=rect(sbox(WELL[0],WELL[1],0,WELL_H),'rx="10" fill="#4a535c"');s+=stext(WELL_D,WELL_H/2,'well',f*0.85,'style="fill:#d6dde4"');
+  // This is the door side of the van. Its windows; the sliding door (tap it), which slides back when it opens.
+  const vw=vanOf(),dsh=doorAt()*(DOOR[1]-DOOR[0]);
+  WIN.door.slice(1).forEach(([a,b],i)=>{if(vw.win[4+i])s+=rect(sbox(a,b,WIN.h[0],WIN.h[1]),'rx="6" fill="#9ec5e8" fill-opacity=".16" stroke="#9ec5e8" stroke-opacity=".45" style="pointer-events:none"');})
+  {const dr=sbox(DOOR[0]+dsh,DOOR[1]+dsh,-4,DOOR_H);
+    s+=`<g class="door" data-door="1" tabindex="0" role="button" aria-label="Sliding door, ${vw.door?'open':'shut'}. Tap to ${vw.door?'shut':'open'} it." aria-pressed="${vw.door}">`;
+    // The doorway and the door panel take the tap everywhere on them (a seat in front of the door still takes its own tap).
+    if(doorAt()>0.001)s+=rect(sbox(DOOR[0],DOOR[1],-4,DOOR_H),`rx="6" fill="#0b0f13" fill-opacity=".35" stroke="var(--acc)" stroke-opacity=".6" stroke-width="${1.5/ks}" stroke-dasharray="${5/ks} ${4/ks}" style="pointer-events:all"`);
+    s+=rect(dr,`rx="6" fill="var(--acc)" fill-opacity=".10" stroke="transparent" stroke-width="${14/ks}" style="pointer-events:all"`);
+    s+=rect(dr,`rx="6" fill="none" stroke="var(--acc)" stroke-width="${3/ks}" style="pointer-events:stroke"`);
+    if(vw.win[3])s+=rect(sbox(WIN.door[0][0]+dsh,WIN.door[0][1]+dsh,WIN.h[0],WIN.h[1]),'rx="6" fill="#9ec5e8" fill-opacity=".16" stroke="#9ec5e8" stroke-opacity=".45" style="pointer-events:none"');
+    s+=stext((DOOR[0]+DOOR[1])/2+dsh,DOOR_H-2.5,vw.door?'Sliding door, open (tap)':'Sliding door (tap)',f*0.85,'style="fill:var(--acc);font-weight:600;cursor:pointer"');
+    s+='</g>'}
+  s+=rearSide(vw);
+  // The seats (drawn, not measured), the items, then the build.
+  const seat=(id,back,dep,facing,label,top=SEAT_H)=>{const bk=facing>0?[back-0.12,back]:[back-dep,back-dep+0.12];
+    let g=`<g class="pick" data-id="${id}" style="cursor:grab">`+rect(sbox(back-dep,back,0,18),`rx="5" fill="var(--seat)" fill-opacity=".85" stroke="${sel===id?'var(--acc)':'#0005'}" stroke-width="${sel===id?3/ks:lw}"`);
+    g+=rect(sbox(bk[0],bk[1],12,top),`rx="5" fill="var(--back)" fill-opacity=".85"`);return g+stext(back-dep/2,9,label,f*0.85,'style="fill:#0e1c2b;font-weight:600;pointer-events:none"')+'</g>'};
+  for(const n of['driver','passenger'])s+=seat(n,FRONT_BACK,FRONT_D,S.swivel[n]?-1:1,'');
+  for(const q of PIECES){const p=S.seats[q.id];if(p.row)s+=seat(q.id,ROWS[p.row],KINDS[q.kind].d,1,'Row '+p.row,q.id==='cap'&&galley()?galley().h:SEAT_H)}
+  {const g=galley();if(g){const t=g.top,fr=g.frame,on=sel==='cap',st=`stroke="${on?'var(--acc)':'#0006'}" stroke-width="${on?3/ks:lw}"`;
+    let h=`<g class="pick" data-id="cap" style="cursor:pointer">`;
+    if(fr.d1-fr.d0>0.02){for(const d of[fr.d0+0.02,fr.d1-0.02])h+=rect(sbox(d-0.015,d+0.015,0,g.h),'fill="#a9b3bd"');
+      h+=rect(sbox(fr.d0,fr.d1,SHELF-0.75,SHELF),'fill="#d9b77e"');
+      const mdp=Math.min(MICRO.d*INCH,fr.d1-fr.d0),md=(fr.d0+fr.d1)/2;
+      if(SHELF+MICRO.h<=g.h)h+=rect(sbox(md-mdp/2,md+mdp/2,SHELF,SHELF+MICRO.h),`rx="2" fill="#e8ecef" stroke="#0006" stroke-width="${lw}"`)+stext(md,SHELF+MICRO.h/2,'microwave',f*0.7,'style="fill:#0e1c2b;pointer-events:none"');
+      if(!S.items.tank.on&&JUG.h<=SHELF){const jd=Math.min(JUG.w*INCH,fr.d1-fr.d0+0.1);h+=rect(sbox(md-jd/2,md+jd/2,0,JUG.h),`rx="3" fill="#5c7a3a" stroke="#0006" stroke-width="${lw}"`)+stext(md,JUG.h/2,'20 L jug',f*0.7,'style="fill:#eef3e6;pointer-events:none"')}}
+    for(const d of[g.back-0.08,g.back-0.04])h+=rect(sbox(d-0.006,d+0.006,g.h+0.75,g.h+3.5),'fill="#c9d3dc"');
+    h+=rect(sbox(g.back-0.12,g.back,g.h+3.5,g.h+10.5),'rx="4" fill="#2a3138"');
+    h+=rect(sbox(t.d0,t.d1,g.h,g.h+0.75),`fill="#d9b77e" ${st}`);
+    h+=stext((t.d0+t.d1)/2-0.06,g.h+4,'Galley, '+fin(g.h+0.75),f*0.85,'style="fill:#e6edf3;font-weight:600;pointer-events:none"');
+    s+=h+'</g>'}}
+  for(const id of ITEM_IDS.slice().sort((a,b)=>itemBot(a)-itemBot(b))){const p=S.items[id];if(!p.on)continue;const it=ITEMS[id],z=dims(id),top=itemTop(id)/INCH,bot=itemBot(id)/INCH,on=sel===id,st=`stroke="${on?'var(--acc)':'#0006'}" stroke-width="${on?3/ks:lw}"`;
+    let g=`<g class="pick" data-id="${id}" style="cursor:grab">`;
+    if(it.lift)g+=rect(sbox(p.d-z.d/2,p.d+z.d/2,top-1.2,top),`rx="2" fill="${it.fill}" ${st}`);
+    else if(id==='tank'&&!(p.turn%2)){const a=sp(p.d+z.d/2,0),b=sp(p.d-z.d/2,top),r1=17.5*2.54,r2=11*2.54,c=sp(p.d,0);
+      g+=`<path d="M${a[0]} ${a[1]} L${a[0]} ${b[1]} L${b[0]} ${b[1]} L${b[0]} ${a[1]} L${c[0]+r1} ${c[1]} A${r1} ${r2} 0 0 0 ${c[0]-r1} ${c[1]} Z" fill="${it.fill}" ${st}/>`}
+    else if(it.ride)g+=rideSide(id,on);
+    else g+=rect(sbox(p.d-z.d/2,p.d+z.d/2,bot,top),`rx="3" fill="${it.fill}" ${st}`);
+    const up=it.lift||it.ride;s+=g+stext(p.d,up?top+3:top-4,it.short,f*0.85,'style="fill:'+(up?'#e6edf3':'#0e1c2b')+';font-weight:600;pointer-events:none"')+'</g>'}
+  if(vw.ac){const dsh=`stroke="#cfd8e1" stroke-width="${1.2/ks}" stroke-dasharray="${5/ks} ${3/ks}" style="pointer-events:none"`;
+    s+=rect(sbox(AC.d0,AC.d1,0,AC.h),`rx="5" fill="#8d98a3" fill-opacity=".55" ${dsh}`);
+    s+=rect(sbox(4.75,REAR_IN,AC.h,CEIL),`fill="#cfd8e1" fill-opacity=".15" ${dsh}`);
+    s+=rect(sbox(DUCT_D0,REAR_IN,DUCT_Z[0],DUCT_Z[1]),`fill="#cfd8e1" fill-opacity=".15" ${dsh}`);
+    s+=stext((AC.d0+AC.d1)/2,AC.h+4,'Rear A/C',f*0.75,'style="fill:#e6edf3;font-weight:600;pointer-events:none"');
+    s+=stext(2.0,(DUCT_Z[0]+DUCT_Z[1])/2,'A/C duct on each wall (about where)',f*0.7,'style="fill:#e6edf3;pointer-events:none"')}
+  const ps=onParts().slice().sort((a,b)=>a.h-b.h),grp=sel&&isPart(sel)?new Set(group(P(sel)).map(r=>r.id)):new Set();
+  for(const p of ps){const b=pbox(p),[lo,hi]=vr(p),on=grp.has(p.id),st=`stroke="${on?'var(--acc)':'#1d262e'}" stroke-width="${on?3/ks:lw}"`;
+    let g=`<g class="piece part" data-id="${p.id}" tabindex="0" role="button" aria-label="${esc(pname(p)+', '+fin(p.h))}">`;
+    if(p.type==='beam'){for(const l of legs(p))g+=rect(sbox(l.box.d0,l.box.d1,0,lo),`fill="#8d98a3" ${st}`);
+      g+=rect(sbox(b.d0-0.03,b.d1+0.03,lo-1.5,hi+1.5),'fill="transparent"');g+=rect(sbox(b.d0,b.d1,lo,hi),`fill="${PROF[p.prof].fill}" ${st}`)}
+    else{const dk=DECK[p.mat];g+=rect(sbox(b.d0,b.d1,lo-1,hi+1.5),'fill="transparent"');
+      g+=rect(sbox(b.d0,b.d1,lo,hi),`fill="${dk.fill}" ${st}`+(p.mat==='slats'?` stroke-dasharray="${4/ks} ${2/ks}"`:''));
+      g+=stext((b.d0+b.d1)/2,hi+4,`${pname(p)}${p.shut?' (shut)':''} · top ${fin(hi)}`,f,`style="fill:#e6edf3;font-weight:700;pointer-events:none"`)}
+    s+=g+'</g>'}
+  // The height of the part you picked: from the floor to its top, and from a deck up to the roof.
+  if(sel&&isPart(sel)&&P(sel).on){const p=P(sel),b=pbox(p),[,hi]=vr(p),dx=b.d0-0.10,a=sp(dx,0),t=sp(dx,hi),r=sp(dx,CEIL);
+    const lab=(x,y,txt)=>`<g style="pointer-events:none"><rect x="${(x-txt.length*f*0.29-6/ks).toFixed(1)}" y="${(y-f*0.8).toFixed(1)}" width="${(txt.length*f*0.58+12/ks).toFixed(1)}" height="${(f*1.6).toFixed(1)}" rx="${4/ks}" fill="var(--acc)"/><text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${f.toFixed(1)}" text-anchor="middle" dominant-baseline="central" style="fill:#fff;font-weight:700">${esc(txt)}</text></g>`;
+    s+=`<line x1="${a[0]}" y1="${a[1]}" x2="${t[0]}" y2="${t[1]}" stroke="var(--acc)" stroke-width="${2/ks}" style="pointer-events:none"/>`;
+    s+=lab(a[0],(a[1]+t[1])/2,(p.type==='beam'?'beam top ':'top ')+fin(hi));
+    if(p.type==='deck'){s+=`<line x1="${t[0]}" y1="${t[1]}" x2="${r[0]}" y2="${r[1]}" stroke="var(--acc)" stroke-width="${1.5/ks}" stroke-dasharray="${4/ks} ${3/ks}" style="pointer-events:none"/>`;s+=lab(r[0],(t[1]+r[1])/2,fin(CEIL-hi)+' to the roof')}}
+  s+=rackSide(f,lw);
+  svg.innerHTML=s;
+}
+
+function lastBack(){let b=FRONT_BACK;for(const q of PIECES){const r=S.seats[q.id].row;if(r)b=Math.max(b,ROWS[r])}return b}
+function places(){return 2+PIECES.reduce((n,q)=>n+(S.seats[q.id].row?KINDS[q.kind].places:0),0)-(galley()?1:0)}
+function gaps(row){const iv=PIECES.filter(q=>S.seats[q.id].row===row).map(q=>[S.seats[q.id].x-kind(q.id).w/2,S.seats[q.id].x+kind(q.id).w/2]).sort((a,b)=>a[0]-b[0]);let at=-HIP[row],big=0;for(const [l,r] of iv){big=Math.max(big,l-at);at=Math.max(at,r)}return Math.max(big,HIP[row]-at)}
+
+// How many stock bars or boards: lay the cuts in, longest first (1/8 in for each saw cut).
+function bars(lens,stock){const left=[];for(const L of lens.slice().sort((a,b)=>b-a)){const i=left.findIndex(r=>r>=L);if(i<0)left.push(stock-L-0.125);else left[i]-=L+0.125}return left.length}
+function cuts(){const ps=onParts(),rk=rackOn();if(!ps.length&&!rk){$('cuts').innerHTML='<p class="empty">Nothing to cut yet. Make a bed, a galley, a beam or a deck.</p>';return}
+  const li=[];
+  for(const pr of Object.keys(PROF)){const bs=ps.filter(p=>p.type==='beam'&&p.prof===pr);if(!bs.length)continue;
+    const lens=bs.map(b=>b.len),lg=bs.flatMap(b=>legs(b).map(()=>Math.round(b.h-PROF[pr].t)));const all=[...lens,...lg];
+    const cnt=a=>Object.entries(a.reduce((m,v)=>(m[v]=(m[v]||0)+1,m),{})).sort((a,b)=>b[0]-a[0]).map(([v,n])=>`${n} × ${v} in`).join(', ');
+    li.push(`<li><b>${esc(PROF[pr].name)}:</b> beams ${cnt(lens)}${lg.length?`; legs ${cnt(lg)}`:''}. That is ${Math.round(all.reduce((a,v)=>a+v,0))} in, from ${bars(all,PROF[pr].stock)} ${pr==='1530'?'120 in bars':'8 ft boards'}.</li>`)}
+  for(const m of['birch34','birch12']){const ds=ps.filter(p=>p.type==='deck'&&p.mat===m);if(!ds.length)continue;
+    // Each deck in pieces that fit a 48 × 96 in sheet; then the pieces into sheets, with straight (guillotine) cuts.
+    const split=d=>{const a=Math.min(d.w,d.l),b=Math.max(d.w,d.l),ka=Math.ceil(a/48),kb=Math.ceil(b/96);return Array(ka*kb).fill([a/ka,b/kb])};
+    const pcs=ds.map(d=>split(d).length),sh=[];
+    for(const [p,q] of ds.flatMap(split).sort((x,y)=>y[0]*y[1]-x[0]*x[1])){let done=false;
+      for(const free of sh){for(let i=0;i<free.length&&!done;i++){const r=free[i];for(const [w,h] of[[p,q],[q,p]])if(!done&&w<=r.w&&h<=r.h){free.splice(i,1,{w:r.w-w,h},{w:r.w,h:r.h-h});done=true}}if(done)break}
+      if(!done)sh.push([{w:48-p,h:q},{w:48,h:96-q}])}
+    const sheets=sh.length;
+    li.push(`<li><b>${esc(DECK[m].name)}:</b> ${ds.map((d,i)=>`${esc(pname(d))} ${d.l} × ${d.w} in`+(pcs[i]>1?` (in ${pcs[i]} pieces, a 48 × 96 in sheet is too small)`:'')).join('; ')}. About ${sheets} sheet${sheets>1?'s':''} of 48 × 96 in.</li>`)}
+  const sl=ps.filter(p=>p.type==='deck'&&p.mat==='slats');
+  if(sl.length){const all=sl.flatMap(d=>{const s=slatList(d);return Array(s.n).fill(s.len)});
+    li.push(`<li><b>Slats, 1×4:</b> ${sl.map(d=>{const s=slatList(d);return `${esc(pname(d))} ${s.n} × ${s.len} in`+(s.slide?` (${s.fixed} fixed, ${s.n-s.fixed} that slide)`:'')}).join('; ')}. From ${bars(all,96)} 8 ft boards.</li>`)}
+  if(rk){const r=roofOf(),nb=crossbars().length,all=[r.len,r.len,...Array(nb).fill(RACK.bar)],st=r.len>120?145:120;
+    li.push(`<li><b>80/20 1515-LITE, roof rack:</b> rails 2 × ${r.len} in; crossbars ${nb} × ${RACK.bar} in. That is ${Math.round(all.reduce((a,v)=>a+v,0))} in, from ${bars(all,st)} ${st} in bars. Brackets: ${2*feet().length}, one on each roof hole.</li>`)}
+  $('cuts').innerHTML=`<ul class="cut">${li.join('')}</ul><p class="note">The legs go from the floor to the bottom of their beam. Cut lengths are to the nearest inch; check them in your van before you cut.</p>`}
+
+function stats(){
+  const n=places();$('count').textContent=n;
+  const last=lastBack(),L=REAR_IN-last,used=[2,3,4].filter(r=>PIECES.some(q=>S.seats[q.id].row===r));
+  const overWells=last<WELL[1];
+  let dl=`<dt>Seats</dt><dd>${n} of 12</dd><dt>Rows in use</dt><dd>${used.length?'1, '+used.join(', '):'1'}</dd>`;
+  dl+=`<dt>Floor behind the last row (at the floor)</dt><dd>${both(Math.max(L,0))}</dd>`;
+  dl+=`<dt>Width there</dt><dd>${overWells?'54.8 in (wells)':'70.2 in'}</dd>`;
+  {const on=ITEM_IDS.filter(id=>S.items[id].on);dl+=`<dt>Items in the van</dt><dd>${on.length}, ${Math.round(on.reduce((a,id)=>a+itemLb(id),0))} lb</dd>`}
+  if(S.items.tank.on)dl+=`<dt>Water</dt><dd>${S.items.tank.full?'36 gal, full':'empty'}</dd>`;
+  for(const dk of onParts().filter(p=>p.type==='deck'))dl+=`<dt>${esc(pname(dk))}: top / room under / to the roof</dt><dd>${fin(dk.h+DECK[dk.mat].t)} / ${fin(under(dk))} / ${fin(CEIL-dk.h-DECK[dk.mat].t)}</dd>`;
+  if(rackOn()){const r=roofOf(),lb=rackLb(),sol=r.items.filter(q=>q.kind==='solar');
+    dl+=`<dt>On the roof</dt><dd>${Math.round(lb.all)} lb (rack ${Math.round(lb.alu)} lb, panels ${Math.round(lb.pan)} lb)</dd>`;
+    if(sol.length)dl+=`<dt>Solar on the roof</dt><dd>${sol.length} panel${sol.length>1?'s':''}, ${Math.round(sol.reduce((a,q)=>a+q.watt,0))} W</dd>`;
+    dl+=`<dt>Height with the roof rack</dt><dd>about ${frac(rackHeight())} in (${(rackHeight()*INCH).toFixed(2)} m)</dd>`}
+  $('stats').innerHTML=dl;
+  const w=[];
+  for(const r of used){const behind=used.some(b=>b>r);const g=gaps(r);if(behind&&g<0.30)w.push(['bad',`Row ${r} blocks the way to the back: the widest gap is ${inch(g)}. Leave 12 in or more.`]);else if(behind)w.push(['good',`Row ${r} has a ${inch(g)} aisle to the back.`])}
+  for(const [nm,sx] of[['driver',-1],['passenger',1]]){if(!S.swivel[nm])continue;const fx=sx*FRONT_X;
+    const ahead=PIECES.find(q=>S.seats[q.id].row===2&&Math.abs(S.seats[q.id].x-fx)<kind(q.id).w/2+FRONT_W/2);
+    w.push(['good',`The ${nm} seat faces the rear. `+(ahead?`About ${inch(ROWS[2]-kind(ahead.id).d-FRONT_BACK)} from it to the front of row 2.`:'No seat in front of it.')]);}
+  for(const q of PIECES){const p=S.seats[q.id];if(p.row&&!onMount(q.kind,p.row,p.x))w.push(['bad',`The ${KINDS[q.kind].name} in row ${p.row} is not on factory brackets: it needs new floor brackets.`])}
+  const seatsB=seatBoxes(),inVan=ITEM_IDS.filter(id=>S.items[id].on);
+  for(const id of inVan){const it=ITEMS[id],b=itemBox(id);
+    if(it.lift&&S.items[id].x>0&&S.items[id].d>1.30&&S.items[id].d<2.75){w.push(['bad','The Lagun table is on the door side, but the wall there is the sliding door: its bracket cannot go on the door.']);continue}
+    if(it.lift){const reach=IN-Math.abs(S.items[id].x)-dims(id).w/2;
+      w.push(reach>ARM?['bad',`The Lagun table is ${inch(reach)} from its wall bracket: the arm reaches about 16 in.`]:['good',`The Lagun table is on the ${S.items[id].x<0?'driver-side':'door-side'} wall, about ${inch(it.h)} over the floor (the seat cushions are at 18 in). Lock it or swing it to the wall before you drive.`]);continue}
+    const up=onTop(id);
+    for(const o of seatsB)if(!up&&hit(b,o))w.push(['bad',`The ${it.short} is in the place of the ${o.name}.`]);
+    for(const o of inVan)if(o<id&&!ITEMS[o].lift&&hit(b,itemBox(o))&&sameUp(id,o))w.push(['bad',`The ${it.short} and the ${ITEMS[o].short} are in the same place.`]);
+    if(up){let lb=itemLb(id);for(let u=up;u;u=onTop(u))lb+=itemLb(u);
+      w.push(['good',`The ${it.short} sits on the ${ITEMS[up].short}: its top is ${fin(itemTop(id)/INCH)} up, and the stack is ${Math.round(lb)} lb. Strap them down.`+(up==='tank'?' Keep the 1.5 in port on top of the tank clear.':'')])}
+    if(id==='tank'){const s=tankFit();if(s){w.push(['good',`The water tank is over the ${wellName(s)} wheel well: ${S.items.tank.full?`36 gal, about ${itemLb('tank')} lb full`:'empty, 31 lb (about '+(31+WATER_LB)+' lb full)'}.`]);continue}
+      if(wells.some(x=>hit(b,x))){w.push(['bad','The water tank is on a wheel well but not over it: tap "Over the driver-side well" or "Over the door-side well".']);continue}
+      w.push(['bad','The water tank is made to sit over a wheel well, with its arch over the wheel. Here its arch is empty space.']);continue}
+    if(!up&&wells.some(x=>hit(b,x)))w.push(['bad',`The ${it.short} is on a wheel well.`]);
+    if(vanOf().ac){const lo=itemBot(id)/INCH,hi=itemTop(id)/INCH;for(const a of ACP)if(hit(b,a)&&lo<a.z1-1e-6&&hi>a.z0+1e-6){w.push(['bad',`The ${it.short} is in the place of the ${a.name}.`]);break}}}
+  // The build: what each part runs into, what holds each deck, and what fits under it.
+  for(const p of onParts()){for(const h of partHits(p))w.push(['bad',h==='the rear A/C duct up the back corner'?`The ${pname(p)} (${fin(p.h)} up) runs into the A/C duct in the driver-side back corner: notch the ${p.type==='deck'?'deck':'beam end'} around it, about 9 × 5 in.`:`The ${pname(p)} (${fin(p.h)} up) hits ${h}.`])}
+  for(const dk of onParts().filter(p=>p.type==='deck')){const bs=support(dk),u=under(dk),top=dk.h+DECK[dk.mat].t;
+    if(bs.length<2)w.push(['bad',`The ${pname(dk)} needs 2 or more beams under it at ${fin(dk.h)}: it has ${bs.length}.`]);
+    if(dk.mat==='slats'&&bs.length>=2){const sl=slatList(dk);
+      if(sl.slide)w.push(['good',`The ${pname(dk)} slides: ${sl.fixed} fixed slats and ${sl.n-sl.fixed} that slide between them, each ${sl.len} in long. It is ${dk.l} in long open and ${halfL(dk)} in shut. Tap it to ${dk.shut?'pull it out':'slide it shut'}.`]);
+      else w.push(['good',`The ${pname(dk)} has ${sl.n} slats, ${sl.len} in long, ${dk.gap||2} in apart, across ${bs.length} beams.`])}
+    if(slideOn(dk)&&!slideOk(dk))w.push(['bad',`The ${pname(dk)} can only slide along the van, on beams across it, and at 16 in long or more.`]);
+    const fit=ITEM_IDS.filter(id=>S.items[id].on&&!ITEMS[id].lift&&hit(itemBox(id),pbox(dk))&&itemTop(id)/INCH<=u+1e-6);
+    if(fit.length)w.push(['good',`Under the ${pname(dk)}: ${fit.map(id=>`the ${ITEMS[id].short} (${fin(itemTop(id)/INCH)} tall${onTop(id)?' on the '+ITEMS[onTop(id)].short:''}, ${fin(u-itemTop(id)/INCH)} over it)`).join(', ')}.`+(fit.includes('glacier')?' The Glacier opens from the top, so check the lid has room.':'')]);
+    else if(bs.length>=2)w.push(['good',`The ${pname(dk)} top is at ${fin(top)}, with ${fin(u)} of room under it and ${fin(CEIL-top)} up to the roof.`])}
+  {const g=galley();if(g){const gl=galOf();
+    w.push(['good',`The captain seat is your galley: a ${gl.l} × ${gl.w} in top that rests on the seat back at ${fin(gl.h)}, like the headrest (counter at ${fin(gl.h+0.75)}), with the microwave under it. That leaves ${n} seats with belts. Tap the seat and pick Seat to get the seat back.`]);
+    w.push(['good',S.items.tank.on?'The sink takes its water from the 36 gal tank, so the 20 L jug stays home: its spot under the microwave is free.':`The sink takes its water from the 20 L Scepter jug under the microwave (about 5 gal, ${JUG.lb} lb full).`]);
+    for(const q of PIECES){if(q.id==='cap')continue;const p=S.seats[q.id];if(!p.row)continue;const kd=KINDS[q.kind],o={d0:ROWS[p.row]-kd.d,d1:ROWS[p.row]+0.10,x0:p.x-kd.w/2,x1:p.x+kd.w/2};
+      if(hit(o,g.top))w.push(['bad',`The galley top runs into the ${kd.name} in row ${p.row}: make the top ${Math.ceil((o.d1-g.top.d0)/INCH)} in shorter, or move that seat.`])}
+    for(const [nm,sx] of[['driver',-1],['passenger',1]]){const x=sx*FRONT_X,sw=S.swivel[nm],o={d0:FRONT_BACK-FRONT_D-(sw?0.10:0),d1:FRONT_BACK+(sw?0:0.10),x0:x-FRONT_W/2,x1:x+FRONT_W/2};if(hit(o,g.top))w.push(['bad',`The galley top runs into the ${nm} seat.`])}}
+    else if(galOf().on&&!S.seats.cap.row)w.push(['bad','The galley goes on the captain seat, and the captain seat is not in the van. Put it in a row (it is in the inventory).'])}
+  if(vanOf().ac){for(const dk of onParts().filter(p=>p.type==='deck')){const b=pbox(dk),top=dk.h+DECK[dk.mat].t,room=DUCT_Z[0]-top;
+      if(room>=0&&(hit(b,ACP[3])||hit(b,ACP[4])))w.push(['good',`Over the ${pname(dk)}: about ${fin(room)} up to the A/C duct along the wall (${fin(CEIL-top)} in the middle).`])}}
+  const back=inVan.filter(id=>!ITEMS[id].lift&&itemBox(id).d1>last);
+  if(!onParts().some(p=>p.kit==='bed'))w.push(L>=BED?['good',`A 75 in bed fits on the floor behind the last row (${inch(L-BED)} to spare)`+(back.length?`, next to the ${back.map(id=>ITEMS[id].short).join(', the ').replace(/, the ([^,]*)$/,' and the $1')}.`:'.')]:['bad',`A 75 in bed needs ${inch(BED-Math.max(L,0))} more floor.`]);
+  // The roof rack: what holds it, how much is on it, and how tall the van is with it.
+  if(rackOn()){const r=roofOf(),[d0,d1]=rails(r),ft=feet(),lb=rackLb(),nb=crossbars().length;
+    w.push(['good',`The roof rack: 2 rails of ${r.len} in and ${nb} crossbars of ${RACK.bar} in (80/20 1515-LITE), on ${2*ft.length} brackets at the factory roof holes. Where the holes are is a guess here: measure yours.`]);
+    if(ft.length<2)w.push(['bad',`The rails reach only ${ft.length} roof hole${ft.length===1?'':'s'} on each side. Make them longer, so each rail stands on 2 or more brackets.`]);
+    else{const fo=(ft[0]-d0)/INCH,ro=(d1-ft[ft.length-1])/INCH;
+      if(fo>RACK.over+0.05)w.push(['bad',`The front ends of the rails are ${frac(fo)} in past the front brackets. DIYvan says not more than ${RACK.over} in: make the rails ${Math.ceil(fo-RACK.over)} in shorter.`]);
+      if(ro>RACK.over+0.05)w.push(['bad',`The back ends of the rails are ${frac(ro)} in past the back brackets. DIYvan says not more than ${RACK.over} in.`])}
+    if(d0<ROOF_FLAT[0])w.push(['good','The front of the rails is over the part of the roof that slopes down to the cab, so there is more room under them there.']);
+    const per=lb.all/Math.max(1,2*ft.length);
+    if(per>RACK.footLb)w.push(['bad',`About ${Math.round(per)} lb on each bracket. DIYvan rates its brackets at ${RACK.footLb} lb each: take weight off, or make the rails longer so they stand on more roof holes.`]);
+    w.push(lb.all>RACK.limit?['bad',`About ${Math.round(lb.all)} lb on the roof. Ford's owner's manual gives a roof load limit of ${RACK.limit} lb or ${RACK.limit2} lb, by model: check yours.`]
+      :['good',`About ${Math.round(lb.all)} lb on the roof (the brackets not counted). That is under ${RACK.limit} lb, the lower of the two roof load limits in Ford's owner's manual (the other is ${RACK.limit2} lb): check yours.`]);
+    for(let i=0;i<r.items.length;i++)for(let j=0;j<i;j++)if(hitR(rbox(r.items[i]),rbox(r.items[j])))w.push(['bad',`The ${rlow(r.items[j])} and the ${rlow(r.items[i])} are in the same place.`]);
+    const sol=r.items.filter(q=>q.kind==='solar');
+    if(sol.length)w.push(['good',`${sol.length} solar panel${sol.length>1?'s':''}, ${Math.round(sol.reduce((a,q)=>a+q.watt,0))} W in all. Each one bolts to 2 crossbars with 1/4-20 bolts on 1/4 in spacers (Unaka).`]);
+    if(r.items.some(q=>q.kind==='deck'))w.push(['bad','Unaka and DIYvan say not to put a deck on their 80/20 racks or to stand on them, and Flatline gives no standing load for its deck panels. Use the deck for light gear, or get a rack made to stand on.']);
+    w.push(['good',`With the rack the van is about ${frac(rackHeight())} in tall (Ford: ${ROOF_H} in without it). Check the height of your garage and of drive-throughs.`])}
+  $('warn').innerHTML=w.map(([c,t])=>`<li class="${c}">${esc(t)}</li>`).join('');
+  const out=PIECES.filter(q=>!S.seats[q.id].row);
+  const stored=ITEM_IDS.filter(id=>!S.items[id].on);
+  // Parts out of the van: a bed or a galley that came out together shows as one line.
+  const bins=[];for(const p of S.parts.filter(p=>!p.on)){const key=p.bin||p.id;let b=bins.find(x=>x.key===key);if(!b)bins.push(b={key,ps:[]});b.ps.push(p)}
+  const binName=b=>{const dk=b.ps.find(p=>p.type==='deck'),nb=b.ps.filter(p=>p.type==='beam').length;return dk?plong(dk)+(nb?`, with ${nb} beam${nb>1?'s':''}`:''):b.ps.map(plong).join('; ')};
+  $('out').innerHTML=(out.length+stored.length+bins.length)?out.map(q=>`<li><span>${esc(KINDS[q.kind].name)}</span><span class="row">${[2,3,4].map(r=>`<button data-put="${q.id}" data-row="${r}" ${spot(r,KINDS[q.kind].w,wantX(q.id,r),q.id)===null?'disabled':''}>Row ${r}</button>`).join('')}</span></li>`).join('')
+    +stored.map(id=>`<li><span>${esc(ITEMS[id].name)} <span class="mute">· ${ITEMS[id].lb} lb${id==='tank'?' empty':''}</span></span><span class="row"><button data-item="${id}">Put in the van</button></span></li>`).join('')
+    +bins.map(b=>`<li><span>${esc(binName(b))}</span><span class="row"><button data-bin="${esc(b.key)}">Put in the van</button><button data-trash="${esc(b.key)}">Throw away</button></span></li>`).join(''):'<li class="empty">Everything is in the van.</li>';
+  cuts();
+  const data={van:'transit_148',front_seats:Object.fromEntries(['driver','passenger'].map(n=>[n,{back_d:FRONT_BACK,x:n==='driver'?-FRONT_X:FRONT_X,width:FRONT_W,depth:FRONT_D,facing:S.swivel[n]?'rear':'front'}])),
+    seats:PIECES.filter(q=>S.seats[q.id].row).map(q=>({kind:q.kind,places:KINDS[q.kind].places,row:S.seats[q.id].row,back_d:ROWS[S.seats[q.id].row],x:S.seats[q.id].x,width:KINDS[q.kind].w,depth:KINDS[q.kind].d,factory_brackets:onMount(q.kind,S.seats[q.id].row,S.seats[q.id].x),...(q.id==='cap'&&galley()?{used_as:'galley',galley_top_in:{long:galOf().l,wide:galOf().w,rests_on_seat_top_at:galOf().h,counter_height:galOf().h+0.75},water:S.items.tank.on?'36 gal tank':'20 L jug'}:{})})),
+    van_options:{windows:Object.fromEntries(WIN_NAMES.map((n,i)=>[n,vanOf().win[i]])),rear_ac:vanOf().ac,sliding_door:vanOf().door?'open':'closed',
+      rear_doors:vanOf().rear?'open':'closed',ladder:vanOf().ladder?'Prime Design AAL-8011 on the driver-side rear door':'none',
+      awning_window:[6,7].filter(ventIn).map(i=>(i===6?'VWD TR215-AW, door side':'VWD TL215-AW, driver side')+({shut:'',part:` (vent part open, about ${VENT.part}°)`,full:` (vent open all the way, about ${VENT.full}°)`})[vanOf().ventOpen])},
+    ...(rackOn()?{roof_rack:rackData()}:{}),
+    items:ITEM_IDS.filter(id=>S.items[id].on).map(id=>({item:id,name:ITEMS[id].name,d:S.items[id].d,x:S.items[id].x,width:dims(id).w,depth:dims(id).d,top:itemTop(id),...(onTop(id)?{on_top_of:onTop(id)}:{}),lb:itemLb(id),...(id==='tank'?{over_wheel_well:tankFit()<0?'driver':tankFit()>0?'door':null,full:!!S.items.tank.full}:{})})),
+    build:onParts().map(p=>p.type==='beam'?{part:'beam',profile:p.prof,length_in:p.len,across:!p.turn,d:p.d,x:p.x,top_in:p.h,legs:legs(p).length,wall_ends:atWall(p).length}
+      :{part:'deck',kit:p.kit,material:p.mat,length_in:p.l,width_in:p.w,d:p.d,x:p.x,bottom_in:p.h,top_in:p.h+DECK[p.mat].t,beams:support(p).length,...(p.mat==='slats'?(slideOk(p)?{slides:true,shut:!!p.shut,shut_length_in:halfL(p),slats:slatList(p).n,fixed_slats:slatList(p).fixed,slat_length_in:halfL(p),slat_gap_in:slatList(p).gap}:{slat_gap_in:p.gap||2,slats:slatList(p).n}):{})}),
+    inventory:[...PIECES.filter(q=>!S.seats[q.id].row).map(q=>q.kind),...ITEM_IDS.filter(id=>!S.items[id].on),...S.parts.filter(p=>!p.on).map(p=>p.type==='beam'?'beam':(p.kit||'deck'))]};
+  $('json').textContent=JSON.stringify(data,null,1);
+}
+
+function tool(){
+  const t=$('tool');
+  if(!sel&&planView==='roof'){t.innerHTML='<span class="hint">This is the roof. Tap a panel to pick it, and drag it to move it. Add a rack or a panel under Roof rack.</span>';return}
+  {const q=roofItem(sel);if(q){t.innerHTML=roofTool(q);return}}
+  if(!sel){t.innerHTML='<span class="hint">Tap a seat, an item or a part, then drag it. Drag it out of the van to take it out.</span>';return}
+  if(isPart(sel)){const p=P(sel),g=group(p),n=g.length;
+    const num=(f,v,min,max,step,lab)=>`<label for="in-${f}">${lab}</label><input type="number" id="in-${f}" data-f="${f}" value="${v}" min="${min}" max="${max}" step="${step}" inputmode="decimal">`;
+    let h=`<div class="row"><b>${esc(p.type==='beam'?PROF[p.prof].short+' beam':pname(p))}</b>`;
+    h+=`<span class="grp"><label for="in-h">${p.type==='beam'?'Beam top':'On beams at'}</label><button data-act="h" data-dh="-1" aria-label="Down 1 inch">−</button><input type="number" id="in-h" data-f="h" value="${p.h}" min="0" max="${CEIL}" step="0.25" inputmode="decimal"><button data-act="h" data-dh="1" aria-label="Up 1 inch">+</button><input type="range" id="rng-h" min="0" max="${CEIL-4}" step="0.25" value="${p.h}" aria-label="Height in inches"><span class="hint">in${n>1?`, moves ${n} parts`:''}</span></span>`;
+    if(p.type==='beam'){h+=`<span class="grp">${num('len',p.len,6,p.turn?Math.round((REAR_IN-FLOOR_D0)/INCH):WALL_IN,1,'Length')}<span class="seg">${Object.keys(PROF).map(k=>`<button data-act="prof" data-v="${k}" aria-pressed="${p.prof===k}">${PROF[k].short}</button>`).join('')}</span></span>`}
+    else{h+=`<span class="grp">${num('l',p.l,6,Math.round((REAR_IN-FLOOR_D0)/INCH),1,'Long')}${num('w',p.w,6,WALL_IN,1,'Wide')}</span><span class="grp seg">${Object.keys(DECK).map(k=>`<button data-act="mat" data-v="${k}" aria-pressed="${p.mat===k}">${DECK[k].short}</button>`).join('')}${p.mat==='slats'&&!slideOn(p)?`<label for="in-gap">Gap</label><select id="in-gap" data-f="gap">${[1,1.5,2,2.5,3].map(v=>`<option value="${v}" ${(p.gap||2)===v?'selected':''}>${v} in</option>`).join('')}</select>`:''}</span>`
+      +(p.mat==='slats'?`<span class="grp seg"><button data-act="slide" data-v="0" aria-pressed="${!slideOn(p)}">Fixed</button><button data-act="slide" data-v="1" aria-pressed="${slideOn(p)}">Slides</button></span>`
+        +(slideOk(p)?`<span class="grp seg"><button data-act="shut" data-v="0" aria-pressed="${!p.shut}">Open</button><button data-act="shut" data-v="1" aria-pressed="${!!p.shut}">Shut</button></span>`:''):'')}
+    h+=`<button data-act="turn">Turn</button><button data-act="out">Take out</button></div>`;t.innerHTML=h;return}
+  if(sel==='tank'){const fit=tankFit(),full=!!S.items.tank.full;
+    t.innerHTML=`<div class="row"><b>Water tank, 36 gal</b><span class="seg">${[-1,1].map(s=>`<button data-act="well" data-s="${s}" aria-pressed="${fit===s}">Over the ${wellName(s)} well</button>`).join('')}</span><span class="seg"><button data-act="full" aria-pressed="${!full}">Empty</button><button data-act="full" aria-pressed="${full}">Full</button></span><button data-act="out">Take out</button></div>`;return}
+  if(ITEMS[sel]){const g=gearOf(),num=(f,v,lab,u)=>`<label for="in-${f}">${lab}</label><input type="number" id="in-${f}" data-g="${f}" value="${v}" min="${BIKE_MIN[f]}" max="${BIKE_MAX[f]}" step="0.5" inputmode="decimal"><span class="hint">${u}</span>`;
+    const extra=sel==='ebike'?`<span class="grp">${num('l',g.bike.l,'Long','in')}${num('w',g.bike.w,'Bars','in')}${num('h',g.bike.h,'Tall','in')}${num('lb',g.bike.lb,'Weight','lb')}</span>`
+      :sel==='scooter'?`<span class="seg"><button data-act="fold" data-v="0" aria-pressed="${!g.open}">Folded</button><button data-act="fold" data-v="1" aria-pressed="${g.open}">Open</button></span>`
+      :sel==='wave3'?`<span class="seg"><button data-act="batt" data-v="0" aria-pressed="${!S.items.wave3.batt}">No battery</button><button data-act="batt" data-v="1" aria-pressed="${!!S.items.wave3.batt}">On its battery</button></span>`:'';
+    t.innerHTML=`<div class="row"><b>${esc(ITEMS[sel].name)}</b>${extra}${canTurn(sel)?'<button data-act="turn">Turn</button>':`<span class="hint">At ${g.bike.l} in long it only fits along the van (the van is about ${Math.round(2*IN/INCH)} in wide).</span>`}${onTop(sel)?`<button data-act="pick" data-v="${onTop(sel)}">Pick the ${ITEMS[onTop(sel)].short} under it</button>`:''}<button data-act="out">Take out</button><span class="hint">Drag it to move it.</span></div>`;return}
+  if(sel==='driver'||sel==='passenger'){t.innerHTML=`<div class="row"><b>${sel==='driver'?'Driver':'Passenger'} seat (swivel)</b><button data-act="swivel">${S.swivel[sel]?'Turn to the front':'Turn to the rear'}</button><button data-act="done">Done</button></div>`;return}
+  const p=S.seats[sel],kd=kind(sel);
+  if(sel==='cap'){const g=galOf(),num=(f,v,lab)=>`<label for="in-${f}">${lab}</label><input type="number" id="in-${f}" data-gl="${f}" value="${v}" min="${GAL_MIN[f]}" max="${GAL_MAX[f]}" step="0.5" inputmode="decimal">`;
+    t.innerHTML=`<div class="row"><b>${g.on?'Captain seat, as the galley':esc(kd.name)}</b><span class="seg" role="group" aria-label="Use"><button data-act="gal" data-v="0" aria-pressed="${!g.on}">Seat</button><button data-act="gal" data-v="1" aria-pressed="${g.on}">Galley</button></span>`
+      +(g.on?`<span class="grp">${num('l',g.l,'Top long')}${num('w',g.w,'Wide')}${num('h',g.h,'Seat top')}<span class="hint">in</span></span>`:'')
+      +`<span class="seg" role="group" aria-label="Row">${[2,3,4].map(r=>`<button data-act="row" data-row="${r}" aria-pressed="${p.row===r}" ${p.row!==r&&spot(r,kd.w,p.x,sel)===null?'disabled':''}>Row ${r}</button>`).join('')}</span><button data-act="nudge" data-dx="-0.05" aria-label="Move 5 cm to the driver side">◀ Driver</button><button data-act="nudge" data-dx="0.05" aria-label="Move 5 cm to the door side">Door ▶</button><button data-act="out">Take out</button></div>`;return}
+  t.innerHTML=`<div class="row"><b>${esc(kd.name)}</b><span class="seg" role="group" aria-label="Row">${[2,3,4].map(r=>`<button data-act="row" data-row="${r}" aria-pressed="${p.row===r}" ${p.row!==r&&spot(r,kd.w,p.x,sel)===null?'disabled':''}>Row ${r}</button>`).join('')}</span>
+  <button data-act="nudge" data-dx="-0.05" aria-label="Move 5 cm to the driver side">◀ Driver</button><button data-act="nudge" data-dx="0.05" aria-label="Move 5 cm to the door side">Door ▶</button><button data-act="out">Take out</button></div>`;
+}
+
+function update(){applyGear();vanOf();galOf();roofOf();keepInside();save();draw();drawSide();stats();tool();vopts();roofOpts();if(V)sync3d()}
+// The sliding door: where it is now, from 0 (shut) to 1 (open). It slides when you tap it.
+let doorK=null,doorRaf=0;
+function doorAt(){return doorK===null?(vanOf().door?1:0):doorK}
+function slideDoor(){const from=doorAt(),to=vanOf().door?0:1,still=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+  cancelAnimationFrame(doorRaf);doorK=still?null:from;act(()=>{S.van.door=to===1});if(still)return;
+  const t0=performance.now(),ms=700*Math.abs(to-from);
+  const frame=()=>{if(!$('planbox').hidden){draw();drawSide()}if(V)V.door3()};
+  const step=now=>{const u=ms?Math.min(1,(now-t0)/ms):1,e=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;doorK=from+(to-from)*e;
+    if(u<1){frame();doorRaf=requestAnimationFrame(step)}else{doorK=null;frame()}};
+  doorRaf=requestAnimationFrame(step)}
+// The rear doors: where they are now, from 0 (shut) to 1 (open as far as they go). Both swing out when you tap one.
+let rearK=null,rearRaf=0;
+function rearAt(){return rearK===null?(vanOf().rear?1:0):rearK}
+function swingRear(){const from=rearAt(),to=vanOf().rear?0:1,still=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+  cancelAnimationFrame(rearRaf);rearK=still?null:from;act(()=>{S.van.rear=to===1});if(still)return;
+  const t0=performance.now(),ms=1100*Math.abs(to-from);
+  const frame=()=>{if(!$('planbox').hidden){draw();drawSide()}if(V)V.rear3()};
+  const step=now=>{const u=ms?Math.min(1,(now-t0)/ms):1,e=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;rearK=from+(to-from)*e;
+    if(u<1){frame();rearRaf=requestAnimationFrame(step)}else{rearK=null;frame()}};
+  rearRaf=requestAnimationFrame(step)}
+// The angle of each rear door, in degrees, for k from 0 to 1. Ford: they open to 180 degrees on the passenger van.
+// The door-side door swings first and the driver-side door a moment after. Open, the ladder clears the back corner of the van.
+const REAR_MAX=180;
+function rearDeg(side,k){return REAR_MAX*(side==='door'?Math.min(1,k*1.15):Math.max(0,k*1.15-0.15))}
+function vopts(){const v=vanOf(),g=galOf(),cap=S.seats.cap.row;
+  const seg=(k,a,b,on)=>`<div class="row"><span>${a}</span><span class="seg"><button data-v="${k}" data-on="1" aria-pressed="${on}">${b[0]}</button><button data-v="${k}" data-on="0" aria-pressed="${!on}">${b[1]}</button></span></div>`;
+  const chip=(i,lab)=>`<button class="chip" data-w="${i}" aria-pressed="${v.win[i]}" aria-label="${WIN_NAMES[i]} window">${lab}</button>`;
+  const n=v.win.filter(Boolean).length;
+  const wins=`<div class="row"><span>Windows (${n} of 8)</span><span class="seg"><button data-wall="1" aria-pressed="${n===8}">All</button><button data-wall="0" aria-pressed="${n===0}">None</button></span></div>`
+    +`<div class="wgrid"><span>Driver side</span><span class="seg">${chip(0,'Front')}${chip(1,'Middle')}${chip(2,'Back')}</span>`
+    +`<span>Door side</span><span class="seg">${chip(3,'In door')}${chip(4,'Middle')}${chip(5,'Back')}</span>`
+    +`<span>Rear doors</span><span class="seg">${chip(7,'Driver side')}${chip(6,'Door side')}</span></div>`;
+  const vents=['none','driver','door','both'],vl={none:'None',driver:'Driver side',door:'Door side',both:'Both'};
+  const vent=`<div class="row"><span>Awning window, rear</span><span class="seg">${vents.map(x=>`<button data-vent="${x}" aria-pressed="${v.vent===x}">${vl[x]}</button>`).join('')}</span></div>`
+    +(v.vent!=='none'?`<div class="row"><span>Its vent</span><span class="seg">${[['shut','Shut'],['part','Part open'],['full','All the way']].map(([x,l])=>`<button data-vpos="${x}" aria-pressed="${v.ventOpen===x}">${l}</button>`).join('')}</span></div>`:'')
+    +((v.vent==='both'||v.vent==='driver')&&v.ladder?'<p class="note" style="margin:0">VWD says not to fit its awning window on a door with a ladder, and the ladder is on the driver-side rear door. Here the vent just touches the ladder part open, and all the way it runs into it. How far the ladder stands off the door (6.5 in here) is a guess: measure yours.</p>':'');
+  $('vopts').innerHTML=wins+seg('ac','Rear A/C',['Yes','No'],v.ac)+seg('door','Sliding door',['Open','Shut'],v.door)+seg('rear','Rear doors',['Open','Shut'],v.rear)
+    +seg('ladder','Ladder, driver-side rear door',['Yes','No'],v.ladder)+vent
+    +seg('galley','Captain seat',['Galley','Seat'],g.on)+(g.on&&!cap?'<p class="note" style="margin:0">There is no room for the captain seat in rows 2 to 4, so the galley is not in the van. Take a seat out to make room.</p>':'')}
+$('vopts').addEventListener('click',e=>{
+  const w=e.target.closest('button[data-w]');if(w){const i=+w.dataset.w;act(()=>{S.van.win[i]=!S.van.win[i]});return}
+  const wa=e.target.closest('button[data-wall]');if(wa){const on=wa.dataset.wall==='1';if(vanOf().win.some(x=>x!==on))act(()=>{S.van.win=S.van.win.map(()=>on)});return}
+  // An awning window takes the place of the glass, so that window comes on with it.
+  const ve=e.target.closest('button[data-vent]');if(ve){const x=ve.dataset.vent;if(vanOf().vent!==x)act(()=>{S.van.vent=x;if(x==='door'||x==='both')S.van.win[6]=true;if(x==='driver'||x==='both')S.van.win[7]=true});return}
+  const vp=e.target.closest('button[data-vpos]');if(vp){const x=vp.dataset.vpos;if(vanOf().ventOpen!==x)act(()=>{S.van.ventOpen=x});return}
+  const b=e.target.closest('button[data-v]');if(!b)return;const k=b.dataset.v,on=b.dataset.on==='1';
+  if(k==='door'){if(vanOf().door!==on)slideDoor();return}
+  if(k==='rear'){if(vanOf().rear!==on)swingRear();return}
+  // The galley needs the captain seat: if it is out of the van, it goes back to its own place (row 3, door side) when there is room.
+  if(k==='galley'){if(galOf().on!==on)act(()=>{S.galley.on=on;const p=S.seats.cap;
+    if(on&&!p.row)for(const r of[3,2,4]){const x=spot(r,KINDS.single.w,wantX('cap',r),'cap');if(x!==null){p.row=r;p.x=x;break}}
+    if(on&&p.row)sel='cap'});return}
+  if(vanOf()[k]!==on)act(()=>{S.van[k]=on})});
+function act(fn){push();fn();update()}
+
+// Input on the drawing: tap to pick a seat, drag to move it.
+const svg=$('plan');
+function toVan(e){const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());
+  return horiz?{d:REAR-(q.x-MR)/100,x:(q.y-MS)/100-HALF}:{d:(q.y-M)/100+FRONT,x:(q.x-MS)/100-HALF}}
+svg.addEventListener('pointerdown',e=>{if(e.target.closest('[data-door]')){e.preventDefault();slideDoor();return}
+  if(e.target.closest('[data-rear]')){e.preventDefault();swingRear();return}
+  const g=e.target.closest('.piece');if(!g){if(sel){sel=null;update()}return}
+  const id=g.dataset.id;sel=id;
+  drag=beginDrag(id,toVan(e),e.clientX,e.clientY,'plan');if(drag){svg.setPointerCapture(e.pointerId);e.preventDefault()}
+  // Draw again after the touchstart: a new drawing now would take the touch target out of the page.
+  requestAnimationFrame(()=>{if(!drag||!drag.moved)update()})});
+svg.addEventListener('pointermove',e=>{if(!drag||drag.view!=='plan')return;if(!drag.moved&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<5)return;drag.moved=true;dragTo(toVan(e))});
+// A drag from a point v (meters) on a thing. In the plan, a drag out of the van puts the thing back in the inventory;
+// in the side view and in 3D it does not, so a thing only moves inside the van there.
+function beginDrag(id,v,cx,cy,view){const o={id,view,sx:cx,sy:cy,moved:false,before:JSON.stringify(S),d:v.d,x:v.x,v0:v};
+  if(roofItem(id)){const q=roofItem(id);return{...o,roof:true,od:v.d-q.d,ox:v.x-q.x}}
+  if(isPart(id)){const p=P(id),list=p.type==='deck'?group(p):[p];return{...o,part:true,list,orig:Object.fromEntries(list.map(r=>[r.id,{d:r.d,x:r.x}])),vd:v.d,vx:v.x}}
+  if(S.items[id]){const p=S.items[id];return{...o,item:true,riders:stackOf(id),od:v.d-p.d,ox:v.x-p.x}}
+  if(S.seats[id]&&S.seats[id].row)return{...o,ox:v.x-S.seats[id].x};
+  return null}
+function dragTo(v){drag.d=v.d;drag.x=v.x;const free=drag.view==='plan',done=()=>{draw();drawSide();if(!free){stats();tool();if(V)sync3d()}};
+  if(drag.roof){const q=roofItem(drag.id);if(q)placeRoof(q,v.d-drag.od,v.x-drag.ox);return done()}
+  if(drag.part){drag.out=free&&(v.d>REAR+0.1||v.d<FIREWALL||Math.abs(v.x)>HALF+0.15);if(!drag.out){moveParts(drag.list,drag.orig,v.d-drag.vd,v.x-drag.vx);if(drag.list.length===1)settle(drag.list[0])}return done()}
+  if(drag.item){drag.out=free&&(v.d>REAR+0.1||v.d<FIREWALL||Math.abs(v.x)>HALF+0.15);if(!drag.out){place(drag.id,v.d-drag.od,v.x-drag.ox);
+    // The tank snaps over a wheel well when it comes within 6 in of it.
+    if(drag.id==='tank'&&!(S.items.tank.turn%2)){const p=S.items.tank;for(const s of[-1,1])if(Math.abs(p.x-wellX(s))<0.16&&Math.abs(p.d-WELL_D)<0.16){p.x=wellX(s);p.d=WELL_D}}
+    carry(drag)}
+    return done()}
+  const p=S.seats[drag.id];
+  drag.out=free&&(v.d>REAR+0.1||v.d<1.4||Math.abs(v.x)>HALF+0.15);
+  drag.full=null;if(!drag.out){const r=nearRow(Math.min(REAR,Math.max(1.4,v.d))),m=mountX(PIECES.find(q=>q.id===drag.id).kind,r);let want=v.x-drag.ox;if(m!==null&&Math.abs(want-m)<0.08)want=m;const x=spot(r,kind(drag.id).w,want,drag.id);if(x!==null){p.row=r;p.x=x}else drag.full=r}
+  done()}
+// What sits on an item moves with it; an item that can sit on another snaps onto it when it comes within 5 in.
+function carry(dr){const p=S.items[dr.id];
+  // On the tank, a thing snaps to the middle of its width; on a battery, to its middle.
+  for(const u of ITEMS[dr.id].on||[]){const q=S.items[u];if(!q||!q.on)continue;
+    if(u==='tank'){if(onTop(dr.id)==='tank'&&Math.abs(p.x-q.x)<0.13&&!(q.turn%2))p.x=q.x;continue}
+    if(Math.abs(p.d-q.d)<0.13&&Math.abs(p.x-q.x)<0.13&&(p.turn%2)===(q.turn%2)){p.d=q.d;p.x=q.x;break}}
+  // Each thing on it keeps its place on it exactly (place() rounds to the inch, which would move it off the middle).
+  for(const r of dr.riders||[]){const q=S.items[r.id],d=p.d+r.d,x=p.x+r.x;place(r.id,d,x);if(Math.abs(q.d-d)<0.0128)q.d=round(d);if(Math.abs(q.x-x)<0.0128)q.x=round(x)}}
+function endDrag(){if(!drag)return;const d=drag;drag=null;
+  if(!d.moved&&d.part&&toggleShut(P(d.id))){hist.push(d.before);if(hist.length>60)hist.shift()}
+  if(d.moved){if(d.out){if(d.part){for(const r of d.list){const o=d.orig[r.id];r.d=o.d;r.x=o.x}takeOut(P(d.id))}else if(d.item)S.items[d.id].on=false;else S.seats[d.id].row=null}if(JSON.stringify(S)!==d.before){hist.push(d.before);if(hist.length>60)hist.shift()}if(d.out)sel=null}
+  update()}
+// SVG parts ignore touch-action in some browsers: stop the page scroll when a touch starts on a seat.
+svg.addEventListener('touchstart',e=>{if(e.target.closest('.piece'))e.preventDefault()},{passive:false});
+svg.addEventListener('pointerup',endDrag);svg.addEventListener('pointercancel',endDrag);
+svg.addEventListener('keydown',e=>{if(e.target.closest('[data-door]')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();slideDoor();svg.querySelector('g[data-door]')?.focus();return}
+  if(e.target.closest('[data-rear]')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();swingRear();svg.querySelector('g[data-rear]')?.focus();return}
+  const g=e.target.closest('.piece');if(!g)return;const id=g.dataset.id;
+  if(e.key==='Enter'||e.key===' '){e.preventDefault();sel=id;update();svg.querySelector(`[data-id="${id}"]`)?.focus()}});
+document.addEventListener('keydown',e=>{if(!sel||e.target.closest('input,textarea,select'))return;
+  if(isPart(sel)){const p=P(sel),list=p.type==='deck'?group(p):[p],o=Object.fromEntries(list.map(r=>[r.id,{d:r.d,x:r.x}]));
+    const mv={ArrowLeft:horiz?[INCH,0]:[0,-INCH],ArrowRight:horiz?[-INCH,0]:[0,INCH],ArrowUp:horiz?[0,-INCH]:[-INCH,0],ArrowDown:horiz?[0,INCH]:[INCH,0]}[e.key];
+    if(mv){e.preventDefault();act(()=>moveParts(list,o,mv[0],mv[1]))}
+    else if(e.key==='PageUp'||e.key==='PageDown'){e.preventDefault();act(()=>setHeight(p,p.h+(e.key==='PageUp'?1:-1)))}
+    else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();act(()=>takeOut(p))}else return;
+    document.querySelector(`#plan [data-id="${sel}"]`)?.focus();return}
+  if(S.items[sel]){const p=S.items[sel],mv={ArrowLeft:horiz?[INCH,0]:[0,-INCH],ArrowRight:horiz?[-INCH,0]:[0,INCH],ArrowUp:horiz?[0,-INCH]:[-INCH,0],ArrowDown:horiz?[0,INCH]:[INCH,0]}[e.key];
+    if(mv){e.preventDefault();const riders=stackOf(sel);act(()=>{place(sel,p.d+mv[0],p.x+mv[1]);carry({id:sel,riders})})}else if((e.key==='r'||e.key==='R')&&canTurn(sel)){act(()=>{p.turn=(p.turn+1)%2;place(sel,p.d,p.x)})}else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();act(()=>{p.on=false;sel=null})}else return;
+    svg.querySelector(`[data-id="${sel}"]`)?.focus();return}
+  {const q=roofItem(sel);if(q){const mv={ArrowLeft:horiz?[INCH,0]:[0,-INCH],ArrowRight:horiz?[-INCH,0]:[0,INCH],ArrowUp:horiz?[0,-INCH]:[-INCH,0],ArrowDown:horiz?[0,INCH]:[INCH,0]}[e.key];
+    if(mv){e.preventDefault();act(()=>placeRoof(q,q.d+mv[0],q.x+mv[1]))}else if(e.key==='r'||e.key==='R')act(()=>{q.across=!q.across;placeRoof(q,q.d,q.x)});
+    else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();act(()=>{S.roof.items=S.roof.items.filter(o=>o!==q);sel=null})}else return;
+    svg.querySelector(`[data-id="${sel}"]`)?.focus();return}}
+  if(!S.seats[sel])return;const p=S.seats[sel],w=kind(sel).w;
+  const across=horiz?{ArrowUp:-0.05,ArrowDown:0.05}:{ArrowLeft:-0.05,ArrowRight:0.05};const along=horiz?{ArrowLeft:1,ArrowRight:-1}:{ArrowDown:1,ArrowUp:-1};
+  if(e.key in across&&p.row){e.preventDefault();const x=spot(p.row,w,p.x+across[e.key],sel);if(x!==null)act(()=>p.x=x)}
+  else if(e.key in along&&p.row){e.preventDefault();const r=p.row+along[e.key];if(ROWS[r]){const x=spot(r,w,p.x,sel);if(x!==null)act(()=>{p.row=r;p.x=x})}}
+  else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();act(()=>{p.row=null;sel=null})}
+  else return;svg.querySelector(`[data-id="${sel}"]`)?.focus()});
+
+// The side view: tap anything to pick it; drag a part up or down to set its height, or along the van to move it.
+const side=$('side');let sdrag=null;
+const toSide=e=>{const p=side.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(side.getScreenCTM().inverse())};
+side.addEventListener('pointerdown',e=>{if(e.target.closest('[data-door]')){e.preventDefault();slideDoor();return}
+  if(e.target.closest('[data-rear]')){e.preventDefault();swingRear();return}
+  const g=e.target.closest('[data-id]');if(!g){if(sel){sel=null;update()}return}
+  const id=g.dataset.id;sel=id;
+  if(isPart(id)){const p=P(id),list=group(p),q=toSide(e);
+    sdrag={id,list,orig:Object.fromEntries(list.map(r=>[r.id,{d:r.d,x:r.x}])),h0:p.h,sx:q.x,sy:q.y,cx:e.clientX,cy:e.clientY,axis:null,before:JSON.stringify(S)};
+    side.setPointerCapture(e.pointerId);e.preventDefault()}
+  else{const it=S.items[id],st=S.seats[id],v=it?{d:it.d,x:it.x}:st&&st.row?{d:ROWS[st.row]-0.27,x:st.x}:null;
+    if(v){drag=beginDrag(id,v,e.clientX,e.clientY,'side');if(drag){drag.qx=toSide(e).x;side.setPointerCapture(e.pointerId);e.preventDefault()}}}
+  requestAnimationFrame(()=>{if((!sdrag||!sdrag.axis)&&(!drag||!drag.moved))update()})});
+side.addEventListener('pointermove',e=>{if(drag&&drag.view==='side'){if(!drag.moved&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<5)return;drag.moved=true;
+    const q=toSide(e);dragTo({d:drag.v0.d-(q.x-drag.qx)/100,x:drag.v0.x});return}
+  if(!sdrag)return;
+  if(!sdrag.axis){const dx=e.clientX-sdrag.cx,dy=e.clientY-sdrag.cy;if(Math.hypot(dx,dy)<6)return;sdrag.axis=Math.abs(dy)>=Math.abs(dx)?'h':'d'}
+  const q=toSide(e),p=P(sdrag.id);
+  if(sdrag.axis==='h')setHeight(p,sdrag.h0-(q.y-sdrag.sy)/2.54);
+  else moveParts(sdrag.list,sdrag.orig,-(q.x-sdrag.sx)/100,0);
+  draw();drawSide();stats();tool();if(V)sync3d()});
+function endSide(){if(drag&&drag.view==='side')return endDrag();if(!sdrag)return;const d=sdrag;sdrag=null;
+  if(!d.axis&&toggleShut(P(d.id))){hist.push(d.before);if(hist.length>60)hist.shift()}if(d.axis&&JSON.stringify(S)!==d.before){hist.push(d.before);if(hist.length>60)hist.shift()}update()}
+side.addEventListener('pointerup',endSide);side.addEventListener('pointercancel',endSide);
+side.addEventListener('touchstart',e=>{if(e.target.closest('.piece,.pick'))e.preventDefault()},{passive:false});
+side.addEventListener('keydown',e=>{if(e.target.closest('[data-door]')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();slideDoor();side.querySelector('g[data-door]')?.focus();return}
+  if(e.target.closest('[data-rear]')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();swingRear();side.querySelector('g[data-rear]')?.focus();return}
+  const g=e.target.closest('[data-id]');if(!g)return;if(e.key==='Enter'||e.key===' '){e.preventDefault();sel=g.dataset.id;update()}
+  else if(isPart(g.dataset.id)&&(e.key==='ArrowUp'||e.key==='ArrowDown')){e.preventDefault();e.stopPropagation();sel=g.dataset.id;act(()=>setHeight(P(sel),P(sel).h+(e.key==='ArrowUp'?1:-1)));side.querySelector(`[data-id="${sel}"]`)?.focus()}});
+
+$('tool').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.act;
+  if(a==='done'){sel=null;update();return}
+  if(a==='swivel')return act(()=>S.swivel[sel]=!S.swivel[sel]);
+  {const q=roofItem(sel);if(q){if(a==='rturn')return act(()=>{q.across=!q.across;placeRoof(q,q.d,q.x)});
+    if(a==='rsize')return act(()=>{const z=DECKS[+b.dataset.v];q.long=z[0];q.short=z[1];q.lb=z[2];placeRoof(q,q.d,q.x)});
+    if(a==='rout')return act(()=>{S.roof.items=S.roof.items.filter(o=>o!==q);sel=null});return}}
+  if(isPart(sel)){const p=P(sel);
+    if(a==='h')return act(()=>setHeight(p,p.h+(+b.dataset.dh)));
+    if(a==='prof')return act(()=>{p.prof=b.dataset.v;setHeight(p,p.h)});
+    if(a==='mat')return act(()=>{openUp(p);p.mat=b.dataset.v;setHeight(p,p.h)});
+    if(a==='slide')return act(()=>{openUp(p);p.slide=b.dataset.v==='1'});
+    if(a==='shut')return act(()=>setShut(p,b.dataset.v==='1'));
+    if(a==='turn')return act(()=>{openUp(p);if(p.type==='beam'){p.turn=p.turn?0:1;p.len=Math.min(p.len,p.turn?Math.round((REAR_IN-FLOOR_D0)/INCH):WALL_IN)}else[p.w,p.l]=[Math.min(p.l,WALL_IN),p.w];const o={[p.id]:{d:p.d,x:p.x}};moveParts([p],o,0,0)});
+    if(a==='out')return act(()=>takeOut(p));
+    return}
+  if(sel==='tank'){const p=S.items.tank;
+    if(a==='well'){const rs=stackOf('tank');return act(()=>{p.turn=0;p.d=WELL_D;p.x=wellX(+b.dataset.s);carry({id:'tank',riders:rs})})}
+    if(a==='full')return act(()=>p.full=b.textContent==='Full');
+    if(a==='out')return act(()=>{p.on=false;sel=null});return}
+  if(ITEMS[sel]){const p=S.items[sel];if(a==='pick'){sel=b.dataset.v;update();return}if(a==='fold'){act(()=>{gearOf().open=b.dataset.v==='1'});return}if(a==='turn'&&canTurn(sel)){const rs=stackOf(sel);act(()=>{p.turn=(p.turn+1)%2;place(sel,p.d,p.x);for(const r of rs){const q=S.items[r.id];q.turn=p.turn;q.d=p.d;q.x=p.x}})}if(a==='batt'){act(()=>{p.batt=b.dataset.v==='1'});return}if(a==='out')act(()=>{p.on=false;sel=null});return}
+  if(a==='gal')return act(()=>{galOf();S.galley.on=b.dataset.v==='1'});
+  const p=S.seats[sel],w=kind(sel).w;
+  if(a==='row'){const r=+b.dataset.row;const x=spot(r,w,wantX(sel,r),sel);if(x!==null)act(()=>{p.row=r;p.x=x})}
+  if(a==='nudge'&&p.row){const m=mountX(PIECES.find(q=>q.id===sel).kind,p.row);let want=p.x+(+b.dataset.dx);if(m!==null&&Math.abs(want-m)<0.03)want=m;const x=spot(p.row,w,want,sel);if(x!==null&&x!==p.x)act(()=>p.x=x)}
+  if(a==='out')act(()=>{p.row=null;sel=null})});
+// The Roof rack card: the rack on or off, the rail length, and buttons to add a solar panel or a deck panel.
+function roofOpts(){const r=roofOf(),fp=feet().length;
+  let h=`<div class="row"><span>Roof rack, 80/20</span><span class="seg"><button data-rack="1" aria-pressed="${r.on}">Yes</button><button data-rack="0" aria-pressed="${!r.on}">No</button></span></div>`;
+  if(r.on)h+=`<div class="row"><label for="in-rlen">Rail length</label><span class="grp"><button data-rlen="-6" aria-label="6 inches shorter">−</button><input type="number" id="in-rlen" value="${r.len}" min="${RACK.min}" max="${RACK.max}" step="1" inputmode="numeric"><button data-rlen="6" aria-label="6 inches longer">+</button><span class="hint">in, on ${fp} roof hole${fp===1?'':'s'} a side</span></span></div>`;
+  h+=`<div class="row"><button data-radd="solar">Add a solar panel</button><button data-radd="deck">Add a deck panel</button>${planView!=='roof'?'<button data-rview="1">See the roof</button>':''}</div>`;
+  if(r.items.length)h+=`<p class="note" style="margin:0">${r.items.length} panel${r.items.length>1?'s':''} on the rack. Tap one on the roof plan to change it.${r.on?'':' The rack is off, so they are not on the van.'}</p>`;
+  $('roofopts').innerHTML=h}
+$('roofopts').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.rack){const on=b.dataset.rack==='1';if(rackOn()!==on)act(()=>{roofOf().on=on;if(on)setPlanView('roof');if(!on&&roofItem(sel))sel=null});return}
+  if(b.dataset.rlen){act(()=>{const r=roofOf();r.len=Math.min(RACK.max,Math.max(RACK.min,r.len+(+b.dataset.rlen)))});return}
+  if(b.dataset.radd){setPlanView('roof');show('plan');act(()=>{sel=addRoof(b.dataset.radd).id});return}
+  if(b.dataset.rview){setPlanView('roof');show('plan');update()}});
+$('roofopts').addEventListener('change',e=>{if(e.target.id!=='in-rlen')return;const v=+e.target.value;if(!isFinite(v)||e.target.value===''){update();return}
+  act(()=>{roofOf().len=Math.round(Math.min(RACK.max,Math.max(RACK.min,v)))});$('in-rlen')?.focus()});
+$('planview').addEventListener('click',e=>{const b=e.target.closest('button[data-pv]');if(!b||b.dataset.pv===planView)return;setPlanView(b.dataset.pv);update()});
+// The tool bar for a panel on the roof.
+function roofTool(q){const num=(f,v,lab)=>`<label for="in-r${f}">${lab}</label><input type="number" id="in-r${f}" data-r="${f}" value="${v}" min="${SOLAR_MIN[f]}" max="${SOLAR_MAX[f]}" step="${f==='watt'?5:0.1}" inputmode="decimal">`;
+  let h=`<div class="row"><b>${esc(rname(q))}</b>`;
+  if(q.kind==='solar')h+=`<span class="grp">${num('long','' +q.long,'Long')}${num('short',q.short,'Wide')}<span class="hint">in</span>${num('watt',q.watt,'Watts')}${num('lb',q.lb,'Weight')}<span class="hint">lb</span></span>`;
+  else h+=`<span class="seg">${DECKS.map(([l,w],i)=>`<button data-act="rsize" data-v="${i}" aria-pressed="${q.long===l&&q.short===w}">${l} × ${w}</button>`).join('')}</span>`;
+  return h+`<button data-act="rturn">Turn</button><button data-act="rout">Remove</button><button data-act="done">Done</button></div>`}
+// Take a part out: a deck comes out with the beams under it (they stay together in the inventory).
+// A new size. A deck keeps the edge that is on a wall or at the back doors, and its beams go with it.
+function resize(p,f,v){if(p.type==='beam')for(const d of carried(p))openUp(d);const b0=pbox(p),w0=p.w,l0=p.l,bs=p.type==='deck'?support(p):[];p[f]=v;
+  if(p.type==='deck'){const L=p.l*INCH,W=p.w*INCH,o=0.75*INCH;
+    if(f==='l'){const back=backAtM(vr(p)[1]*INCH);if(b0.d1>back-INCH)p.d=round(back-L/2);else p.d=round(b0.d0+L/2)}
+    if(f==='w'){if(b0.x0<-IN+INCH)p.x=round(-IN+W/2);else if(b0.x1>IN-INCH)p.x=round(IN-W/2)}
+    // The beams keep their place along the deck, in proportion; a beam as long as the deck is wide (or long) changes with it.
+    const b=pbox(p),map=(v,a0,a1,c0,c1)=>a1-a0<=2*o+1e-6?(c0+c1)/2:c0+o+Math.min(1,Math.max(0,(v-a0-o)/(a1-a0-2*o)))*(c1-c0-2*o);
+    for(const r of bs){if(!r.turn){r.d=round(map(r.d,b0.d0,b0.d1,b.d0,b.d1));if(r.len===w0){r.len=p.w;r.x=p.x}}
+      else{r.x=round(map(r.x,b0.x0,b0.x1,b.x0,b.x1));if(r.len===l0){r.len=p.l;r.d=p.d}}}}
+  else if(f==='len'&&!p.turn){const L=p.len*INCH;if(b0.x0<-IN+INCH&&!(b0.x1>IN-INCH))p.x=round(-IN+L/2);else if(b0.x1>IN-INCH&&!(b0.x0<-IN+INCH))p.x=round(IN-L/2)}
+  const g=p.type==='deck'?[p,...bs]:[p];moveParts(g,Object.fromEntries(g.map(r=>[r.id,{d:r.d,x:r.x}])),0,0)}
+function takeOut(p){const list=p.type==='deck'?[p,...support(p)]:[p],bin='b'+p.id;for(const r of list){r.on=false;r.bin=list.length>1?bin:null}if(list.some(r=>r.id===sel))sel=null}
+// The height and the sizes, typed in the tool bar. The slider moves the part as you drag it.
+let sliding=false;
+$('tool').addEventListener('input',e=>{if(e.target.id!=='rng-h'||!isPart(sel))return;if(!sliding){push();sliding=true}
+  setHeight(P(sel),+e.target.value);save();draw();drawSide();stats();if(V)sync3d();const n=$('in-h');if(n)n.value=P(sel).h});
+$('tool').addEventListener('change',e=>{const f=e.target.dataset.f,gf=e.target.dataset.g,gl=e.target.dataset.gl,rf=e.target.dataset.r;
+  if(rf){const q=roofItem(sel),v=+e.target.value;if(!q)return;if(!isFinite(v)||e.target.value===''){update();return}
+    act(()=>{q[rf]=Math.round(Math.min(SOLAR_MAX[rf],Math.max(SOLAR_MIN[rf],v))*10)/10;placeRoof(q,q.d,q.x)});$('in-r'+rf)?.focus();return}
+  if(gl){const v=+e.target.value;if(!isFinite(v)||e.target.value===''){update();return}
+    act(()=>{galOf();S.galley[gl]=Math.round(Math.min(GAL_MAX[gl],Math.max(GAL_MIN[gl],v))*2)/2});$('in-'+gl)?.focus();return}
+  if(gf){const v=+e.target.value;if(!isFinite(v)||e.target.value===''){update();return}
+    act(()=>{gearOf().bike[gf]=Math.round(Math.min(BIKE_MAX[gf],Math.max(BIKE_MIN[gf],v))*2)/2});$('in-'+gf)?.focus();return}
+  if(e.target.id==='rng-h'){sliding=false;update();return}
+  if(!f||!isPart(sel))return;const p=P(sel),v=+e.target.value;if(!isFinite(v)){update();return}
+  act(()=>{if(f==='h')setHeight(p,v);else if(f==='gap')p.gap=v;else{openUp(p);const max=+e.target.max||999;resize(p,f,Math.round(Math.min(max,Math.max(6,v))))}});
+  $('in-'+f)?.focus()});
+$('make').addEventListener('click',e=>{const b=e.target.closest('button[data-make]');if(!b)return;
+  act(()=>{const ids=make(b.dataset.make);sel=ids[0];const p=P(sel);if(p.type==='deck')settle(p)})});
+$('out').addEventListener('click',e=>{
+  const bb=e.target.closest('button[data-bin],button[data-trash]');if(bb){const key=bb.dataset.bin||bb.dataset.trash,ps=S.parts.filter(p=>!p.on&&(p.bin||p.id)===key);
+    if(bb.dataset.trash)return act(()=>{S.parts=S.parts.filter(p=>!ps.includes(p))});
+    return act(()=>{for(const p of ps){p.on=true;p.bin=null}moveParts(ps,Object.fromEntries(ps.map(p=>[p.id,{d:p.d,x:p.x}])),0,0);sel=(ps.find(p=>p.type==='deck')||ps[0]).id})}const it=e.target.closest('button[data-item]');if(it){const id=it.dataset.item;act(()=>{S.items[id]={on:true,turn:0,d:0,x:0};place(id,ITEM_HOME[id].d,ITEM_HOME[id].x);sel=id});return}
+  const b=e.target.closest('button[data-put]');if(!b)return;const id=b.dataset.put,r=+b.dataset.row;const x=spot(r,kind(id).w,wantX(id,r),id);if(x!==null)act(()=>{S.seats[id]={row:r,x};sel=id})});
+$('presets').innerHTML=PRESETS.map((p,i)=>`<button data-p="${i}">${esc(p.name)}</button>`).join('');
+// The camper layout: the 3-seat bench in row 2 and the front seats turned, a galley behind the bench on the driver side,
+// a bed across the back with the water tank and the Glacier under it.
+function camper(){S.items=newItems();S.parts=[];S.next=0;
+  const t=S.items.tank;t.on=true;const g=S.items.glacier;g.on=true;g.d=4.44;g.x=0.40;
+  // The bed stops where the rear doors lean in at its top; the galley goes in front of it and keeps its front edge clear of the bench.
+  const bed=P(make('bed')[0]);keepInside();const back=pbox(bed).d0-INCH,front=REAR_IN-101*INCH,l=Math.floor((back-front)/INCH+1e-6);
+  make('galley',round(back-l*INCH/2),l)}
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const pr=PRESETS[+b.dataset.p];
+  act(()=>{S={...fromPreset(pr),items:S.items,parts:S.parts,next:S.next,gear:S.gear,van:S.van,roof:S.roof,galley:{...galOf(),on:false}};sel=null;if(pr.camper)camper()})});
+$('undo').addEventListener('click',()=>{if(!hist.length)return;S=JSON.parse(hist.pop());sel=null;update()});
+$('reset').addEventListener('click',()=>act(()=>{S={...fromPreset(PRESETS[0]),items:newItems(),parts:[],next:0,gear:{bike:{...BIKE0},open:false},van:S.van,roof:S.roof};sel=null}));
+$('copy').addEventListener('click',async()=>{const b=$('copy');try{await navigator.clipboard.writeText($('json').textContent);b.textContent='Copied'}catch(err){b.parentElement.querySelector('details').open=true;b.textContent='Select the text above to copy it'}setTimeout(()=>b.textContent='Copy the data',2200)});
+
+// The 3D view: World's GLB models, with three.js.
+let V=null;
+const CDN='three/';
+// Take the parts of a geometry's triangles that are in any of the boxes (Box3, in the geometry's coordinates) out of it.
+// Each triangle is cut by the six faces of a box in turn: the part out of a face is kept, the rest goes on to the next face,
+// and what is left at the end is in the box. Positions, normals and uv are cut the same way.
+function cutOut(T,g,boxes){const src=g.index?g.toNonIndexed():g,names=['position','normal','uv'].filter(n=>src.attributes[n]),A=names.map(n=>src.attributes[n]),out=names.map(()=>[]),cnt=src.attributes.position.count;
+  const vert=k=>A.map(a=>Array.from(a.array.subarray(k*a.itemSize,(k+1)*a.itemSize)));
+  const cut=(poly,b,keep)=>{let rest=poly;
+    for(let ax=0;ax<3;ax++)for(const [c,sg] of[[b.min.getComponent(ax),-1],[b.max.getComponent(ax),1]]){const o=[],i=[],f=v=>sg*(v[0][ax]-c);
+      for(let k=0;k<rest.length;k++){const P=rest[k],Q=rest[(k+1)%rest.length],fp=f(P),fq=f(Q);(fp>0?o:i).push(P);
+        if((fp>0)!==(fq>0)){const t=fp/(fp-fq),m=P.map((x,ai)=>x.map((xv,q)=>xv+(Q[ai][q]-xv)*t));o.push(m);i.push(m)}}
+      if(o.length>=3)keep.push(o);rest=i;if(rest.length<3)return}};
+  for(let k=0;k<cnt;k+=3){let polys=[[vert(k),vert(k+1),vert(k+2)]];
+    for(const b of boxes){const lo=[0,1,2].map(ax=>Math.min(...polys[0].map(v=>v[0][ax]))),hi=[0,1,2].map(ax=>Math.max(...polys[0].map(v=>v[0][ax])));
+      if(polys.length===1&&[0,1,2].some(ax=>hi[ax]<=b.min.getComponent(ax)||lo[ax]>=b.max.getComponent(ax)))continue;
+      const next=[];for(const p of polys)cut(p,b,next);polys=next;if(!polys.length)break}
+    for(const p of polys)for(let j=1;j+1<p.length;j++)for(const v of[p[0],p[j],p[j+1]])v.forEach((x,ai)=>out[ai].push(...x))}
+  const ng=new T.BufferGeometry();names.forEach((n,ai)=>ng.setAttribute(n,new T.Float32BufferAttribute(out[ai],A[ai].itemSize)));ng.computeBoundingBox();ng.computeBoundingSphere();return ng}
+const AXLE_Z=1.959, FLOOR=0.73, CUT_Y=2.62, WELL_OUT3=0.98;   // Lift off takes the roof away just under the ceiling (77 in over the floor); the walls and windows stay.
+// The roof in 3D: shown (the default) or lifted off. It is a way to look, not a part of the van, so it is kept apart from the plan.
+let roofShown=true;try{roofShown=localStorage.getItem('transit148-van-3d-roof')!=='off'}catch(e){}
+function roofOn(){return roofShown}
+$('roof3d').addEventListener('click',e=>{const b=e.target.closest('button[data-roof]');if(!b)return;roofShown=b.dataset.roof==='1';
+  try{localStorage.setItem('transit148-van-3d-roof',roofShown?'on':'off')}catch(err){}
+  for(const x of $('roof3d').querySelectorAll('button'))x.setAttribute('aria-pressed',String(x===b));if(V){V.setRoof();V.draw3()}});
+const load=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('Cannot load '+src));document.head.appendChild(s)});
+async function init3d(){
+  if(V||init3d.busy)return;init3d.busy=true;const st=$('status3d');
+  try{
+    if(!window.THREE)await load(CDN+'build/three.min.js');
+    await load(CDN+'examples/js/loaders/GLTFLoader.js');await load(CDN+'examples/js/controls/OrbitControls.js');
+    const T=THREE,box=$('box3d');
+    const r=new T.WebGLRenderer({antialias:true,alpha:true});r.setPixelRatio(Math.min(devicePixelRatio,2));r.outputEncoding=T.sRGBEncoding;r.localClippingEnabled=true;box.prepend(r.domElement);
+    const scene=new T.Scene(),cam=new T.PerspectiveCamera(38,1,0.05,100);cam.position.set(-3.9,4.8,-4.3);
+    scene.add(new T.HemisphereLight(0xffffff,0x3a4048,0.85));const sun=new T.DirectionalLight(0xffffff,0.95);sun.position.set(-3,8,-2);scene.add(sun);
+    const ground=new T.Mesh(new T.CircleGeometry(7,48),new T.MeshStandardMaterial({color:new T.Color(0x8d96a0).convertSRGBToLinear(),roughness:1}));ground.rotation.x=-Math.PI/2;scene.add(ground);
+    const ctl=new T.OrbitControls(cam,r.domElement);ctl.target.set(0,1,-0.4);ctl.maxPolarAngle=Math.PI*0.49;ctl.minDistance=2;ctl.maxDistance=14;
+    const gl=new T.GLTFLoader(),get=u=>new Promise((ok,no)=>gl.load(u,ok,undefined,no));
+    st.textContent='Loading the World models (1.4 MB)…';
+    const [van,seat,bench]=await Promise.all([get('models/ford_transit_148_camper.gltf.json'),get('models/seat_van.gltf.json'),get('models/bench_van_3.gltf.json')]);
+    // The roof: shown whole, or lifted off (cut at CUT_Y) to see in. The plane stays; only its height changes.
+    const cut=new T.Plane(new T.Vector3(0,-1,0),roofOn()?100:CUT_Y);
+    van.scene.traverse(o=>{if(o.isMesh){const m=o.material;m.side=T.DoubleSide;m.clippingPlanes=[cut];if(m.name==='plywood')m.color.setHex(0x30353b).convertSRGBToLinear()}});
+    scene.add(van.scene);van.scene.updateMatrixWorld(true);const world=new Set();van.scene.traverse(o=>{if(o.isMesh)world.add(o)});// World's own meshes (the page adds its own to the doors later)
+    const piv={};for(const [n,node] of[['driver','driver_seat'],['passenger','passenger_seat']]){const o=van.scene.getObjectByName(node);if(!o)continue;const p=new T.Group(),w=new T.Vector3();o.getWorldPosition(w);p.position.set(w.x,0,w.z);o.parent.add(p);p.updateMatrixWorld(true);p.attach(o);piv[n]=p}
+    // A 2-seat bench: bench_van_3 with its middle place (|x| < 0.215 m) closed up.
+    const bench2=bench.scene.clone(true);bench2.traverse(o=>{if(o.isMesh){o.geometry=o.geometry.clone();const a=o.geometry.attributes.position;for(let i=0;i<a.count;i++){const x=a.getX(i);a.setX(i,Math.sign(x)*Math.max(0,Math.abs(x)-0.215))}a.needsUpdate=true;o.geometry.computeBoundingSphere();o.geometry.computeBoundingBox()}});
+    // World's seats are 0.5 m deep: each one is scaled to the width and the depth of its Ford seat.
+    const tpl={bench3:[bench.scene,1.29],bench36:[bench2,0.86],bench31L:[bench2,0.86],bench31R:[bench2,0.86],single:[seat.scene,0.52]};
+    const objs={};for(const q of PIECES){const [t,w0]=tpl[q.kind],o=t.clone(true);o.scale.set(KINDS[q.kind].w/w0,1,KINDS[q.kind].d/0.5);objs[q.id]=o;scene.add(o)}
+    // The items: plain boxes in their sizes (World has no models of them yet).
+    const mat=c=>new T.MeshStandardMaterial({color:new T.Color(c).convertSRGBToLinear(),roughness:0.7});
+    for(const id of ITEM_IDS){const it=ITEMS[id],g=new T.Group();
+      if(id==='tank'){// The tank: a solid half to the aisle, and the half at the wall with the arch over the well (35 × 11 in, from the well size).
+        const I=INCH,m=mat(it.fill),sh=new T.Shape();sh.moveTo(-24*I,0);sh.lineTo(-17.5*I,0);sh.absellipse(0,0,17.5*I,11*I,Math.PI,0,true);sh.lineTo(24*I,0);sh.lineTo(24*I,16*I);sh.lineTo(-24*I,16*I);sh.lineTo(-24*I,0);
+        const eg=new T.ExtrudeGeometry(sh,{depth:8*I,bevelEnabled:false});eg.rotateY(Math.PI/2);const wall=new T.Mesh(eg,m);g.add(wall);
+        const inner=new T.Mesh(new T.BoxGeometry(8*I,16*I,48*I),m);inner.position.set(-4*I,8*I,0);g.add(inner)}
+      else if(it.ride)rideMesh(g,id,mat);
+      else if(id==='wave3'){const I=INCH,u=new T.Group(),bt=new T.Mesh(new T.BoxGeometry(11.1*I,WAVE.bh*I,20.3*I),mat('#3a4048'));bt.position.y=WAVE.bh*I/2;
+        const body=new T.Mesh(new T.BoxGeometry(it.w,WAVE.h*I,it.d),mat(it.fill));body.position.y=WAVE.h*I/2;
+        const grille=new T.Mesh(new T.BoxGeometry(it.w-0.04,0.004,it.d-0.08),mat('#4a535c'));grille.position.y=WAVE.h*I+0.002;
+        u.add(body,grille);g.add(bt,u);g.userData.unit=u;g.userData.batt=bt}
+      else if(it.lift){const top=new T.Mesh(new T.BoxGeometry(it.w,0.03,it.d),mat(it.fill));top.position.y=it.h-0.015;g.add(top)}
+      else{const m=new T.Mesh(new T.BoxGeometry(it.w,it.h,it.d),mat(it.fill));m.position.y=it.h/2;g.add(m)}
+      objs[id]=g;scene.add(g)}
+    {const I=INCH,sh=new T.Shape(),L=(WELL[1]-WELL[0])/2;sh.moveTo(-L,0);sh.absellipse(0,0,L,WELL_H*I,Math.PI,0,true);sh.lineTo(-L,0);
+      const wm=mat('#3a4048'),dep=WELL_OUT3-WELL_IN;
+      for(const sx of[-1,1]){const eg=new T.ExtrudeGeometry(sh,{depth:dep,bevelEnabled:false,curveSegments:24});eg.rotateY(Math.PI/2);
+        const m=new T.Mesh(eg,wm);m.position.set(sx>0?WELL_IN:-WELL_OUT3,FLOOR,AXLE_Z-WELL_D);scene.add(m)}}
+    const leg=new T.Mesh(new T.BoxGeometry(0.045,ITEMS.lagun.h-0.2,0.045),mat('#c9d1d8')),arm=new T.Mesh(new T.BoxGeometry(1,0.04,0.045),mat('#c9d1d8'));scene.add(leg,arm);
+    const hl=new T.BoxHelper(undefined,0xff6a13);hl.visible=false;scene.add(hl);
+    const draw3=()=>r.render(scene,cam);
+    const size=()=>{const w=box.clientWidth,h=box.clientHeight;if(!w||!h)return;r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();draw3()};
+    const ro3=new ResizeObserver(size);ro3.observe(box);ctl.addEventListener('change',draw3);
+    const build=new T.Group();scene.add(build);const rack=new T.Group();scene.add(rack);
+    // The windows (when "Windows all around" is on): tinted glass in a black frame on the outside of the walls, at the places of the floor plan.
+    // The walls lean in 5 cm for each meter up, from 1.006 m out at 1.3 m over the ground. The door glass moves with the sliding door.
+    // The tint lets about half the light through, so you can see in from outside, as through a factory tint.
+    const glass=[],gm3=new T.MeshStandardMaterial({color:new T.Color(0x24323f).convertSRGBToLinear(),metalness:0.1,roughness:0.08,transparent:true,opacity:0.5,depthWrite:false,side:T.DoubleSide,clippingPlanes:[cut]}),
+      fm3=new T.MeshStandardMaterial({color:new T.Color(0x0d1116).convertSRGBToLinear(),roughness:0.6,clippingPlanes:[cut]});
+    // A frame: a black ring round a pane, wi × hi inside and wo × ho outside, t thick, in its own x-y plane.
+    const ring=(wi,hi,wo,ho,t)=>{const g=new T.Group(),bar=(w,h,x,y)=>{const b=new T.Mesh(new T.BoxGeometry(w,h,t),fm3);b.position.set(x,y,0);g.add(b)};
+      bar(wo,(ho-hi)/2,0,(ho+hi)/4);bar(wo,(ho-hi)/2,0,-(ho+hi)/4);bar((wo-wi)/2,hi,(wo+wi)/4,0);bar((wo-wi)/2,hi,-(wo+wi)/4,0);return g};
+    const y0=FLOOR+WIN.h[0]*INCH,y1=FLOOR+WIN.h[1]*INCH,ym=(y0+y1)/2,wallX=y=>1.006-(y-1.3)*0.05;
+    // A pane: a frame 6 mm thick on the wall and the glass 2.5 cm in from its edges, a little proud of the frame. side: true on a side wall, false at the back.
+    const pane=(len,h,x,y,z,rz,side,parent)=>{const g=new T.Group();g.position.set(x,y,z);g.rotation.z=rz;
+      const f=ring(len-0.01,h-0.01,len+0.05,h+0.05,0.006),q=side?new T.BoxGeometry(0.010,h,len):new T.BoxGeometry(len,h,0.010);if(side)f.rotation.y=Math.PI/2;
+      g.add(f,new T.Mesh(q,gm3));scene.add(g);if(parent)parent.attach(g);glass.push(g);return g};
+    for(const [a,b] of WIN.driver)pane(b-a,y1-y0,wallX(ym)+0.003,ym,AXLE_Z-(a+b)/2,0.05,true);
+    for(const [i,[a,b]] of WIN.door.entries())pane(b-a,y1-y0,-(wallX(ym)+0.003),ym,AXLE_Z-(a+b)/2,-0.05,true,i===0&&van.scene.getObjectByName('sliding_door'));
+    // The back of World's van leans in a little: its rear doors are at z = REAR_Z0 at 1.1 m over the ground and come
+    // 5.5 cm forward for each meter up (measured on the model). Things on the doors follow that lean.
+    const LEAN=0.055,rearZ=y=>-2.888+LEAN*(y-1.1);
+    const rr=van.scene.getObjectByName('rear_door_right'),rl=van.scene.getObjectByName('rear_door_left');
+    // World's rear doors are 29 in wide; a Transit's are wider, with its rear glass (31.4 in) filling nearly all of each door.
+    // Each door is made DOOR_W wide, from the middle out over the pillar, and 2 mm proud of the pillar so it lies on it.
+    const meshBox=n=>{n.updateMatrixWorld(true);const b=new T.Box3();n.traverse(m=>{if(m.isMesh)b.expandByObject(m)});return b};
+    const widen=(n,sx)=>{if(!n)return;const b=meshBox(n);n.scale.x*=(DOOR_W-0.004)/(b.max.x-b.min.x);const b2=meshBox(n),out=sx<0?b2.min.x:b2.max.x;
+      const wp=n.getWorldPosition(new T.Vector3());wp.x+=sx*DOOR_W-out;wp.z-=0.002;n.position.copy(n.parent.worldToLocal(wp));n.updateMatrixWorld(true)};
+    widen(rr,-1);widen(rl,1);
+    // The rear door windows (RWIN), plain glass or the VWD awning window with its vent (VENT), on each rear door.
+    const vents={};
+    // Where the glass is, the outside face of the doors leans in a little more than the back of the van: 6.25 cm for each
+    // meter up, from z = -2.8877 at 1.4 m (measured on the doors). The glass follows that face, so all of it shows.
+    const DOOR_LEAN=0.0625,doorZ=y=>-2.8877+DOOR_LEAN*(y-1.4);
+    const rearPane=(i,sx,node)=>{const I=INCH,w=RWIN.w*I,h=RWIN.h*I,yc=FLOOR+(RWIN.z0+RWIN.h/2)*I,xc=sx*DOOR_W/2;
+      const mk=()=>{const g=new T.Group();g.position.set(xc,yc,doorZ(yc)-0.004);g.rotation.x=Math.atan(DOOR_LEAN);return g};
+      const plain=mk();plain.add(ring(w-0.01,h-0.01,w+0.012,h+0.012,0.006),new T.Mesh(new T.BoxGeometry(w,h,0.010),gm3));
+      // The vent: the glass round it in four parts, a dark bug screen in it and its sash, which turns out on its top edge.
+      const vw=VENT.w*I,vh=VENT.h*I,vy=h/2-VENT.top*I-vh/2,vg=mk();vg.add(ring(w-0.01,h-0.01,w+0.012,h+0.012,0.006));
+      const gl=(gw,gh,x,y)=>{const m=new T.Mesh(new T.BoxGeometry(gw,gh,0.010),gm3);m.position.set(x,y,0);vg.add(m)};
+      gl(w,h/2-(vy+vh/2),0,(h/2+vy+vh/2)/2);gl(w,(vy-vh/2)+h/2,0,(-h/2+vy-vh/2)/2);gl((w-vw)/2,vh,-(w+vw)/4,vy);gl((w-vw)/2,vh,(w+vw)/4,vy);
+      const scr=new T.Mesh(new T.BoxGeometry(vw,vh,0.004),new T.MeshStandardMaterial({color:new T.Color(0x2a3138).convertSRGBToLinear(),roughness:0.9,clippingPlanes:[cut]}));scr.position.set(0,vy,0.004);vg.add(scr);
+      const hinge=new T.Group();hinge.position.set(0,vy+vh/2,-0.006);vg.add(hinge);
+      const sash=new T.Group();sash.add(new T.Mesh(new T.BoxGeometry(vw+0.02,vh+0.02,0.005),fm3));const sg=new T.Mesh(new T.BoxGeometry(vw,vh,0.012),gm3);sg.position.z=-0.004;sash.add(sg);sash.position.y=-vh/2-0.01;hinge.add(sash);
+      // The inside face: a frame that follows the inside of the door, which leans a little more than the glass; the glass shows through the hole.
+      const zin=y=>AXLE_Z-(dIn3(y)+0.012)+0.005,ya=yc-h/2,yb=yc+h/2,inLean=Math.atan2(zin(yb)-zin(ya),yb-ya);
+      const mkIn=()=>{const g=new T.Group();g.position.set(xc,yc,zin(yc));g.rotation.x=inLean;g.userData.inside=true;return g};
+      const pi=mkIn();pi.add(ring(w-0.01,h-0.01,w+0.012,h+0.012,0.004));
+      const vi=mkIn();vi.add(ring(w-0.01,h-0.01,w+0.012,h+0.012,0.004));
+      const si=new T.Mesh(new T.BoxGeometry(vw,vh,0.004),scr.material);si.position.set(0,vy,0);vi.add(si);
+      for(const g of[plain,vg,pi,vi]){scene.add(g);node.attach(g)}glass[i]=plain;vents[i]={g:vg,hinge,inner:vi};plain.userData.inner=pi};
+    if(rr)rearPane(6,-1,rr);if(rl)rearPane(7,1,rl);
+    // World's glass: the windshield is three bands with a gap between the lower two, and it stops short of the opening at the
+    // bottom. It is drawn again as one sheet on the same curve (the outside face of World's glass, measured), a little bigger
+    // than the opening, so its edges go in under the body. The front door glass stops about 8 cm short of the back of its
+    // opening: it is made longer, to the back of the opening. All of World's glass gets the same tint as the windows.
+    // The door a mesh is on: the door's own node, found by its exact name. (three names a door's meshes sliding_door_1,
+    // sliding_door_2 and so on when a door has more than one, so a name that only starts with the door's name is not the door.)
+    const owner=o=>{for(let p=o;p&&p!==van.scene;p=p.parent)if(/^(sliding_door|rear_door_(left|right)|front_door_(left|right))$/.test(p.name))return p;return null};
+    van.scene.traverse(o=>{if(!o.isMesh||o.material.name!=='glass_dark')return;const d=owner(o);
+      if(!d){o.visible=false;o.userData.hidden=true;return}
+      if(/^front_door_/.test(d.name)){const a=o.geometry.attributes.position;for(let k=0;k<a.count;k++)if(a.getZ(k)<-0.98)a.setZ(k,-1.075);a.needsUpdate=true;o.geometry.computeBoundingBox();o.geometry.computeBoundingSphere()}
+      o.material=gm3});
+    {const prof=[[1.398,2.140],[1.425,2.110],[1.467,2.064],[1.513,2.012],[1.555,1.963],[1.598,1.914],[1.641,1.865],[1.678,1.822],[1.727,1.766],[1.769,1.717],[1.812,1.668],
+        [1.855,1.619],[1.885,1.584],[1.940,1.521],[1.983,1.472],[2.005,1.447],[2.026,1.423],[2.069,1.374],[2.079,1.363]],X=0.905,p=[],ix=[];
+      for(const [y,z] of prof)p.push(-X,y-0.003,z,X,y-0.003,z);for(let k=0;k+1<prof.length;k++){const a=2*k;ix.push(a,a+2,a+1,a+1,a+2,a+3)}
+      const wg=new T.BufferGeometry();wg.setAttribute('position',new T.Float32BufferAttribute(p,3));wg.setIndex(ix);wg.computeVertexNormals();scene.add(new T.Mesh(wg,gm3))}
+    // The holes: World's shell has no window openings, so the wall in each window is cut away, and you see in through the
+    // tinted glass. Each triangle of the walls (and of the sliding door and the rear doors, in their own coordinates) is cut
+    // against the window's box, and the part in the box is taken out. A window that is off has no hole.
+    const HOLE=[];{const I=INCH,sd=van.scene.getObjectByName('sliding_door');
+      const side=(i,a,b,sx,node)=>{HOLE[i]={node,min:new T.Vector3(sx>0?0.80:-1.20,y0,AXLE_Z-b),max:new T.Vector3(sx>0?1.20:-0.80,y1,AXLE_Z-a)}};
+      WIN.driver.forEach(([a,b],i)=>side(i,a,b,1,null));WIN.door.forEach(([a,b],i)=>side(3+i,a,b,-1,i===0?sd:null));
+      for(const [i,sx,node] of[[6,-1,rr],[7,1,rl]]){if(!node)continue;const w=RWIN.w*I,h=RWIN.h*I,yc=FLOOR+(RWIN.z0+RWIN.h/2)*I,xc=sx*DOOR_W/2,zc=doorZ(yc);
+        HOLE[i]={node,min:new T.Vector3(xc-w/2,yc-h/2,zc-0.15),max:new T.Vector3(xc+w/2,yc+h/2,zc+0.15)}}}
+    const cutters=[];van.scene.updateMatrixWorld(true);
+    van.scene.traverse(o=>{if(!world.has(o)||o.material===gm3||!o.geometry.attributes.position)return;const d=owner(o),inv=new T.Matrix4().copy(o.matrixWorld).invert();
+      if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();const bb=o.geometry.boundingBox,boxes=[];
+      HOLE.forEach((h,i)=>{if(!h||h.node!==d)return;const b=new T.Box3();for(let k=0;k<8;k++)b.expandByPoint(new T.Vector3(k&1?h.max.x:h.min.x,k&2?h.max.y:h.min.y,k&4?h.max.z:h.min.z).applyMatrix4(inv));
+        if(b.intersectsBox(bb))boxes.push({i,b})});
+      if(boxes.length)cutters.push({o,base:o.geometry,boxes,key:''})});
+    const holes=on=>{for(const c of cutters){const act=c.boxes.filter(x=>on[x.i]),key=act.map(x=>x.i).join();if(key===c.key)continue;c.key=key;
+      if(c.o.geometry!==c.base)c.o.geometry.dispose();c.o.geometry=act.length?cutOut(T,c.base,act.map(x=>x.b)):c.base}};
+    // The Prime Design ladder (LADDER) on the driver-side rear door: two rails, its steps, and a clamp at the top and the bottom.
+    let ladder=null;
+    if(rl){const I=INCH,al=new T.MeshStandardMaterial({color:new T.Color(0xc9d1d8).convertSRGBToLinear(),metalness:0.5,roughness:0.35,clippingPlanes:[cut]}),
+        y0=FLOOR+LADDER.bot*I,y1=y0+LADDER.len*I,yc=(y0+y1)/2,xc=DOOR_W-LADDER.from,off=LADDER.off*I,t=1.25*I,half=LADDER.w*I/2-t/2;
+      ladder=new T.Group();ladder.position.set(xc,yc,rearZ(yc)-off);ladder.rotation.x=LEAN;
+      const bx=(w,h,l,x,y,z)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,l),al);m.position.set(x,y,z);ladder.add(m)};
+      for(const sx of[-1,1]){bx(t,LADDER.len*I,t,sx*half,0,0);for(const y of[-LADDER.len*I/2+0.06,LADDER.len*I/2-0.08])bx(t,t,off,sx*half,y,off/2)}
+      for(let k=0;k<LADDER.steps;k++){const y=-LADDER.len*I/2+0.22+k*(LADDER.len*I-0.36)/(LADDER.steps-1);bx(2*half,t,1.75*I,0,y,0)}
+      scene.add(ladder);rl.attach(ladder)}
+    // The rear doors turn on their hinges at the back corners. The hinge line leans with the doors (World's own axis is upright).
+    const rear=[[rr,'door',1],[rl,'driver',-1]].filter(r=>r[0]).map(([node,side,sgn])=>{node.updateMatrixWorld(true);
+      return{node,side,sgn,base:node.matrix.clone(),pw:node.parent.matrixWorld.clone(),piv:new T.Vector3(-sgn*DOOR_W,1.5,rearZ(1.5)),axis:new T.Vector3(0,1,LEAN).normalize()}});
+    const setRear=()=>{const k=rearAt();for(const r of rear){const a=rearDeg(r.side,k)*Math.PI/180*r.sgn,
+        m=new T.Matrix4().makeTranslation(r.piv.x,r.piv.y,r.piv.z).multiply(new T.Matrix4().makeRotationAxis(r.axis,a)).multiply(new T.Matrix4().makeTranslation(-r.piv.x,-r.piv.y,-r.piv.z));
+        const loc=new T.Matrix4().copy(r.pw).invert().multiply(m).multiply(r.pw).multiply(r.base);loc.decompose(r.node.position,r.node.quaternion,r.node.scale)}};
+    const rear3=()=>{setRear();draw3()};
+    // World's tail lamps are low boxes; the Transit's are tall and thin, in the back corners (about 32 to 60 in over the ground,
+    // 5 to 6 in wide: a guess from photos). These take their place: red, with a clear band for the reversing light.
+    van.scene.traverse(o=>{if(o.isMesh&&(o.material.name==='light_back'||o.material.name==='light_front')&&new T.Box3().setFromObject(o).max.z<-2.5)o.visible=false});
+    {const lm=c=>new T.MeshStandardMaterial({color:new T.Color(c).convertSRGBToLinear(),roughness:0.3,metalness:0.1,clippingPlanes:[cut]}),red=lm(0xb3121c),clear=lm(0xe9edf0),
+        y0=32*INCH,y1=60*INCH,lw=5.5*INCH;
+      for(const sx of[-1,1]){const g=new T.Group();g.position.set(sx*0.915,(y0+y1)/2,rearZ((y0+y1)/2)-0.04);g.rotation.x=LEAN;
+        const part=(a,b,m)=>{const o=new T.Mesh(new T.BoxGeometry(lw,(b-a)*(y1-y0),0.05),m);o.position.y=((a+b)/2-0.5)*(y1-y0);g.add(o)};
+        part(0,0.38,red);part(0.38,0.55,clear);part(0.55,1,red);scene.add(g)}}
+    // Tap a door: the sliding door slides, the rear doors swing; tap an awning window's vent to open or shut it.
+    const dn=van.scene.getObjectByName('sliding_door'),dx=dn&&dn.userData||{};
+    const door=dn&&{node:dn,base:dn.position.clone(),axis:new T.Vector3(...(dx.axis||[0,1,0])).applyQuaternion(dn.quaternion).normalize(),len:(dx.limits&&dx.limits[1])||1.25};
+    const setDoor=()=>{if(door)door.node.position.copy(door.base).addScaledVector(door.axis,doorAt()*door.len)};
+    const door3=()=>{setDoor();draw3()};
+    {const ray=new T.Raycaster(),at=new T.Vector2(),plane=new T.Plane(),pt=new T.Vector3();let down=null;
+      const aim=e=>{const b=r.domElement.getBoundingClientRect();at.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);ray.setFromCamera(at,cam)};
+      // What is under the finger: a part, an item, a seat, a solar panel or deck on the rack, a door or the awning window.
+      const what=e=>{aim(e);const hit=ray.intersectObjects([van.scene,build,rack,...Object.values(objs),...Object.values(vents).map(v=>v.g)],true).find(h=>h.point.y<=cut.constant&&vis(h.object));let o=hit&&hit.object;if(!o)return null;
+        if(o.parent===build){const id=o.userData.id;return isPart(id)||S.seats[id]?{thing:id,hit}:null}
+        if(o.parent===rack)return roofItem(o.userData.id)?{thing:o.userData.id,hit}:null;
+        for(;o;o=o.parent){if(dn&&o===dn)return{act:'door'};if(o===rr||o===rl)return{act:'rear'};if(Object.values(vents).some(v=>v.hinge===o))return{act:'vent'};
+          for(const id in objs)if(objs[id]===o)return(S.items[id]&&S.items[id].on)||(S.seats[id]&&S.seats[id].row)?{thing:id,hit}:null}return null};
+      const vis=o=>{for(;o;o=o.parent)if(!o.visible)return false;return true};
+      // The capture runs before the orbit controls: on a thing, they stay still, so the drag moves the thing and not the view.
+      box.addEventListener('pointerdown',e=>{if(e.target!==r.domElement)return;const w=what(e);down={x:e.clientX,y:e.clientY,w};if(!w||!w.thing)return;
+        ctl.enabled=false;sel=w.thing;const h=w.hit.point;plane.set(new T.Vector3(0,1,0),-h.y);
+        drag=beginDrag(w.thing,{d:AXLE_Z-h.z,x:-h.x},e.clientX,e.clientY,'3d');try{r.domElement.setPointerCapture(e.pointerId)}catch(err){}update()},true);
+      r.domElement.addEventListener('pointermove',e=>{
+        if(drag&&drag.view==='3d'){if(!drag.moved&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<5)return;drag.moved=true;aim(e);if(ray.ray.intersectPlane(plane,pt))dragTo({d:AXLE_Z-pt.z,x:-pt.x});return}
+        if(down)return;const w=what(e);r.domElement.style.cursor=!w?'':w.thing?'grab':'pointer'});
+      const up=e=>{if(!down)return;const d=down;down=null;
+        if(drag&&drag.view==='3d'){ctl.enabled=true;endDrag();return}
+        if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>6)return;const w=d.w;
+        if(!w){if(sel){sel=null;update()}return}
+        if(w.act==='door')slideDoor();else if(w.act==='rear')swingRear();else if(w.act==='vent')act(()=>{const o=vanOf().ventOpen;S.van.ventOpen=o==='shut'?'part':'shut'})};
+      r.domElement.addEventListener('pointerup',up);r.domElement.addEventListener('pointercancel',up)}
+    const setRoof=()=>{cut.constant=roofOn()?100:CUT_Y;rack.visible=roofOn()&&rackOn();for(const b of $('roof3d').querySelectorAll('button'))b.setAttribute('aria-pressed',String((b.dataset.roof==='1')===roofOn()))};
+    V={objs,piv,hl,draw3,size,leg,arm,build,rack,mat,setDoor,door3,hasDoor:!!door,glass,vents,ladder,setRear,rear3,setRoof,cut,holes};st.textContent='';sync3d();size();
+    // On a tall, narrow view (a phone), start the camera farther back so the whole van shows.
+    {const asp=box.clientWidth/box.clientHeight;if(asp>0&&asp<1.3){cam.position.sub(ctl.target).multiplyScalar(Math.min(1.9,1.3/asp)).add(ctl.target);if(ctl.update)ctl.update();draw3()}}
+  }catch(err){st.textContent='The 3D view did not load: '+err.message+'. The floor plan still works.';}
+  init3d.busy=false;
+}
+// The e-bike and the scooter in 3D: wheels, a frame or a deck, and the handlebar (front end toward the cab).
+// It is made again when its size changes (your bike's size, or the scooter folded or open).
+function rideSig(id){const it=ITEMS[id];return [it.d,it.w,it.h,id==='scooter'&&gearOf().open].join()}
+function rideMesh(g,id,mat){const T=THREE,it=ITEMS[id],I=INCH,m=mat(it.fill),dark=mat('#1b1f24'),grey=mat('#c9d1d8'),L=it.d,H=it.h;
+  const bx=(w,h,l,x,y,z,mm)=>{const o=new T.Mesh(new T.BoxGeometry(w,h,l),mm);o.position.set(x,y,z);g.add(o);return o};
+  const bike=it.ride==='bike',r=(bike?bikeR():5)*I;
+  for(const z of[L/2-r,-L/2+r]){const tb=(bike?1.6:1.1)*I,wh=new T.Mesh(new T.TorusGeometry(r-tb,tb,8,28),dark);wh.rotation.y=Math.PI/2;wh.position.set(0,r,z);g.add(wh)}
+  if(bike){const s=L/(72.5*I),v=H/(42.5*I);bx(1.5*I,1.5*I,L-2*r,0,r+1*I,0,m);bx(1.5*I,H-r-3*I,1.5*I,0,(r+H-3*I)/2,L/2-r-6*I*s,m);bx(it.w,1.2*I,1.2*I,0,H-0.6*I,L/2-r-8*I*s,grey);
+    bx(1.5*I,22*I*v,1.5*I,0,r+11*I*v,1*I*s,m);bx(7*I,2.5*I,10*I,0,32*I*v,-1*I*s,dark);bx(7*I,1*I,18*I*s,0,24*I*v,-L/2+r+4*I*s,grey)}
+  else{bx(6.5*I,3*I,L-2*r-3*I,0,5.5*I,0,m);
+    if(gearOf().open){bx(1.6*I,H-r,1.6*I,0,(r+H)/2,L/2-r-1*I,grey);bx(18.6*I,1.2*I,1.2*I,0,H-0.6*I,L/2-r-1*I,grey)}
+    else{bx(1.6*I,1.6*I,L-12*I,0,19*I,-2*I,grey);bx(18.6*I,1.2*I,1.2*I,0,19.5*I,-L/2+6*I,grey)}}
+  g.userData.sig=rideSig(id)}
+// The inside of the rear doors of World's van, at heights over the ground (m): how far back from the front axle (d, m).
+// Measured on the model; it comes forward 22 cm from the floor to the roof.
+function sync3d(){
+  for(const id of ITEM_IDS)if(ITEMS[id].ride){const g=V.objs[id];if(g.userData.sig!==rideSig(id)){for(const c of g.children.slice()){g.remove(c);c.geometry.dispose()}rideMesh(g,id,V.mat)}}
+  for(const q of PIECES){const o=V.objs[q.id],p=S.seats[q.id];o.visible=!!p.row;if(p.row)o.position.set(-p.x,FLOOR,AXLE_Z-(ROWS[p.row]-KINDS[q.kind].d/2))}
+  for(const n in V.piv)V.piv[n].rotation.y=S.swivel[n]?Math.PI:0;
+  V.setDoor();V.setRear();V.setRoof();
+  {const v=vanOf();V.glass.forEach((g,i)=>{if(!g)return;g.visible=v.win[i]&&!(V.vents[i]&&ventIn(i));if(g.userData.inner)g.userData.inner.visible=g.visible});V.holes(v.win);
+    for(const i in V.vents){const x=V.vents[i];x.g.visible=ventIn(+i);if(x.inner)x.inner.visible=x.g.visible;x.hinge.rotation.x=ventDeg()*Math.PI/180}
+    if(V.ladder)V.ladder.visible=v.ladder}
+  {const o=V.objs.wave3,bt=!!S.items.wave3.batt;o.userData.batt.visible=bt;o.userData.unit.position.y=bt?WAVE.bh*INCH:0}
+  for(const id of ITEM_IDS){const o=V.objs[id],p=S.items[id];o.visible=p.on;o.position.set(-p.x,FLOOR+itemBot(id),AXLE_Z-p.d);o.rotation.y=(p.turn%2?Math.PI/2:0)+(id==='tank'&&p.x>0?Math.PI:0)}
+  // The build: beams, legs and decks as boxes in their real sizes; slats one by one.
+  {const T=THREE,B=V.build,I=INCH;for(const c of B.children.slice()){B.remove(c);c.geometry.dispose()}
+    const add=(w,h,l,x,y,d,m,id)=>{const o=new T.Mesh(new T.BoxGeometry(w,h,l),m);o.position.set(-x,FLOOR+y,AXLE_Z-d);o.userData.id=id;B.add(o)};
+    const mats=V.pm||(V.pm={'1530':V.mat(PROF['1530'].fill),'2x4':V.mat(PROF['2x4'].fill),leg:V.mat('#8d98a3'),...Object.fromEntries(Object.keys(DECK).map(k=>[k,V.mat(DECK[k].fill)])),slide:V.mat('#c99a55')});
+    for(const p of onParts()){const [lo,hi]=vr(p),b=pbox(p),w=b.x1-b.x0,l=b.d1-b.d0;
+      if(p.type==='beam'){add(w,(hi-lo)*I,l,p.x,(lo+hi)/2*I,p.d,mats[p.prof],p.id);for(const g of legs(p))add(1.5*I,lo*I,1.5*I,g.x,lo/2*I,g.d,mats.leg,p.id)}
+      else if(p.mat==='slats'&&slideOk(p)){const s=slatList(p),t=(hi-lo)*I,sw=DECK.slats.slat*I;for(const q of s.segs)add(sw,t,s.len*I,p.x+q.a*I,(lo+hi)/2*I,p.d+q.off*I,q.fixed?mats.slats:mats.slide,p.id)}
+      else if(p.mat==='slats'){const s=slatList(p),t=(hi-lo)*I,sw=DECK.slats.slat*I;for(const a of s.at)s.along?add(sw,t,l,p.x+a*I,(lo+hi)/2*I,p.d,mats.slats,p.id):add(w,t,sw,p.x,(lo+hi)/2*I,p.d+a*I,mats.slats,p.id)}
+      else add(w,(hi-lo)*I,l,p.x,(lo+hi)/2*I,p.d,mats[p.mat],p.id)}
+    // The galley on the captain seat and the rear A/C, as boxes.
+    const gm=V.gm||(V.gm={pine:V.mat('#d9b77e'),alu:V.mat('#a9b3bd'),micro:V.mat('#e8ecef'),jug:V.mat('#5c7a3a'),ac:V.mat('#cfd8e1'),rest:V.mat('#2a3138')});
+    const g=galley();if(g){const t=g.top,fr=g.frame,cx=(t.x0+t.x1)/2,tw=t.x1-t.x0;
+      add(tw,0.75*I,t.d1-t.d0,cx,(g.h+0.375)*I,(t.d0+t.d1)/2,gm.pine,'cap');
+      add(0.12*2,7*I,0.10,S.seats.cap.x,(g.h+7)*I,g.back-0.06,gm.rest,'cap');
+      if(fr.d1-fr.d0>0.02){for(const d of[fr.d0+0.02,fr.d1-0.02])for(const x of[t.x0+0.025,t.x1-0.025])add(0.03,g.h*I,0.03,x,g.h/2*I,d,gm.alu,'cap');
+        add(tw,0.75*I,fr.d1-fr.d0,cx,(SHELF-0.375)*I,(fr.d0+fr.d1)/2,gm.pine,'cap');
+        const md=Math.min(MICRO.d*I,fr.d1-fr.d0);if(SHELF+MICRO.h<=g.h)add(Math.min(MICRO.w*I,tw),MICRO.h*I,md,cx,(SHELF+MICRO.h/2)*I,(fr.d0+fr.d1)/2,gm.micro,'cap');
+        if(!S.items.tank.on)add(JUG.w*I,JUG.h*I,JUG.d*I,cx,JUG.h/2*I,(fr.d0+fr.d1)/2,gm.jug,'cap')}}
+    // World's van leans in at the back and rounds over at the top, so in 3D the A/C parts at the back stop at the inside of its
+    // rear doors (REAR_IN3, measured on the model): short ones move forward, the long wall ducts are cut short, and the duct
+    // up the corner leans from its foot to its top.
+    if(vanOf().ac)for(const a of ACP){const y0=FLOOR+a.z0*I,y1=FLOOR+a.z1*I;let d0=a.d0,d1=a.d1;
+      if(a.z1-a.z0>30){const l=d1-d0,b0=dIn3(y0),b1=dIn3(y1),lean=Math.atan2(b0-b1,y1-y0);add(a.x1-a.x0,(a.z1-a.z0)*I,l,(a.x0+a.x1)/2,(a.z0+a.z1)/2*I,(b0+b1)/2-l/2,gm.ac,'ac');B.children[B.children.length-1].rotation.x=lean;continue}
+      const back=Math.min(dIn3(y0),dIn3(y1));if(d1>back){if(d1-d0<0.6){d0-=d1-back;d1=back}else d1=back}
+      add(a.x1-a.x0,(a.z1-a.z0)*I,d1-d0,(a.x0+a.x1)/2,(a.z0+a.z1)/2*I,(d0+d1)/2,gm.ac,'ac')}}
+  // The roof rack in 3D: brackets on World's roof, the rails and crossbars on them, the panels on the crossbars.
+  {const T=THREE,R=V.rack,I=INCH,r=roofOf();for(const c of R.children.slice()){R.remove(c);c.geometry.dispose()}
+    R.visible=r.on&&roofOn();
+    if(r.on){const m=V.rm||(V.rm={alu:new T.MeshStandardMaterial({color:new T.Color(0xc9d1d8).convertSRGBToLinear(),metalness:0.5,roughness:0.35}),
+          foot:V.mat('#1b1f24'),cell:new T.MeshStandardMaterial({color:new T.Color(0x1d3557).convertSRGBToLinear(),metalness:0.3,roughness:0.25}),deck:V.mat('#9aa4ae'),slot:V.mat('#4a535c')});
+      const add=(w,h,l,x,y,d,mm,id)=>{const o=new T.Mesh(new T.BoxGeometry(w,h,l),mm);o.position.set(-x,y,AXLE_Z-d);if(id)o.userData.id=id;R.add(o);return o};
+      const [d0,d1]=rails(r),rb=ROOF_Y3+RACK.foot*I,rt=rb+RACK.sz*I,hs=RACK.sz*I;
+      for(const sx of[-1,1]){add(hs,hs,d1-d0,sx*RX,rb+hs/2,(d0+d1)/2,m.alu);
+        for(const d of feet()){const y0=roofY3(d);add(hs+0.01,rb-y0+0.004,2.5*I,sx*RX,(y0+rb)/2-0.002,d,m.foot)}}
+      for(const d of crossbars())add(2*RX-hs,hs,hs,0,rb+hs/2,d,m.alu);
+      for(const q of r.items){const z=rsize(q);
+        if(q.kind==='solar'){const y=rt+RACK.spacer*I,t=q.t*I;add(z.c,t*0.7,z.a,q.x,y+t*0.35,q.d,m.alu,q.id);add(z.c-0.02,t*0.35,z.a-0.02,q.x,y+t*0.825,q.d,m.cell,q.id)}
+        else{const t=DECK_T*I;add(z.c,t,z.a,q.x,rt+t/2,q.d,m.deck,q.id);
+          const along=!q.across,nn=Math.max(2,Math.floor((along?z.c:z.a)/(3*I)));
+          for(let i=1;i<nn;i++){if(along)add(0.012,0.002,z.a-0.06,q.x-z.c/2+z.c*i/nn,rt+t+0.001,q.d,m.slot,q.id);else add(z.c-0.06,0.002,0.012,q.x,rt+t+0.001,q.d-z.a/2+z.a*i/nn,m.slot,q.id)}}}}}
+  {const p=S.items.lagun,wx=p.x<0?IN:-IN,len=Math.abs(-p.x-wx);V.leg.visible=V.arm.visible=p.on;
+    V.leg.position.set(wx-Math.sign(wx)*0.03,FLOOR+(ITEMS.lagun.h-0.2)/2+0.12,AXLE_Z-p.d);V.arm.scale.x=Math.max(len,0.05);V.arm.position.set((wx+(-p.x))/2,FLOOR+ITEMS.lagun.h-0.06,AXLE_Z-p.d)}
+  const t=sel&&(V.objs[sel]||V.piv[sel]);
+  if(!V.hb){V.hb=new THREE.Box3Helper(new THREE.Box3(),0xff6a13);V.hb.parent||V.build.parent.add(V.hb)}V.hb.visible=false;
+  if(sel&&isPart(sel)&&P(sel).on){const ids=new Set(group(P(sel)).map(r=>r.id));V.build.updateMatrixWorld(true);V.hb.box.makeEmpty();for(const o of V.build.children)if(ids.has(o.userData.id))V.hb.box.expandByObject(o);V.hb.visible=!V.hb.box.isEmpty()}
+  if(sel&&roofItem(sel)&&V.rack.visible){V.rack.updateMatrixWorld(true);V.hb.box.makeEmpty();for(const o of V.rack.children)if(o.userData.id===sel)V.hb.box.expandByObject(o);V.hb.visible=!V.hb.box.isEmpty()}
+  if(t&&t.visible!==false){V.hl.setFromObject(t);V.hl.visible=true}else V.hl.visible=false;
+  V.draw3();
+}
+
+function show(tab){const is3=tab==='3d';$('tab-plan').setAttribute('aria-pressed',!is3);$('tab-3d').setAttribute('aria-pressed',is3);
+  $('planbox').hidden=is3;$('planview').style.display=is3?'none':'';$('sidewrap').hidden=is3;$('box3d').hidden=!is3;$('note3d').hidden=!is3;if(is3){init3d();if(V)V.size()}else{draw();drawSide()}
+  try{history.replaceState(null,'',is3?'#3d':'#plan')}catch(e){}}
+$('tab-plan').addEventListener('click',()=>show('plan'));$('tab-3d').addEventListener('click',()=>show('3d'));
+const roPlan=new ResizeObserver(()=>{if(!$('planbox').hidden){draw();drawSide()}});roPlan.observe($('planbox'));
+setPlanView(planView);update();if(location.hash==='#3d')show('3d');
+// The page Van gives the plan of its van (null for a van with no plan yet), and it sizes the frame to the page.
+window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==window.parent)return;const d=e.data;
+  if(!d||d.type!=='diy-van-plan')return;S=fit(d.plan)||{...fromPreset(PRESETS[0]),items:newItems(),parts:[],next:0};sel=null;hist=[];update()});
+if(EMBED){new ResizeObserver(()=>tell({type:'diy-van-height',h:document.documentElement.scrollHeight})).observe(document.body);tell({type:'diy-van-ready'})}
+}
+</script>
+</body>
+</html>

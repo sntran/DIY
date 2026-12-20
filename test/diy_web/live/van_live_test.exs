@@ -100,51 +100,45 @@ defmodule DIYWeb.VanLiveTest do
     refute has_element?(view, "#items", "Camper van")
   end
 
-  test "the seats of a passenger van: a layout, a row, and out of the van", %{conn: conn} do
+  test "the planner of a passenger van: its plan goes into the build", %{conn: conn} do
     {build, van} = with_van()
     view = open(conn, ~p"/van?id=#{van}", build)
-    # A cargo van has no seats in the back.
-    refute has_element?(view, "#van-seats")
+    # A cargo van has the picture of the app, and no planner.
+    assert has_element?(view, "#van-picture")
+    refute has_element?(view, "#van-planner")
 
     render_change(view, "item", %{
       "item_id" => van,
       "item" => %{"model" => "transit_148_passenger"}
     })
 
-    assert has_element?(view, "#van-seat-count", "12")
-    assert has_element?(view, "#van-layout-12[aria-pressed=true]")
+    assert has_element?(view, "#van-planner[data-van='#{van}'][data-plan='null']")
+    assert has_element?(view, "#van-planner iframe[src='/van-planner/index.html']")
+    refute has_element?(view, "#van-picture")
+    refute has_element?(view, "#van-side")
 
-    view |> element("#van-layout-5") |> render_click()
-    assert has_element?(view, "#van-seat-count", "5")
+    plan = %{
+      "seats" => %{
+        "b3" => %{"row" => 2, "x" => -0.198},
+        "b36" => %{"row" => nil, "x" => 0},
+        "cap" => %{"row" => 4, "x" => 0.65}
+      },
+      "items" => %{}
+    }
 
-    # A seat goes to a row with room. A full row does not take it.
-    view |> element("#van-seat-bench36 button[phx-value-row='3']") |> render_click()
-    assert has_element?(view, "#van-seat-count", "7")
-    assert has_element?(view, "#van-seat-bench31d button[phx-value-row='2'][disabled]")
-    render_click(view, "van_seat", %{"van" => van, "seat" => "bench31d", "row" => "2"})
-    assert has_element?(view, "#van-seat-count", "7")
-    assert has_element?(view, "#van-layout-12[aria-pressed=false]")
+    view |> element("#van-planner") |> render_hook("van_plan", %{"van" => van, "plan" => plan})
+    assert Build.van_plan(build(view), van) == plan
+    assert has_element?(view, "#van-planner[data-plan='#{Jason.encode!(plan)}']")
+    # The seats of the van follow the rows of the plan.
+    params = build(view) |> Build.item(van) |> elem(1) |> Map.fetch!(:params)
+    assert params["seat_bench3"] == "2"
+    assert params["seat_bench36"] == "out"
+    assert params["seat_single"] == "4"
 
-    # A seat goes out of the van.
-    view |> element("#van-seat-bench36 button[phx-value-row='out']") |> render_click()
-    assert has_element?(view, "#van-seat-count", "5")
-
-    assert build(view)
-           |> Build.item(van)
-           |> elem(1)
-           |> Map.fetch!(:params)
-           |> Map.fetch!("seat_bench36") == "out"
-
-    # The panel of the van does not show the rows of the seats.
-    render_patch(view, ~p"/van?id=#{van}&item=#{van}")
-    assert has_element?(view, "input[name='item[model]']")
-    refute has_element?(view, "input[name='item[seat_bench3]']")
-
-    # A layout or a seat that the app does not know changes nothing.
-    render_click(view, "van_layout", %{"van" => van, "count" => "7"})
-    render_click(view, "van_seat", %{"van" => van, "seat" => "sofa", "row" => "2"})
-    render_click(view, "van_seat", %{"van" => "nope", "seat" => "bench3", "row" => "2"})
-    assert has_element?(view, "#van-seat-count", "5")
+    # A plan that is not a plan, or a van that is not there, changes nothing.
+    render_hook(view, "van_plan", %{"van" => van, "plan" => "text"})
+    render_hook(view, "van_plan", %{"van" => "nope", "plan" => plan})
+    assert build(view).van_plans == %{van => plan}
   end
 
   test "an item of a model: its numbers, its size and its source", %{conn: conn} do

@@ -123,6 +123,39 @@ defmodule DIY.VanSeats do
   @doc "The key of the parameter of the van for a seat."
   def param(%{key: key}), do: "seat_" <> key
 
+  # The seats of the planner of the page Van (priv/static/van-planner), and
+  # the seats here. "b31l" is on the side of the driver.
+  @plan_seats %{
+    "b3" => "bench3",
+    "b36" => "bench36",
+    "cap" => "single",
+    "b31l" => "bench31d",
+    "b31r" => "bench31p"
+  }
+
+  @doc """
+  The rows of the seats in a plan of the planner of the page Van, as the
+  values of the parameters of the van. A seat with no row is out. A seat
+  that the plan does not have, or a row that is not 2, 3 or 4, gives no
+  value.
+  """
+  @spec plan_values(map()) :: %{String.t() => String.t()}
+  def plan_values(%{"seats" => seats}) when is_map(seats) do
+    for {id, %{"row" => row}} <- seats,
+        key = @plan_seats[id],
+        key != nil,
+        value = plan_row(row),
+        value != nil,
+        into: %{},
+        do: {"seat_" <> key, value}
+  end
+
+  def plan_values(_plan), do: %{}
+
+  defp plan_row(row) when row in [2, 3, 4], do: Integer.to_string(row)
+  defp plan_row(nil), do: "out"
+  defp plan_row(_row), do: nil
+
   @doc "The parameters of the van for the seats: the row of each seat."
   def params do
     {12, rows} = hd(@layouts)

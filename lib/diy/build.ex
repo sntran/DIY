@@ -109,6 +109,8 @@ defmodule DIY.Build do
   @doorway 32
   @jamb 4
   @places Catalog.places()
+  # The most bytes of the plan of one van (`put_van_plan/3`), as JSON.
+  @max_van_plan 64 * 1024
 
   @enforce_keys [:revision]
   defstruct version: @version,
@@ -134,7 +136,8 @@ defmodule DIY.Build do
             units: %{},
             wires: [],
             open: [],
-            doorways: []
+            doorways: [],
+            van_plans: %{}
 
   @type plan :: %{x: integer(), y: integer(), w: pos_integer(), d: pos_integer()}
   @type room :: %{
@@ -198,7 +201,8 @@ defmodule DIY.Build do
           units: %{String.t() => String.t()},
           wires: [wire()],
           open: [[String.t()]],
-          doorways: [[String.t() | non_neg_integer()]]
+          doorways: [[String.t() | non_neg_integer()]],
+          van_plans: %{optional(String.t()) => map()}
         }
 
   @doc "The version of the format of the build."
@@ -758,8 +762,58 @@ defmodule DIY.Build do
               else: item
             )
 
-    %{build | rooms: rooms, items: items}
+    vans = for i <- items, i.type == "camper_van", do: i.id
+    %{build | rooms: rooms, items: items, van_plans: Map.take(build.van_plans, vans)}
   end
+
+  @doc """
+  The plan of a van from the planner of the page Van (a Ford Transit: its
+  seats, its build and its items), or `nil`. The page keeps the plan as the
+  planner gives it.
+  """
+  @spec van_plan(t(), String.t()) :: map() | nil
+  def van_plan(build, van_id), do: Map.get(build.van_plans, van_id)
+
+  @doc """
+  Keeps the plan of a van from the planner. A plan is a map of at most
+  64 KB as JSON. The seats of a passenger van go to the rows of the plan.
+  """
+  @spec put_van_plan(t(), String.t(), term()) :: {:ok, t()} | {:error, atom()}
+  def put_van_plan(build, van_id, plan) do
+    with {:ok, van} <- item(build, van_id),
+         true <- van.type == "camper_van" || {:error, :van},
+         true <- van_plan?(plan) || {:error, :plan} do
+      {:ok,
+       change(build, fn build ->
+         %{
+           build
+           | van_plans: Map.put(build.van_plans, van_id, plan),
+             items: swap(build.items, plan_seats(van, plan))
+         }
+       end)}
+    end
+  end
+
+  # The seats of a passenger van follow the plan (`DIY.VanSeats.plan_values/1`).
+  defp plan_seats(van, plan) do
+    with true <- DIY.VanSeats.passenger?(van),
+         {:ok, params} <-
+           Catalog.params(van.type, Map.merge(van.params, DIY.VanSeats.plan_values(plan))) do
+      %{van | params: params}
+    else
+      _ -> van
+    end
+  end
+
+  defp van_plan?(plan),
+    do: is_map(plan) and byte_size(Jason.encode!(plan)) <= @max_van_plan
+
+  # The plans of the vans in a stored build. A plan that is not a plan goes
+  # away, and so does the plan of a van that is not there (`drop_vans/1`).
+  defp van_plans(plans) when is_map(plans),
+    do: for({id, plan} <- plans, is_binary(id) and van_plan?(plan), into: %{}, do: {id, plan})
+
+  defp van_plans(_plans), do: %{}
 
   @doc """
   Takes a power station of the house to the electrical bay of a van. The
@@ -1577,7 +1631,8 @@ defmodule DIY.Build do
       "units" => build.units,
       "wires" => build.wires,
       "open" => build.open,
-      "doorways" => build.doorways
+      "doorways" => build.doorways,
+      "van_plans" => build.van_plans
     })
   end
 
@@ -1645,7 +1700,8 @@ defmodule DIY.Build do
          areas: areas,
          devices: devices,
          units: units,
-         wires: wires
+         wires: wires,
+         van_plans: van_plans(map["van_plans"])
        }
        |> repair_vans()
        |> fit_wires()
