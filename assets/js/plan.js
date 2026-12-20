@@ -290,7 +290,10 @@ export const planHook = {
     // the screen, and the other layers hide.
     const layer = saved ? this.stored(":layer") : this.svg.getAttribute("data-start")
     const first = layer ? this.layerView(layer) : null
-    if (first) this.dim(layer)
+    // A patch of LiveView can keep the SVG of the plan before (the house),
+    // with its layer that stands out: a layer that is not there makes all
+    // the layers pale. So the layer of the start always replaces it.
+    this.dim(first ? layer : null)
     this.show(saved || first || this.fit())
     this.chosen = null
     this.opened = null

@@ -1882,7 +1882,10 @@ its turn. A length is in inches.
   layers are pale, and a tap on a zone of a different layer ends it. The
   button "Show all the house" (or "Show all the van") ends it. The tab of
   the layer that shows is pressed (`aria-pressed`): it has a gray fill and
-  a bar under it.
+  a bar under it. A new plan always starts with its own first layer, or
+  with no layer: a patch from the rooms to the van can keep the SVG of the
+  house, and a layer of the house made all the van pale (a play test on a
+  phone found it).
 - A drop. The center of the space of the item on the floor moves with
   the pointer. The item goes to the room that has this center. The script
   tries its own room first, then the rooms of the layer under the pointer,
