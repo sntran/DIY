@@ -116,7 +116,11 @@ defmodule DIYWeb.VanScene do
         z: @floor,
         slab: 0.04,
         floor: "ply",
-        walls: [[0, 0, 0, l], [w, 0, w, l], [0, 0, w, 0]],
+        walls: [
+          %{at: [0, 0, 0, l], open: []},
+          %{at: [w, 0, w, l], open: []},
+          %{at: [0, 0, w, 0], open: []}
+        ],
         height: 0.3,
         roof: nil,
         movable: false

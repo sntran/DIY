@@ -1475,7 +1475,15 @@ the levels, the rooms (or the zones), the items and their looks.
   2.4 m on a slab of 0.3 m. A roof has its slopes (`DIY.Roof.height/2`) on
   a grid of 3 by 3 points, and its ends close it down to its eaves.
 - A room inside has its walls on its sides. A side on a room that it is
-  open to has no wall, and the opening of a door is a gap in the wall.
+  open to has no wall. A door is an opening of 2.05 m, with the wall over
+  it. A wall on the outside has a window from 0.9 m to 2.1 m over the
+  floor, 4 feet wide at most, with its glass and a white sill. A long wall
+  has one window for each 10 feet. The attic has no windows.
+- The walls are light, with a dark top where the level cuts them. The
+  floors have their patterns: the planks of wood and of a deck, the joints
+  of tiles, of concrete and of sheets of ply, and the stripes of a lawn.
+- The sun is at the back on the left, high. The walls, the roofs and the
+  items cast soft shadows. A floor takes the shadows and casts none.
 - The buttons of the levels show Floor 1 (with the yards), the other
   floors, the attic and the roof. A level shows the levels under it. Its
   walls stop 1.2 m over its floor, so the view from above shows their tops

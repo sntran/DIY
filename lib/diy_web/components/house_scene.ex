@@ -20,8 +20,9 @@ defmodule DIYWeb.HouseScene do
     has no cut.
   - `rooms`: the rooms with a plan (inches), the height of the floor (`z`,
     meters), the thickness of its slab, the material of the floor, the
-    walls (lines on the plan, inches) and their height, and the roof (a
-    grid of heights) of a roof.
+    walls and their height, and the roof (a grid of heights) of a roof. A
+    wall has its line on the plan (`at`, inches) and its openings (`open`):
+    the doors, and the windows of a wall on the outside.
   - `items`: the items, the furniture of the rooms (with no id: they do
     not move), and the ghosts of the devices of Home Assistant (with the
     id of the device in `ghost`). An item has its back corner on the plan
@@ -126,7 +127,7 @@ defmodule DIYWeb.HouseScene do
       z: if(outdoor?, do: 0.02, else: base),
       slab: if(outdoor?, do: 0.02, else: if(roof?, do: 0, else: @slab)),
       floor: if(roof?, do: nil, else: Cutaway.material(room)),
-      walls: if(room.place == :indoor, do: walls(room, in_layer, build), else: []),
+      walls: if(room.place == :indoor, do: walls(room, layer, in_layer, build), else: []),
       height: if(layer == "attic", do: @attic, else: @wall),
       roof: if(roof?, do: roof(room, base)),
       movable: true
@@ -135,25 +136,60 @@ defmodule DIYWeb.HouseScene do
 
   # The walls of a room inside: a line on each side of its plan (inches).
   # A part of a side on a room that it is open to has no wall
-  # (`DIY.Build.open_to/2`), and the opening of a door has no wall
-  # (`DIY.Build.doorway_gaps/2`). A wall between two rooms is on the line
-  # between them.
-  defp walls(room, in_layer, build) do
+  # (`DIY.Build.open_to/2`). A wall has its openings (`openings/4`): the
+  # doors, and the windows of a wall on the outside. A wall between two
+  # rooms is on the line between them.
+  defp walls(room, layer, in_layer, build) do
     open = Build.open_to(build, room.id)
     gaps = Build.doorway_gaps(build, room.id)
     p = room.plan
+    inside = Enum.filter(in_layer, &(&1.place == :indoor and &1.id != room.id))
 
     for side <- ~w(x0 x1 y0 y1),
         {line, range} = edge(p, side),
-        cuts =
-          for(
-            other <- in_layer,
-            other.id in open,
-            across(other.plan, side) == line,
-            do: along(other.plan, side)
-          ) ++ for({^side, gap} <- gaps, do: gap),
-        {a, b} <- subtract([range], cuts),
-        do: segment(side, line, a, b)
+        next = for(other <- inside, across(other.plan, side) == line, do: other),
+        {opened, closed} = Enum.split_with(next, &(&1.id in open)),
+        {a, b} <- subtract([range], Enum.map(opened, &along(&1.plan, side))) do
+      doors = for {^side, {g0, g1}} <- gaps, g1 > a and g0 < b, do: {max(g0, a), min(g1, b)}
+
+      outside =
+        if layer == "attic",
+          do: [],
+          else: subtract([{a, b}], Enum.map(closed, &along(&1.plan, side)))
+
+      %{at: segment(side, line, a, b), open: openings(a, doors, outside)}
+    end
+  end
+
+  @door 2.05
+  @sill 0.9
+  @head 2.1
+
+  @doc """
+  The openings of a wall that starts at `a` (inches along its side): each
+  door (2.05 m high), and the windows of its parts on the outside. A part
+  of 42 in or more has a window from 0.9 m to 2.1 m over the floor, 4 feet
+  wide at most. A long part has one window for each 10 feet. A window does
+  not go over a door. An opening is `[from, to, low, high, glass]`: from
+  and to are inches from the start of the wall.
+  """
+  def openings(a, doors, outside) do
+    doors = for {g0, g1} <- doors, do: [g0 - a, g1 - a, 0, @door, false]
+
+    windows =
+      for {c, d} <- outside,
+          d - c >= 42,
+          n = max(1, div(round(d - c), 120)),
+          k <- 0..(n - 1),
+          middle = c + (d - c) * (k + 0.5) / n,
+          half = min(48, (d - c) / n - 18) / 2,
+          half >= 9,
+          not Enum.any?(doors, fn [f, t | _] ->
+            f + a < middle + half and t + a > middle - half
+          end),
+          do: [middle - half - a, middle + half - a, @sill, @head, true]
+
+    doors ++ windows
   end
 
   defp edge(p, "x0"), do: {p.x, {p.y, p.y + p.d}}

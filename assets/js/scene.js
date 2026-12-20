@@ -59,7 +59,13 @@ export const FLOORS = {
   wood: 0xe2b98a, tile: 0xe8e4dc, carpet: 0xcdc6dc, concrete: 0xc8cacc, ply: 0xe0c79a,
   grass: 0x9cc47a, asphalt: 0x6b7078, deck: 0xbf9166, membrane: 0x8d939b,
 }
-export const WALL = 0x9b958a
+// The walls are light, with a dark top where the level cuts them: so the
+// view from above shows them as the lines of a plan. A window has its
+// glass and a white sill.
+export const WALL = 0xece8e1
+export const CAP = 0x5f5a52
+export const GLASS = 0x8ec5ec
+export const SILL = 0xfbfbfc
 export const GROUND = 0xc9d3c0
 
 // The material of a part or of a face: its color.
@@ -294,12 +300,67 @@ export function boxPoints([x, y, z], [w, d, h]) {
   return triangles([["box", [x, y, z], [w, d, h], "white"]])[0].points
 }
 
-// The triangles of a wall: from (x0, y0) to (x1, y1) on the plan (meters),
-// from a height, with its height. It is 10 cm thick, on the line.
-export function wallPoints([x0, y0, x1, y1], z, h) {
+// The parts of a wall (boxes on the plan, in meters: [x, y, z, w, d, h]),
+// from its floor (z) up to a height (h). The wall is 10 cm thick, on its
+// line, and it goes on 5 cm past each end. Its openings (inches from its
+// start, and meters up) cut it: a door leaves the wall over it, and a
+// window the wall under and over it, with its glass and its sill. With
+// `capped`, each part that goes up to h has a dark top.
+export function wallParts({at: [x0, y0, x1, y1], open}, z, h, capped) {
   const t = 0.05
-  const [lx, ly] = [Math.min(x0, x1) - t, Math.min(y0, y1) - t]
-  return boxPoints([lx, ly, z], [Math.abs(x1 - x0) + 2 * t, Math.abs(y1 - y0) + 2 * t, h])
+  const alongX = y0 === y1
+  const start = Math.min(alongX ? x0 : y0, alongX ? x1 : y1) * INCH
+  const length = Math.abs(alongX ? x1 - x0 : y1 - y0) * INCH
+  const line = (alongX ? y0 : x0) * INCH
+  const parts = {solid: [], glass: [], sill: [], cap: []}
+  const box = (list, u0, u1, z0, z1, depth) => {
+    const top = Math.min(z1, h)
+    if (top <= z0 || u1 <= u0) return
+    list.push(alongX ? [start + u0, line - depth / 2, z + z0, u1 - u0, depth, top - z0] : [line - depth / 2, start + u0, z + z0, depth, u1 - u0, top - z0])
+    if (capped && list === parts.solid && top === h) parts.cap.push(alongX ? [start + u0, line - t, z + h - 0.01, u1 - u0, 2 * t, 0.012] : [line - t, start + u0, z + h - 0.01, 2 * t, u1 - u0, 0.012])
+  }
+  let cursor = -t
+  for (const [from, to, low, high, glass] of [...open].sort((p, q) => p[0] - q[0])) {
+    const [u0, u1] = [from * INCH, to * INCH]
+    box(parts.solid, cursor, u0, 0, h, 2 * t)
+    box(parts.solid, u0, u1, 0, low, 2 * t)
+    box(parts.solid, u0, u1, high, h, 2 * t)
+    if (glass) {
+      box(parts.glass, u0, u1, low, high, 0.02)
+      box(parts.sill, u0 - 0.03, u1 + 0.03, low - 0.03, low, 0.16)
+    }
+    cursor = u1
+  }
+  box(parts.solid, cursor, length + t, 0, h, 2 * t)
+  return parts
+}
+
+// The lines of the pattern of a floor (boxes on the plan, in meters: [x,
+// y, w, d]): the seams of the planks of wood and of a deck along the long
+// side, the joints of tiles, of concrete and of sheets of ply, and the
+// stripes of a lawn. Each other floor has none.
+export const PATTERNS = {
+  wood: {step: [0.18, 0], line: 0.01, shade: 0.8}, deck: {step: [0.15, 0], line: 0.012, shade: 0.8},
+  tile: {step: [0.45, 0.45], line: 0.006, shade: 0.86}, concrete: {step: [1.2, 1.2], line: 0.01, shade: 0.86},
+  ply: {step: [1.22, 2.44], line: 0.008, shade: 0.86}, grass: {step: [2, 0], line: 1, shade: 1.07},
+}
+
+export function pattern(floor, [x, y, w, d]) {
+  const style = PATTERNS[floor]
+  if (!style) return []
+  const out = []
+  // The first step goes across the long side: so the planks are long.
+  const [across, along] = w >= d ? [style.step[1], style.step[0]] : [style.step[0], style.step[1]]
+  const half = style.line / 2
+  if (across > 0) for (let v = x + across; v < x + w - half; v += across) out.push([v - half, y, style.line, d])
+  if (along > 0) for (let v = y + along; v < y + d - half; v += along) out.push([x, v - half, w, style.line])
+  return out
+}
+
+// A color a little darker (k < 1) or lighter (k > 1).
+export function shade(hex, k) {
+  const part = (n) => Math.min(255, Math.round(((hex >> n) & 255) * k))
+  return (part(16) << 16) | (part(8) << 8) | part(0)
 }
 
 // The height of the walls of a room (meters). The walls of the shown level
@@ -413,13 +474,23 @@ export function sceneHook(load) {
       renderer.setPixelRatio(Math.min(this.win.devicePixelRatio || 1, 2))
       renderer.outputEncoding = T.sRGBEncoding
       renderer.localClippingEnabled = true
+      renderer.shadowMap.enabled = true
+      renderer.shadowMap.type = T.PCFSoftShadowMap
       renderer.domElement.style.display = "block"
       box.appendChild(renderer.domElement)
       const scene = new T.Scene()
       scene.add(new T.HemisphereLight(0xffffff, 0x3a4048, 0.6))
+      // The sun is at the back on the left, high: so the shadows fall to the
+      // front on the right. Its shadows cover the box of the scene.
       const sun = new T.DirectionalLight(0xffffff, 0.7)
-      sun.position.set(-3, 8, -2)
-      scene.add(sun)
+      const {x0, y0, x1, y1} = this.facts.box
+      const span = Math.max(x1 - x0, y1 - y0)
+      sun.position.set(-0.4 * span, 1.2 * span, -0.5 * span)
+      sun.castShadow = true
+      sun.shadow.mapSize.set(2048, 2048)
+      Object.assign(sun.shadow.camera, {left: -span, right: span, top: span, bottom: -span, near: 0.1, far: 4 * span})
+      Object.assign(sun.shadow, {bias: -0.0005, normalBias: 0.03})
+      scene.add(sun, sun.target)
       const top = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 200)
       const eye = new T.PerspectiveCamera(38, 1, 0.05, 400)
       const controls = new T.OrbitControls(eye, renderer.domElement)
@@ -460,6 +531,7 @@ export function sceneHook(load) {
         side: T.DoubleSide,
         flatShading: true,
         clippingPlanes: [cut],
+        clipShadows: true,
         transparent: Boolean(ghost),
         opacity: ghost ? 0.45 : 1,
       })
@@ -477,7 +549,7 @@ export function sceneHook(load) {
         url,
         (gltf) => {
           gltf.scene.traverse((o) => {
-            if (o.isMesh) o.material.side = T.DoubleSide, o.material.clippingPlanes = [cut]
+            if (o.isMesh) Object.assign(o, {castShadow: true, receiveShadow: true}), Object.assign(o.material, {side: T.DoubleSide, clippingPlanes: [cut], clipShadows: true})
           })
           scene.add(gltf.scene)
           status.textContent = ""
@@ -489,6 +561,7 @@ export function sceneHook(load) {
     },
 
     // A mesh of triangles of points of the plan (meters), in a color.
+    // A mesh casts a shadow and takes the shadows on it.
     mesh(points, hex, ghost) {
       const {T} = this.three
       const out = []
@@ -496,7 +569,7 @@ export function sceneHook(load) {
       const geometry = new T.BufferGeometry()
       geometry.setAttribute("position", new T.Float32BufferAttribute(out, 3))
       geometry.computeVertexNormals()
-      return new T.Mesh(geometry, this.material(hex, ghost))
+      return Object.assign(new T.Mesh(geometry, this.material(hex, ghost)), {castShadow: true, receiveShadow: true})
     },
 
     // The rooms (their floors, walls and roofs), the ground, and the items.
@@ -506,16 +579,28 @@ export function sceneHook(load) {
       const facts = this.facts
       if (facts.ground) {
         const {x0, y0, x1, y1} = facts.ground
-        world.add(this.mesh(boxPoints([x0, y0, -0.02], [x1 - x0, y1 - y0, 0.02]), GROUND))
+        world.add(Object.assign(this.mesh(boxPoints([x0, y0, -0.02], [x1 - x0, y1 - y0, 0.02]), GROUND), {castShadow: false}))
       }
       for (const room of facts.rooms) {
         const g = new T.Group()
         g.userData = {room}
         const p = room.plan
         const [x, y, w, d] = [p.x * INCH, p.y * INCH, p.w * INCH, p.d * INCH]
-        if (room.floor !== null) g.add(this.mesh(boxPoints([x, y, room.z - room.slab], [w, d, room.slab]), FLOORS[room.floor] || FLOORS.wood))
+        if (room.floor !== null) {
+          const hex = FLOORS[room.floor] || FLOORS.wood
+          // A floor takes the shadows, and casts none: so it has no stripes
+          // of its own shadow on it.
+          g.add(Object.assign(this.mesh(boxPoints([x, y, room.z - room.slab], [w, d, room.slab]), hex), {castShadow: false}))
+          const lines = pattern(room.floor, [x, y, w, d]).flatMap(([px, py, pw, pd]) => boxPoints([px, py, room.z], [pw, pd, 0.002]))
+          if (lines.length) g.add(Object.assign(this.mesh(lines, shade(hex, PATTERNS[room.floor].shade)), {castShadow: false}))
+        }
+        // The walls: the parts of all of them in one mesh for each color.
         const high = wallHeight(room, this.facts, this.level)
-        for (const [a, b, c, e] of room.walls) g.add(this.mesh(wallPoints([a * INCH, b * INCH, c * INCH, e * INCH], room.z, high), WALL))
+        const capped = room.level === this.level && high < room.height
+        const parts = {solid: [], glass: [], sill: [], cap: []}
+        for (const wall of room.walls) for (const [k, list] of Object.entries(wallParts(wall, room.z, high, capped))) parts[k].push(...list)
+        for (const [k, hex] of [["solid", WALL], ["glass", GLASS], ["sill", SILL], ["cap", CAP]])
+          if (parts[k].length) g.add(this.mesh(parts[k].flatMap(([bx, by, bz, bw, bd, bh]) => boxPoints([bx, by, bz], [bw, bd, bh])), hex, k === "glass"))
         if (room.roof) g.add(this.mesh(roofPoints(room.roof, [x, y, w, d], room.z), FLOORS.membrane))
         world.add(g)
       }

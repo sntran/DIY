@@ -4,9 +4,9 @@
 import {test} from "node:test"
 import assert from "node:assert/strict"
 import {
-  INCH, SCRIPTS, COLORS, OTHER, FLOORS, WALL, GROUND,
+  INCH, SCRIPTS, COLORS, OTHER, FLOORS, WALL, GROUND, CAP, GLASS, PATTERNS,
   color, lift, bounds, triangles, placement, rotate, toScene, planMove, fromScene, shown, roomAt,
-  extent, center, snap, topView, arrows, arrow, reach, eyeAt, boxPoints, wallPoints, wallHeight,
+  extent, center, snap, topView, arrows, arrow, reach, eyeAt, boxPoints, wallParts, wallHeight, pattern, shade,
   roofPoints, loader, sceneHook,
 } from "../../assets/js/scene.js"
 
@@ -90,7 +90,7 @@ const facts = {
   frame: {cx: 2, cy: 2}, box: {x0: -1, y0: -1, x1: 5, y1: 5},
   levels: [{id: "ground", name: "Floor 1", floor: 0.3, cut: 1.5}, {id: "roof", name: "Roof", floor: 3, cut: null}],
   rooms: [
-    {id: "kitchen", name: "Kitchen", level: "ground", place: "indoor", plan: {x: 0, y: 0, w: 100, d: 80}, z: 0.3, slab: 0.3, floor: "tile", walls: [[0, 0, 100, 0], [0, 0, 0, 80]], height: 2.4, roof: null, movable: true},
+    {id: "kitchen", name: "Kitchen", level: "ground", place: "indoor", plan: {x: 0, y: 0, w: 100, d: 80}, z: 0.3, slab: 0.3, floor: "tile", walls: [{at: [0, 0, 100, 0], open: [[40, 80, 0.9, 2.1, true]]}, {at: [0, 80, 0, 0], open: [[20, 52, 0, 2.05, false]]}], height: 2.4, roof: null, movable: true},
     {id: "yard", name: "Yard", level: "ground", place: "outdoor", plan: {x: 0, y: 80, w: 100, d: 60}, z: 0.02, slab: 0.02, floor: "marble", walls: [], height: 2.4, roof: null, movable: false},
     {id: "top", name: "", level: "roof", place: "roof", plan: {x: 0, y: 0, w: 100, d: 80}, z: 3, slab: 0, floor: null, walls: [], height: 2.4, roof: {n: 2, heights: [[3, 3], [4, 4]]}, movable: true},
   ],
@@ -168,11 +168,47 @@ test("the 3D view starts farther on a narrow canvas, or far enough to fill it", 
   assert.ok(Math.hypot(...eyeAt(house, 90, 0.5)) > Math.hypot(...at))
 })
 
-test("the points of a box, a wall, and a roof with its ends", () => {
+test("the parts of a wall: around a window and a door, cut at a height", () => {
+  // A wall of 100 in along x, with a window from 40 to 80 in: the wall at
+  // its left and at its right, under it and over it, its glass and its sill.
+  const full = wallParts({at: [0, 0, 100, 0], open: [[40, 80, 0.9, 2.1, true]]}, 0.3, 2.4, false)
+  assert.equal(full.solid.length, 4)
+  const [left, under, over, right] = full.solid
+  near(left[0], -0.05), near(left[3], 40 * INCH + 0.05), near(left[4], 0.1), near(left[5], 2.4)
+  near(under[2], 0.3), near(under[5], 0.9)
+  near(over[2], 0.3 + 2.1), near(over[5], 0.3)
+  near(right[0] + right[3], 100 * INCH + 0.05)
+  assert.equal(full.glass.length, 1)
+  near(full.glass[0][4], 0.02)
+  assert.equal(full.sill.length, 1)
+  assert.deepEqual(full.cap, [])
+  // Cut at 1.2 m: no wall over the window, and a dark top on each part
+  // that goes up to the cut. A wall along y (its ends in any order), and a
+  // door with no wall under it.
+  const cut = wallParts({at: [0, 80, 0, 0], open: [[50, 80, 0, 2.05, false], [10, 20, 0.9, 2.1, true]]}, 0, 1.2, true)
+  assert.equal(cut.solid.length, 4)
+  assert.ok(cut.solid.every((b) => b[3] === 0.1))
+  near(cut.glass[0][5], 0.3)
+  assert.equal(cut.cap.length, 3)
+  near(cut.cap[0][2], 1.19)
+})
+
+test("the patterns of the floors, and a darker or lighter color", () => {
+  // Wood: the seams go along the long side, so the planks are long.
+  const wood = pattern("wood", [0, 0, 2, 1])
+  assert.ok(wood.length > 0 && wood.every(([, , w, d]) => w === 2 && Math.abs(d - PATTERNS.wood.line) < 1e-9))
+  const tall = pattern("wood", [0, 0, 1, 2])
+  assert.ok(tall.length > 0 && tall.every(([, , , d]) => d === 2))
+  // Tile: a grid, both ways.
+  const tile = pattern("tile", [0, 0, 1, 1])
+  assert.equal(tile.length, 4)
+  assert.deepEqual(pattern("carpet", [0, 0, 1, 1]), [])
+  assert.equal(shade(0x808080, 0.5), 0x404040)
+  assert.equal(shade(0xf0f0f0, 2), 0xffffff)
+})
+
+test("the points of a box, and a roof with its ends", () => {
   assert.equal(boxPoints([0, 0, 0], [1, 1, 1]).length, 12 * 9)
-  const wall = wallPoints([0, 0, 2, 0], 0.3, 2.4)
-  const xs = wall.filter((_, i) => i % 3 === 0), ys = wall.filter((_, i) => i % 3 === 1)
-  near(Math.min(...xs), -0.05), near(Math.max(...xs), 2.05), near(Math.max(...ys) - Math.min(...ys), 0.1)
   // A grid of 2 by 2: two triangles, and the ends where it is over its eaves.
   const roof = roofPoints({n: 2, heights: [[3, 3], [4, 4]]}, [0, 0, 1, 1], 3)
   assert.equal(roof.length, (2 + 3 * 2) * 9)
@@ -217,9 +253,10 @@ function fakeThree() {
   let hit = null
   let floor = {x: 0, z: 0}
   const T = {
-    sRGBEncoding: "srgb", DoubleSide: "double",
+    sRGBEncoding: "srgb", DoubleSide: "double", PCFSoftShadowMap: "soft",
     WebGLRenderer: class {
       constructor() {
+        this.shadowMap = {}
         this.domElement = {style: {}, listeners: {}, addEventListener(t, f) { this.listeners[t] = f }, getBoundingClientRect: () => ({left: 0, top: 0, width: 100, height: 200}), setPointerCapture() {}}
       }
       setPixelRatio(r) { this.ratio = r }
@@ -228,7 +265,10 @@ function fakeThree() {
       dispose() { log.disposed = true }
     },
     Scene: class extends Obj {}, Group: class extends Obj {},
-    HemisphereLight: class extends Obj {}, DirectionalLight: class extends Obj {},
+    HemisphereLight: class extends Obj {},
+    DirectionalLight: class extends Obj {
+      constructor() { super(); this.target = new Obj(); this.shadow = {camera: {}, mapSize: {set(w, h) { Object.assign(this, {w, h}) }}} }
+    },
     Mesh: class extends Obj { constructor(geometry, material) { super(); Object.assign(this, {geometry, material}) } },
     BufferGeometry: class { setAttribute(n, a) { this[n] = a } computeVertexNormals() {} dispose() { log.disposedGeometry = (log.disposedGeometry || 0) + 1 } },
     Float32BufferAttribute: class { constructor(a, n) { Object.assign(this, {a, n}) } },
@@ -311,13 +351,21 @@ test("the hook draws the house from above at the next frame: floors, walls, roof
   assert.equal(renderer.ratio, 1)
   assert.deepEqual(t.canvasBox.children, [renderer.domElement, names])
   assert.equal(names.className, "pointer-events-none absolute inset-0 overflow-hidden")
-  // The ground, and a group for each room: the kitchen has its floor and two
-  // walls, the yard its floor (of an other material: wood), the roof its slopes.
+  // The ground, and a group for each room: the kitchen has its floor, the
+  // joints of its tiles, and its walls with the glass and the sill of a
+  // window and their dark tops. The yard has its floor (of an other
+  // material: wood), and the roof its slopes.
   assert.equal(world.children.length, 4)
   const [, kitchen, yard, roof] = world.children
-  assert.equal(kitchen.children.length, 3)
-  assert.equal(kitchen.children[0].material.color.hex, FLOORS.tile)
-  assert.equal(kitchen.children[1].material.color.hex, WALL)
+  assert.deepEqual(kitchen.children.map((m) => m.material.color.hex), [FLOORS.tile, shade(FLOORS.tile, 0.86), WALL, GLASS, 0xfbfbfc, CAP])
+  // The glass is pale. A floor takes shadows and casts none; a wall casts.
+  assert.equal(kitchen.children[3].material.transparent, true)
+  assert.deepEqual([kitchen.children[0].castShadow, kitchen.children[0].receiveShadow, kitchen.children[2].castShadow], [false, true, true])
+  assert.equal(renderer.shadowMap.enabled, true)
+  const sun = t.hook.three.scene.children.find((o) => o.shadow)
+  assert.equal(sun.castShadow, true)
+  assert.equal(sun.shadow.mapSize.w, 2048)
+  assert.equal(sun.shadow.camera.right, 6)
   assert.equal(yard.children[0].material.color.hex, FLOORS.wood)
   assert.equal(world.children[0].material.color.hex, GROUND)
   assert.equal(roof.children.length, 1)
@@ -328,7 +376,7 @@ test("the hook draws the house from above at the next frame: floors, walls, roof
   assert.equal(part(t, "i2").material.opacity, 0.45)
   assert.equal(part(t, "d1").material.transparent, true)
   // The walls of floor 1 are cut: 1.2 m high.
-  const ys = kitchen.children[1].geometry.position.a.filter((_, i) => i % 3 === 1)
+  const ys = kitchen.children[2].geometry.position.a.filter((_, i) => i % 3 === 1)
   near(Math.max(...ys), 1.5)
   // One draw for all the changes before the next frame.
   assert.equal(t.frames.length, 1)
@@ -364,6 +412,7 @@ test("the model of World of a van loads, and a van has no ground", async () => {
   model.add(mesh, new t.three.Obj())
   ok({scene: model})
   assert.equal(mesh.material.side, "double")
+  assert.deepEqual([mesh.castShadow, mesh.receiveShadow, mesh.material.clipShadows], [true, true, true])
   assert.deepEqual(mesh.material.clippingPlanes, [t.hook.three.cut])
   assert.equal(t.status.textContent, "")
   no(new Error("gone"))
@@ -410,8 +459,10 @@ test("the buttons: the 3D view, and the roof with the house under it", async () 
   // The roof shows all: no cut. The walls of floor 1 are whole.
   assert.equal(cut.constant, 1000)
   assert.deepEqual(t.hook.three.world.children.slice(1).map((g) => g.visible), [true, true, true])
-  const ys = t.hook.three.world.children[1].children[1].geometry.position.a.filter((_, i) => i % 3 === 1)
+  const ys = t.hook.three.world.children[1].children[2].geometry.position.a.filter((_, i) => i % 3 === 1)
   near(Math.max(...ys), 2.7)
+  // With whole walls, no dark tops.
+  assert.ok(!t.hook.three.world.children[1].children.some((m) => m.material.color.hex === CAP))
   assert.ok(world !== undefined)
   // A turn of the 3D view draws, and the eye stays where the person put it.
   controls.listeners.start()

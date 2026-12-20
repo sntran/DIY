@@ -49,14 +49,24 @@ defmodule DIYWeb.HouseSceneTest do
              fact(scene, kitchen.id)
 
     p = kitchen.plan
-    # With no door and no open room, the walls are the four sides.
-    assert Enum.sort(fact(scene, kitchen.id).walls) ==
+    walls = Map.new(fact(scene, kitchen.id).walls, &{&1.at, &1.open})
+
+    # With no door and no open room, the walls are the four sides. The
+    # sides on the outside (the left, and the backyard at the front) have a
+    # window in the middle. The sides on the bedrooms and on the living room
+    # have none.
+    assert Map.keys(walls) |> Enum.sort() ==
              Enum.sort([
                [p.x, p.y, p.x, p.y + p.d],
                [p.x + p.w, p.y, p.x + p.w, p.y + p.d],
                [p.x, p.y, p.x + p.w, p.y],
                [p.x, p.y + p.d, p.x + p.w, p.y + p.d]
              ])
+
+    assert walls[[p.x, p.y, p.x, p.y + p.d]] == [[72.0, 120.0, 0.9, 2.1, true]]
+    assert walls[[p.x, p.y + p.d, p.x + p.w, p.y + p.d]] == [[78.0, 126.0, 0.9, 2.1, true]]
+    assert walls[[p.x, p.y, p.x + p.w, p.y]] == []
+    assert walls[[p.x + p.w, p.y, p.x + p.w, p.y + p.d]] == []
 
     assert %{walls: [], z: 0.02, slab: 0.02, place: "outdoor"} = fact(scene, yard.id)
     # The furniture of the rooms is in the scene, with no id.
@@ -74,17 +84,38 @@ defmodule DIYWeb.HouseSceneTest do
     p = kitchen.plan
 
     # No wall on the side of the living room, nor on the side of bedroom 1.
-    refute [p.x + p.w, p.y, p.x + p.w, p.y + p.d] in walls
+    lines = Enum.map(walls, & &1.at)
+    refute [p.x + p.w, p.y, p.x + p.w, p.y + p.d] in lines
     # At the back, a wall stays only on the side of bedroom 2.
-    back = for [x0, y0, x1, y1] <- walls, y0 == p.y and y1 == p.y, do: {x0, x1}
+    back = for [x0, y0, x1, y1] <- lines, y0 == p.y and y1 == p.y, do: {x0, x1}
     assert back == [{bedroom.plan.x + bedroom.plan.w, p.x + p.w}]
 
+    # A door is an opening of 2.05 m in the wall on the living room.
     {:ok, door} = Build.set_doorways(build, kitchen.id, %{living.id => nil})
     [{"x1", {a, b}}] = Build.doorway_gaps(door, kitchen.id)
-    walls = fact(HouseScene.scene(door, []), kitchen.id).walls
     line = p.x + p.w
-    assert [line, p.y, line, a] in walls
-    assert [line, b, line, p.y + p.d] in walls
+    walls = Map.new(fact(HouseScene.scene(door, []), kitchen.id).walls, &{&1.at, &1.open})
+    assert walls[[line, p.y, line, p.y + p.d]] == [[a - p.y, b - p.y, 0, 2.05, false]]
+  end
+
+  test "the openings of a wall: doors, and windows on the outside" do
+    # A long part: one window for each 10 feet.
+    assert [[_, _, 0.9, 2.1, true], [_, _, 0.9, 2.1, true]] =
+             HouseScene.openings(0, [], [{0, 240}])
+
+    # A part shorter than 42 in has no window.
+    assert HouseScene.openings(0, [], [{0, 40}]) == []
+    # A window does not go over a door. The places are from the start.
+    assert HouseScene.openings(100, [{150, 182}], [{100, 220}]) == [[50, 82, 0, 2.05, false]]
+
+    assert [[0, 32, 0, 2.05, false], [76.0, 124.0, 0.9, 2.1, true]] =
+             HouseScene.openings(100, [{100, 132}], [{150, 250}])
+  end
+
+  test "the attic has no windows" do
+    build = house(1)
+    attic = Enum.find(HouseScene.scene(build, []).rooms, &(&1.level == "attic"))
+    assert attic == nil or Enum.all?(attic.walls, &(&1.open == []))
   end
 
   test "the parts of a range after the cuts" do
