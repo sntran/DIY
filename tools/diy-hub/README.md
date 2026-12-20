@@ -58,7 +58,7 @@ Connect to the router with SSH (`ssh root@192.168.8.1`, with the password
 of the admin panel). Then:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/sntran/diy/feat/home-hub/tools/diy-hub/openwrt/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/sntran/DIY/feat/home-hub/tools/diy-hub/openwrt/install.sh | sh
 diy-hub setup      # the email and the password of the Pecron account
 diy-hub read       # one read of each station: check the numbers
 /etc/init.d/diy-hub enable

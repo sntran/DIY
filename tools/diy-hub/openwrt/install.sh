@@ -9,7 +9,7 @@
 set -eu
 
 VERSION="0.1.0"
-URL="https://github.com/sntran/diy/releases/download/diy-hub-v${VERSION}/diy-hub-linux-arm64"
+URL="https://github.com/sntran/DIY/releases/download/diy-hub-v${VERSION}/diy-hub-linux-arm64"
 SHA256="92044ae5db8d6e69f04aa2488648c62dbc3f659b4fe3b6c76bf3093c0c13e9fb"
 
 case "$(uname -m)" in
