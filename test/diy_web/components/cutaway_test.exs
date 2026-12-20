@@ -817,6 +817,10 @@ defmodule DIYWeb.CutawayTest do
   defp look_size({"power_station", key}), do: Catalog.station_size(key)
   defp look_size({"ev", body, _color}), do: Catalog.car_size(body)
   defp look_size({"tree", kind}), do: Catalog.tree_size(kind)
+
+  defp look_size({"bed_platform", "open"}),
+    do: DIY.Layout.size(%{type: "bed_platform", params: %{"base" => "open"}})
+
   defp look_size({type, _ports}), do: Catalog.size(type)
   defp look_size(type), do: Catalog.size(type)
 
@@ -932,7 +936,8 @@ defmodule DIYWeb.CutawayTest do
 
       for type <-
             Catalog.types() ++
-              [{"dc_bus", 1}, {"dc_bus", 7}, {"dc_bus", 24}] ++ stations() ++ cars ++ trees do
+              [{"dc_bus", 1}, {"dc_bus", 7}, {"dc_bus", 24}, {"bed_platform", "open"}] ++
+              stations() ++ cars ++ trees do
         {w, d, h} = look_size(type)
         frame = %{at: {0, 0, 0}, size: {w * m, d * m, h * m}, turn: turn, camera: camera}
         polys = for {:poly, corners, _class} <- Shapes.placed(type, frame), do: corners

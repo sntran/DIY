@@ -119,6 +119,8 @@ defmodule DIYWeb.Icon.Shapes do
     if model in StationShapes.models(), do: {"power_station", model}, else: "power_station"
   end
 
+  def look(%{type: "bed_platform", params: %{"base" => "open"}}), do: {"bed_platform", "open"}
+
   def look(%{type: type}), do: type
 
   @doc """
@@ -2068,6 +2070,31 @@ defmodule DIYWeb.Icon.Shapes do
       rbox({0.02, 0.6, 0.51}, {w - 0.04, d - 0.62, 0.03}, 0.08, "cloth") ++
       rbox({0.12, 0.08, 0.51}, {0.58, 0.36, 0.1}, 0.08, "white") ++
       rbox({w - 0.7, 0.08, 0.51}, {0.58, 0.36, 0.1}, 0.08, "white")
+  end
+
+  # A bed with room for gear under it: a leg at each corner, three beams
+  # across, the deck on them, and the mattress with two pillows on top.
+  def model({"bed_platform", "open"}) do
+    {w, d, h} = {1.78, 1.52, 1.02}
+    {leg, beam, deck} = {0.04, 0.06, 0.02}
+    top = h - 0.15
+
+    for(
+      x <- [0, w - leg],
+      y <- [0, d - leg],
+      part <- box({x, y, 0}, {leg, leg, top - deck - beam}, "dark"),
+      do: part
+    ) ++
+      for(
+        y <- [0, (d - leg) / 2, d - leg],
+        part <- box({0, y, top - deck - beam}, {w, leg, beam}, "steel"),
+        do: part
+      ) ++
+      box({0, 0, top - deck}, {w, d, deck}, "wood") ++
+      rbox({0.02, 0.02, top}, {w - 0.04, d - 0.04, 0.12}, 0.06, "white") ++
+      rbox({0.02, 0.45, top + 0.12}, {w - 0.04, d - 0.47, 0.03}, 0.06, "cloth") ++
+      rbox({0.12, 0.06, top + 0.12}, {0.6, 0.32, 0.03}, 0.06, "white") ++
+      rbox({w - 0.72, 0.06, top + 0.12}, {0.6, 0.32, 0.03}, 0.06, "white")
   end
 
   # Storage: a cabinet of three drawers, each with a bar for a handle.

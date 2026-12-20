@@ -202,6 +202,11 @@ defmodule DIY.Layout do
   def size(%{type: "power_station", params: %{"model" => model}}),
     do: Catalog.station_size(model)
 
+  # A bed with room for gear under it goes across the van, wall to wall.
+  # Its top is 40 in over the floor: a deck on beams at 34 in, and a
+  # mattress of 6 in. These are the numbers of my van planner.
+  def size(%{type: "bed_platform", params: %{"base" => "open"}}), do: {70, 60, 40}
+
   # An item of a van of a model (`DIY.Catalog.item_models/1`) has the size
   # of its model, when the user gave no size.
   def size(%{type: type} = item) when type in @model_types do

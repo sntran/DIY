@@ -82,4 +82,24 @@ defmodule DIY.ItemModelsTest do
     assert Van.wh_day(ac, 7) == 690 * 6.0
     assert Van.wh_day(ac, 1) == 645 * 6.0
   end
+
+  test "a bed with room for gear is high, across the van, and has its own look" do
+    {build, id} = item("bed_platform", :bed)
+    bed = get(build, id)
+    assert bed.params["base"] == "drawers"
+    assert Layout.size(bed) == Catalog.size("bed_platform")
+    assert DIYWeb.Icon.Shapes.look(bed) == "bed_platform"
+
+    {:ok, build} = Build.update_item(build, id, %{"base" => "open"})
+    bed = get(build, id)
+    assert Layout.size(bed) == {70, 60, 40}
+    assert DIYWeb.Icon.Shapes.look(bed) == {"bed_platform", "open"}
+
+    # The model of the look has the size of the bed.
+    {{x0, y0, z0}, {x1, y1, z1}} =
+      DIYWeb.Icon.Shapes.bounds(DIYWeb.Icon.Shapes.model({"bed_platform", "open"}))
+
+    for {model, inches} <- [{x1 - x0, 70}, {y1 - y0, 60}, {z1 - z0, 40}],
+        do: assert(abs(model / (inches * 0.0254) - 1) <= 0.05)
+  end
 end

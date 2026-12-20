@@ -1453,6 +1453,24 @@ size of its kind.
 - Power station: the Pecron E3600LFP (3,072 Wh, 3,600 W, 79 lb). Its
   expansion battery goes in "Extra batteries".
 
+### A high bed, and the side view
+
+In many vans the bed is high, and the gear goes under it: bikes, a
+scooter, a water tank. My van planner had a bed of slats on beams at 34
+in, with a mattress of 6 in.
+
+- The bed has the choice "Under the bed": drawers (as before) or room
+  for gear. A bed with room for gear goes across the van, wall to wall:
+  70 by 60 in, and its top is 40 in over the floor. Its look has a leg at
+  each corner, three beams across and the deck on them. The person sets
+  its height under "Its space".
+- The page Van has a side view, under the plan: the van from its side,
+  with the front at the left (as the plan). Each item is a box at its
+  place along the van, from its bottom to its top, with a number. A list
+  under the view gives the number, the name and the top of each item. An
+  item of the roof of the van is on the roof. The seats are gray. Lines
+  each 12 in give the height.
+
 ### The safety notes
 
 `DIY.Van.warnings/2` gives a note only where it applies:

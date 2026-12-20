@@ -164,6 +164,24 @@ defmodule DIYWeb.VanLiveTest do
     refute has_element?(view, "#station-source")
   end
 
+  test "the side view: the height of each item, and the items on the roof", %{conn: conn} do
+    {build, van} = with_van()
+    {build, bed} = add(build, van, :bed, "bed_platform", %{"base" => "open"})
+    {build, scooter} = add(build, van, :bed, "scooter")
+    {build, _fan} = add(build, van, :van_roof, "van_fan")
+    view = open(conn, ~p"/van?id=#{van}", build)
+
+    assert has_element?(view, "#van-side-#{bed}")
+    assert has_element?(view, "#van-side-#{scooter}")
+    # The list gives the top of each item over the floor. An item on the
+    # roof starts at the roof (76 in in this van).
+    assert has_element?(view, "#van-side-list li", "Bed and mattress")
+    assert has_element?(view, "#van-side-list li", "40 in")
+    assert has_element?(view, "#van-side-list li", "Segway Ninebot Max G30P")
+    assert has_element?(view, "#van-side-list li", "Roof fan")
+    assert has_element?(view, "#van-side-list li span[aria-label='76 to 81 in over the floor']")
+  end
+
   test "the items of the zones, their numbers, and the safety notes", %{conn: conn} do
     {build, van} = with_van()
     galley = Build.zone(build, van, :galley)

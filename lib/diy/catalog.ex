@@ -1527,7 +1527,16 @@ defmodule DIY.Catalog do
       name: "Bed and mattress",
       places: [:bed],
       features: [:weight],
-      params: [weight(120)]
+      params: [
+        choice(
+          "base",
+          "Under the bed",
+          [{"drawers", "Drawers"}, {"open", "Room for gear"}],
+          "drawers",
+          "Set the height of its top under Its space. The side view shows what fits under it."
+        ),
+        weight(120)
+      ]
     },
     %{
       type: "storage",
