@@ -187,7 +187,7 @@ func TestWatchAndPage(t *testing.T) {
 	for _, d := range cfg.Devices {
 		go watch(cfg, d, hub, dial, stop)
 	}
-	srv := httptest.NewServer(handler(hub))
+	srv := httptest.NewServer(handler(hub, cfg))
 	defer srv.Close()
 
 	deadline := time.Now().Add(5 * time.Second)

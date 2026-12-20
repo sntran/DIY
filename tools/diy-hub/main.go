@@ -1,10 +1,13 @@
-// Command pecron-live shows the live state of Pecron power stations on a
-// web page. It runs on a computer of the home network, for example the
-// router, and reads each station over the home Wi-Fi, with no cloud.
+// Command diy-hub is the home hub of DIY (docs/design.md, "The home
+// hub"). It runs on a computer of the home network, for example the
+// router, and reads each Pecron station over the home Wi-Fi. It shows the
+// stations on a page of the home network. With a pairing code, it also
+// sends their state, sealed, to the app, which shows it from anywhere.
 //
-//	pecron-live setup  # one time: sign in to Pecron, keep the keys of the devices
-//	pecron-live serve  # read the stations and serve the page
-//	pecron-live read   # read each station one time and show all its fields
+//	diy-hub setup  # one time: sign in to Pecron, keep the keys of the devices
+//	diy-hub read   # read each station one time and show all its fields
+//	diy-hub pair   # show the link that pairs the app with this hub
+//	diy-hub serve  # read the stations, serve the page, send the state
 package main
 
 import (
@@ -47,6 +50,8 @@ func main() {
 		err = runServe(args)
 	case "read":
 		err = runRead(args)
+	case "pair":
+		err = runPair(args)
 	case "version":
 		fmt.Println(version)
 	default:
@@ -54,20 +59,21 @@ func main() {
 		os.Exit(2)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "pecron-live:", err)
+		fmt.Fprintln(os.Stderr, "diy-hub:", err)
 		os.Exit(1)
 	}
 }
 
 func usage() {
 	fmt.Fprintln(os.Stderr, `Usage:
-  pecron-live setup [-config FILE] [-region na|eu]
-  pecron-live serve [-config FILE]
-  pecron-live read  [-config FILE]
-  pecron-live version`)
+  diy-hub setup [-config FILE] [-region na|eu]
+  diy-hub serve [-config FILE]
+  diy-hub read  [-config FILE]
+  diy-hub pair  [-config FILE] [-new]
+  diy-hub version`)
 }
 
-const defaultConfig = "/etc/pecron-live.json"
+const defaultConfig = "/etc/diy-hub.json"
 
 func runSetup(args []string) error {
 	fl := flag.NewFlagSet("setup", flag.ExitOnError)
@@ -110,7 +116,12 @@ func setup(in *bufio.Reader, out io.Writer, path string, r Region, client *http.
 	old, _ := loadConfig(path)
 	cfg := &Config{Listen: ":8787", Interval: 5}
 	if old != nil {
-		cfg.Listen, cfg.Interval, cfg.Leases = old.Listen, old.Interval, old.Leases
+		cfg.Listen, cfg.Interval, cfg.Leases, cfg.Site, cfg.Code = old.Listen, old.Interval, old.Leases, old.Site, old.Code
+	}
+	if cfg.Code == "" {
+		if cfg.Code, err = NewCode(); err != nil {
+			return err
+		}
 	}
 	namesOf := map[string]*Names{}
 	for _, d := range devices {
@@ -141,15 +152,52 @@ func setup(in *bufio.Reader, out io.Writer, path string, r Region, client *http.
 	if len(cfg.Devices) == 0 {
 		return errors.New("no station gave a key")
 	}
+	if err := saveConfig(path, cfg); err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "Saved %d stations in %s. Now run: diy-hub read\n", len(cfg.Devices), path)
+	return nil
+}
+
+// pairLink is the link that pairs the app with the hub. The code is
+// after "#": a browser does not send it to the app.
+func pairLink(cfg *Config) string {
+	return strings.TrimRight(cfg.Site, "/") + "/settings#hub=" + cfg.Code
+}
+
+func runPair(args []string) error {
+	fl := flag.NewFlagSet("pair", flag.ExitOnError)
+	path := fl.String("config", defaultConfig, "the file of the config")
+	fresh := fl.Bool("new", false, "make a new code: the devices that you paired before stop seeing the hub")
+	fl.Parse(args)
+	return pair(*path, *fresh, os.Stdout)
+}
+
+func pair(path string, fresh bool, out io.Writer) error {
+	cfg, err := loadConfig(path)
+	if err != nil {
+		return err
+	}
+	if cfg.Code == "" || fresh {
+		if cfg.Code, err = NewCode(); err != nil {
+			return err
+		}
+		if err := saveConfig(path, cfg); err != nil {
+			return err
+		}
+	}
+	fmt.Fprintln(out, "Open this link on your phone to see the hub in DIY from anywhere.")
+	fmt.Fprintln(out, "Keep it private: it is the key of your hub.")
+	fmt.Fprintln(out, pairLink(cfg))
+	return nil
+}
+
+func saveConfig(path string, cfg *Config) error {
 	data, _ := json.MarshalIndent(cfg, "", "  ")
 	if err := os.WriteFile(path, data, 0o600); err != nil {
 		return err
 	}
-	if err := os.Chmod(path, 0o600); err != nil {
-		return err
-	}
-	fmt.Fprintf(out, "Saved %d stations in %s. Now run: pecron-live read\n", len(cfg.Devices), path)
-	return nil
+	return os.Chmod(path, 0o600)
 }
 
 // readSecret reads a line with no echo when the input is a terminal.
@@ -221,7 +269,15 @@ func runServe(args []string) error {
 	for _, d := range cfg.Devices {
 		go watch(cfg, d, hub, dialStation, stop)
 	}
-	srv := &http.Server{Addr: cfg.Listen, Handler: handler(hub)}
+	if cfg.Code != "" {
+		k, err := KeysOf(cfg.Code)
+		if err != nil {
+			return err
+		}
+		go push(&http.Client{Timeout: 20 * time.Second}, cfg.Site, k, hub, cfg.interval(), stop)
+		log.Printf("sending the sealed state to %s", cfg.Site)
+	}
+	srv := &http.Server{Addr: cfg.Listen, Handler: handler(hub, cfg)}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	go func() {
@@ -231,16 +287,26 @@ func runServe(args []string) error {
 		defer c()
 		srv.Shutdown(sctx)
 	}()
-	log.Printf("pecron-live %s: %d stations, page on %s", version, len(cfg.Devices), cfg.Listen)
+	log.Printf("diy-hub %s: %d stations, page on %s", version, len(cfg.Devices), cfg.Listen)
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
 	return nil
 }
 
-// handler serves the page, the state (/state) and the changes (/events).
-func handler(hub *Hub) http.Handler {
+// handler serves the page, the state (/state), the changes (/events) and
+// the link that pairs the app (/pair).
+func handler(hub *Hub, cfg *Config) http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /pair", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		link := ""
+		if cfg.Code != "" {
+			link = pairLink(cfg)
+		}
+		json.NewEncoder(w).Encode(map[string]string{"link": link})
+	})
 	static, _ := fs.Sub(webFiles, "web")
 	mux.Handle("GET /", http.FileServerFS(static))
 	mux.HandleFunc("GET /state", func(w http.ResponseWriter, r *http.Request) {

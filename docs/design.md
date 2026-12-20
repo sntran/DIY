@@ -4300,6 +4300,89 @@ The tests:
   model, and its switches. Also a station that EcoFlow cannot reach, with
   and with no last numbers.
 
+### The home hub
+
+A home hub is a small program at home: `tools/diy-hub` (Go, one file
+with no libraries, for Linux on ARM64 or x86-64). It reads the devices on
+the home network, with no cloud, and the app shows them live, also away
+from home. This is my request (December 2026): an optional home monitor
+for DIY, with the look and the functions of DIY, in place of the boxes of
+Home Assistant. Home Assistant stays a source of the app for the devices
+that the hub does not read.
+
+I run the hub on my router (a GL.iNet Flint 2, OpenWrt). The parts:
+
+1. The hub reads each Pecron station on its local link (TCP port 6607),
+   each 5 seconds, and serves a page on the home network (port 8787).
+   The protocol, the setup and the limits are in `tools/diy-hub/README.md`.
+2. The hub sends the state of its stations, sealed, to the relay of the
+   app (`relay.js`, `/hub/<home>`). The hub opens no port of the router:
+   it only sends.
+3. A page of the app reads the sealed state from the relay, opens it with
+   the pairing code of the hub, and gives the stations to the link to a
+   maker (`maker_link.js`, the maker `hub`). A station of an item then
+   shows its numbers, as a station of Pecron or EcoFlow does.
+
+The keys (`assets/js/hub.js`, `tools/diy-hub/seal.go`):
+
+- The key K of the hub is 32 random bytes. The pairing code is `dh1_` and
+  the base64url of K. The hub makes it at the setup (`diy-hub pair -new`
+  makes a new one).
+- From K, with HKDF-SHA256 and no salt: the seal key (info
+  `diy-hub seal`) and the write key (info `diy-hub write`).
+- The home is the first 22 characters of the base64url of the SHA-256
+  of the write key (as text). The relay can check the write key with the
+  home, but it cannot find K or the seal key.
+- A sealed state is AES-256-GCM: the version (1), a nonce (12 bytes),
+  the ciphertext and its tag. The additional data is the home. The state
+  is JSON: `{"v": 1, "t": <Unix ms>, "stations": [...]}`. Each station
+  has the parts of a station of Pecron (`DIY.Pecron`), with no switches,
+  and more parts that the app does not read yet (solar, grid, AC out, DC
+  out, volts).
+- The tests of the page and of the hub use the same key and the same
+  sealed state: the two must agree.
+
+The pairing: the page of the hub has the link "See it in DIY from
+anywhere": `https://diy.mkfifo.com/settings#hub=<code>`. The hook takes
+the code from the address one time, keeps it on the device (IndexedDB,
+as a token of a maker), and takes it out of the address. A browser does
+not send the part after `#`, so the server never sees the code. The card
+"Home hub" in Settings also takes the code.
+
+The relay (`relay.js`), a Durable Object for each home (`HubRelay`), with
+no VM:
+
+- `POST /hub/<home>`: the hub sends a state, with its write key
+  (`authorization: Bearer`). The relay refuses a key that does not hash
+  to the home (403), a state more than 64 KiB (413), and a second state
+  in less than 1 second (429).
+- `GET /hub/<home>`: the last state, or 204 when the hub sent none since
+  the object started.
+- The answer to the hub tells if a page read the state in the last
+  minute (`watched`). The hub then sends each 5 seconds, else each 30
+  seconds.
+- The object keeps the last state in its memory only, never in its
+  storage. A deploy or a stop of the object loses it, and the next state
+  comes in 30 seconds at most.
+
+The page reads the relay each 5 seconds (`HUB_POLL_WAIT`), with the same
+rules as the other makers (`specs/MakerLink.tla`). A state more than 2
+minutes old makes each station not online: the panel tells that these
+are its last numbers.
+
+The limits and the open items:
+
+- The hub reads only Pecron stations today. An F5000LFP gives its full
+  state on its local link. An E3600LFP gave only its settings in the
+  tests of pecron-monitor: its numbers can be empty.
+- A person with the home (not the code) can read the sealed state, and
+  can tell when the hub sends. The person cannot read it or change it.
+- Anyone can make a home and send states to the relay. Each state costs
+  a request of the Worker. A limit for each address, or the hub only for
+  an account, can come later. Home automation is the part of the app that
+  I want to charge for: the relay can be its first part.
+- The hub has no controls: a station of a hub has no switches.
+
 ### The energy data
 
 The energy settings of Home Assistant name the sensor of the meter of the

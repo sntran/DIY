@@ -14,10 +14,14 @@ import (
 // Config is the file that the setup writes. It has the keys of the
 // devices, so only root can read it (mode 0600).
 type Config struct {
-	Listen   string         `json:"listen"`
-	Interval float64        `json:"interval_seconds"`
-	Leases   string         `json:"leases_file,omitempty"`
-	Devices  []DeviceConfig `json:"devices"`
+	Listen   string  `json:"listen"`
+	Interval float64 `json:"interval_seconds"`
+	Leases   string  `json:"leases_file,omitempty"`
+	// The app, and the pairing code of the hub (docs/design.md, "The home
+	// hub"). With no code, the hub sends nothing out of the home.
+	Site    string         `json:"site,omitempty"`
+	Code    string         `json:"pairing_code,omitempty"`
+	Devices []DeviceConfig `json:"devices"`
 }
 
 // DeviceConfig is one station.
@@ -60,6 +64,9 @@ func loadConfig(path string) (*Config, error) {
 	}
 	if c.Leases == "" {
 		c.Leases = "/tmp/dhcp.leases"
+	}
+	if c.Site == "" {
+		c.Site = DefaultSite
 	}
 	if len(c.Devices) == 0 {
 		return nil, errors.New("the config has no device: run the setup")

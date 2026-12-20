@@ -657,6 +657,69 @@ defmodule DIYWeb.MakerLinkLiveTest do
     assert has_element?(view, "#maker-choice-0", "Pecron (E3800LFP)")
   end
 
+  defp hub(view, state, error \\ nil),
+    do: render_hook(view, "maker:status", %{"maker" => "hub", "state" => state, "error" => error})
+
+  defp hub_stations(view, stations),
+    do: render_hook(view, "maker:stations", %{"maker" => "hub", "stations" => stations})
+
+  # A station that a home hub reads on the home network: the same parts as
+  # Pecron, no switches, and more parts that the app does not read yet.
+  defp f5000(fields \\ %{}) do
+    Map.merge(
+      %{
+        "id" => "5037CD3A3B91",
+        "name" => "Home F5000",
+        "model" => "F5000LFP",
+        "online" => true,
+        "battery" => 44,
+        "input" => 401,
+        "output" => 354,
+        "solar" => 401
+      },
+      fields
+    )
+  end
+
+  test "a home hub: the card takes a pairing code, and its stations have no switches", %{
+    conn: conn
+  } do
+    view = open(conn, ~p"/settings", preset())
+    assert has_element?(view, "#hub-card h2", "Home hub")
+    hub(view, "none")
+    assert has_element?(view, "#hub-status", "Not connected.")
+
+    assert has_element?(
+             view,
+             ~s(#hub-form[data-maker=hub] input[name=token][type=password][placeholder="dh1_…"])
+           )
+
+    hub(view, "none", "format")
+    assert has_element?(view, "#hub-error", "A pairing code of a home hub starts with dh1_.")
+    hub(view, "offline", "unreachable")
+    assert has_element?(view, "#hub-status", "The app has no new state of the home hub now.")
+    assert has_element?(view, "#hub-error", "The home hub sent no state yet.")
+    hub(view, "offline", "crypto")
+    assert has_element?(view, "#hub-error", "This browser cannot open the state of the home hub.")
+    hub(view, "refused", "token")
+    assert has_element?(view, "#hub-status", "The pairing code does not open the state of the hub.")
+    assert has_element?(view, "#hub-form")
+
+    {view, id} = station_page(conn)
+    hub(view, "connected")
+    hub_stations(view, [f5000()])
+    assert has_element?(view, "#maker-choice-0", "Home F5000 (F5000LFP)")
+    view |> element("#maker-choice-0") |> render_click()
+    assert build_of(view).units == %{id => "hub:5037CD3A3B91"}
+    {:ok, station} = Build.item(build_of(view), id)
+    assert station.params["model"] == "pecron_f5000lfp"
+    assert has_element?(view, "#hub-battery", "44%")
+    assert has_element?(view, "#hub-input", "401 W")
+    assert has_element?(view, "#hub-output", "354 W")
+    refute has_element?(view, "#hub-switch-ac")
+    assert MakerLink.station(:sys.get_state(view.pid).socket.assigns, id).switches == []
+  end
+
   test "EcoFlow: the card has the region and the two keys, and they do not go to the LiveView",
        %{conn: conn} do
     view = open(conn, ~p"/settings", preset())

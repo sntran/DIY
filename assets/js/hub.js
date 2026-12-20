@@ -1,0 +1,115 @@
+// The link to a home hub (docs/design.md, "The home hub"). The hub reads
+// the devices at home and sends their state, sealed, to the relay of the
+// app (relay.js). This page reads the state from the relay and opens it
+// with the key of the hub. The key stays on the device: the relay and the
+// server never see it.
+//
+// The key of the hub (K) is 32 random bytes, in a pairing code:
+// "dh1_" and the base64url of K. From K, with HKDF-SHA256 and no salt:
+// - the seal key (info "diy-hub seal", 32 bytes): AES-256-GCM;
+// - the write key (info "diy-hub write", 32 bytes), in base64url: the hub
+//   proves to the relay that it has K;
+// - the home: the first 22 characters of the base64url of the SHA-256 of
+//   the write key (as text). The relay checks the write key with it, and
+//   cannot find K or the seal key from it.
+//
+// A sealed state: the version (1), a nonce (12 bytes), and the
+// ciphertext with its tag. The additional data is the home (as text). The
+// state is JSON: {"v": 1, "t": the time in Unix milliseconds,
+// "stations": [...]}, each station as the relay of Pecron gives it.
+
+export const PREFIX = "dh1_"
+// The time after which the state of a station is old: the station then
+// shows as not online, with its last numbers.
+export const STALE = 120_000
+// The most stations, and the longest code.
+export const MAX_STATIONS = 100
+const CODE = /^dh1_[A-Za-z0-9_-]{43}$/
+
+const encoder = new TextEncoder()
+
+export function base64url(bytes) {
+  let text = ""
+  for (const byte of bytes) text += String.fromCharCode(byte)
+  return btoa(text).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "")
+}
+
+export function fromBase64url(text) {
+  const plain = atob(text.replaceAll("-", "+").replaceAll("_", "/"))
+  return Uint8Array.from(plain, (c) => c.charCodeAt(0))
+}
+
+// The pairing code of a value of the form: the code, or a link of the
+// page of the hub with the code after "#hub=".
+export function clean(value) {
+  if (typeof value !== "string") return null
+  const text = value.trim()
+  const at = text.indexOf("#hub=")
+  return at >= 0 ? text.slice(at + 5) : text
+}
+
+export const validCode = (code) => typeof code === "string" && CODE.test(code)
+
+// The keys of a code: {home, write, seal (a CryptoKey)}.
+export async function keys(subtle, code) {
+  const secret = await subtle.importKey("raw", fromBase64url(code.slice(PREFIX.length)), "HKDF", false, ["deriveBits"])
+  const derive = (info) =>
+    subtle.deriveBits({name: "HKDF", hash: "SHA-256", salt: new Uint8Array(), info: encoder.encode(info)}, secret, 256)
+  const write = base64url(new Uint8Array(await derive("diy-hub write")))
+  const seal = await subtle.importKey("raw", await derive("diy-hub seal"), "AES-GCM", false, ["encrypt", "decrypt"])
+  const hash = new Uint8Array(await subtle.digest("SHA-256", encoder.encode(write)))
+  return {home: base64url(hash).slice(0, 22), write, seal}
+}
+
+// Opens a sealed state: the JSON, or null.
+export async function open(subtle, k, bytes) {
+  if (!(bytes instanceof Uint8Array) || bytes.length < 1 + 12 + 16 || bytes[0] !== 1) return null
+  try {
+    const plain = await subtle.decrypt(
+      {name: "AES-GCM", iv: bytes.slice(1, 13), additionalData: encoder.encode(k.home)},
+      k.seal,
+      bytes.slice(13),
+    )
+    return JSON.parse(new TextDecoder().decode(plain))
+  } catch {
+    return null
+  }
+}
+
+// The stations of a state. A state that is old makes each station not
+// online: the page then tells that the numbers are the last numbers.
+export function stationsOf(state, now) {
+  if (!state || state.v !== 1 || !Array.isArray(state.stations) || state.stations.length > MAX_STATIONS) return null
+  if (typeof state.t !== "number") return null
+  const old = now - state.t > STALE
+  return state.stations.map((station) =>
+    station !== null && typeof station === "object" ? {...station, online: station.online === true && !old} : station,
+  )
+}
+
+// The cloud of a hub, for the link to a maker (maker_link.js): the same
+// answers as a call of the relay of Pecron. A hub only reads: it has no
+// controls.
+export function hubCloud(deps, code) {
+  let derived = null
+  const keysOf = () => (derived ??= keys(deps.subtle, code))
+  return {
+    async stations(signal) {
+      const k = await keysOf()
+      const response = await deps.fetch(`/hub/${k.home}`, {credentials: "omit", cache: "no-store", signal}).catch(() => null)
+      if (!response) return {ok: false, error: signal?.aborted ? "timeout" : "offline"}
+      // The hub sent no state since the relay started.
+      if (response.status === 204) return {ok: false, error: "unreachable"}
+      if (!response.ok) return {ok: false, error: "failed"}
+      const bytes = new Uint8Array(await response.arrayBuffer())
+      const state = await open(deps.subtle, k, bytes)
+      // A state that the key does not open: a different key.
+      if (!state) return {ok: false, error: "token"}
+      const stations = stationsOf(state, deps.now())
+      return stations ? {ok: true, body: {stations}} : {ok: false, error: "failed"}
+    },
+    async control() {
+      return {ok: false, error: "failed"}
+    },
+  }
+}

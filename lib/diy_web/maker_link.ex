@@ -5,13 +5,16 @@ defmodule DIYWeb.MakerLink do
   of the page (`assets/js/maker_link.js`) keeps the token of Pecron, or
   the keys of EcoFlow, on the device. It reads the stations of Pecron
   through the relay of the app (`DIYWeb.RelayController`). It reads the
-  stations of EcoFlow directly from the page (`assets/js/ecoflow.js`). The
-  LiveView never sees the token or the keys. The TLA+ model
+  stations of EcoFlow directly from the page (`assets/js/ecoflow.js`). It
+  reads the stations of a home hub of the person (`assets/js/hub.js`):
+  the hub sends them sealed to the relay of the app (`relay.js`), and the
+  page opens them with the pairing code of the hub. The LiveView never
+  sees the token, the keys or the pairing code. The TLA+ model
   `specs/MakerLink.tla` checks the rules of the hook.
 
   A LiveView with `on_mount DIYWeb.MakerLink` gets two assigns:
 
-  - `:makers`: for each maker (`"pecron"` and `"ecoflow"`), the state of the link and the
+  - `:makers`: for each maker (`"pecron"`, `"ecoflow"` and `"hub"`), the state of the link and the
     error of the last step (`message/2`). The states are `loading`,
     `none`, `connecting`, `connected`, `offline` and `refused`. It also has
     the stations of the account (`nil` before the hook tells them). It
@@ -35,8 +38,8 @@ defmodule DIYWeb.MakerLink do
   alias DIYWeb.Format
   alias Phoenix.LiveView
 
-  @makers ~w(pecron ecoflow)
-  @names %{"pecron" => "Pecron", "ecoflow" => "EcoFlow"}
+  @makers ~w(pecron ecoflow hub)
+  @names %{"pecron" => "Pecron", "ecoflow" => "EcoFlow", "hub" => "Home hub"}
   @states ~w(none connecting connected offline refused)
   @errors ~w(format storage token denied unreachable offline timeout failed crypto)
   @numbers ~w(battery input output)
@@ -44,7 +47,9 @@ defmodule DIYWeb.MakerLink do
   # of EcoFlow is its 12 V outlets only, as in DIYWeb.HomeAssistant.
   @switches %{
     "pecron" => [{"ac", "AC outlets"}, {"dc", "DC outlets"}],
-    "ecoflow" => [{"ac", "AC outlets"}, {"dc", "12 V outlets"}]
+    "ecoflow" => [{"ac", "AC outlets"}, {"dc", "12 V outlets"}],
+    # A home hub only reads: it has no switches.
+    "hub" => []
   }
   @switch_parts ~w(ac dc)
   # The regions of EcoFlow, as HOSTS of assets/js/ecoflow.js.
@@ -196,8 +201,13 @@ defmodule DIYWeb.MakerLink do
   def model(%{makers: makers}, unit) do
     [maker, device] = String.split(unit, ":", parts: 2)
     station = Enum.find(makers[maker].stations || [], &(&1["id"] == device))
-    station && HomeAssistant.station_model(maker, station["model"])
+    station && HomeAssistant.station_model(catalog_maker(maker), station["model"])
   end
+
+  # The maker of the catalog for the stations of a maker. A home hub reads
+  # stations of Pecron today.
+  defp catalog_maker("hub"), do: "pecron"
+  defp catalog_maker(maker), do: maker
 
   @doc false
   def handle_event("maker:status", %{"maker" => maker, "state" => state} = params, socket)
@@ -362,11 +372,18 @@ defmodule DIYWeb.MakerLink do
   def status(%{state: "offline", error: "crypto"}, maker),
     do: "The app cannot connect to #{name(maker)} in this browser."
 
+  def status(%{state: "offline"}, "hub"),
+    do: "The app has no new state of the home hub now. It tries again in 5 seconds."
+
   def status(%{state: "offline"}, maker),
     do: "The app cannot reach #{name(maker)} now. It tries again in 30 seconds."
 
   def status(%{state: "refused"}, "pecron"),
     do: "Pecron does not accept the token. Make a new token and connect again."
+
+  def status(%{state: "refused"}, "hub"),
+    do:
+      "The pairing code does not open the state of the hub. Open the pairing link of the hub again."
 
   def status(%{state: "refused"}, "ecoflow"),
     do:
@@ -374,6 +391,10 @@ defmodule DIYWeb.MakerLink do
 
   @doc "Why the last step did not work, in words."
   def message("format", "pecron"), do: "A token of Pecron starts with phk_. Copy all of it."
+
+  def message("format", "hub"),
+    do:
+      "A pairing code of a home hub starts with dh1_. Open the link on the page of the hub, or copy all of it."
 
   def message("format", "ecoflow"),
     do: "Put the access key and the secret key from the developer site of EcoFlow."
@@ -389,6 +410,7 @@ defmodule DIYWeb.MakerLink do
 
   def message("denied", "ecoflow"), do: "EcoFlow did not accept the keys for this control."
 
+  def message("unreachable", "hub"), do: "The home hub sent no state yet. Is it on?"
   def message("unreachable", maker), do: "#{name(maker)} does not answer now."
   def message("offline", _maker), do: "The app cannot reach its server. Look at the network."
 
@@ -397,6 +419,10 @@ defmodule DIYWeb.MakerLink do
 
   def message("failed", maker), do: "#{name(maker)} did not do it. Try again."
 
+  def message("crypto", "hub"),
+    do:
+      "This browser cannot open the state of the home hub. Open the app with an address that starts with https."
+
   def message("crypto", maker),
     do:
       "This browser cannot sign the requests to #{name(maker)}. Open the app with an address that starts with https."
@@ -404,6 +430,7 @@ defmodule DIYWeb.MakerLink do
   # The token of Pecron, or the keys of EcoFlow.
   defp secret("pecron"), do: "token"
   defp secret("ecoflow"), do: "keys"
+  defp secret("hub"), do: "pairing code"
 
   @doc """
   The state of a switch of a station of a maker (`station/2`), in words. A
@@ -507,6 +534,17 @@ defmodule DIYWeb.MakerLink do
     """
   end
 
+  defp intro(%{maker: "hub"} = assigns) do
+    ~H"""
+    <p class="text-sm">
+      See the devices of your home hub from anywhere. The hub runs at home (for example on your router), reads your stations on your home network, and sends their state to the app, sealed.
+    </p>
+    <p class="text-sm">
+      The pairing code is the key of the seal. It stays on this device: the server of the app passes the sealed state, cannot read it, and does not keep it.
+    </p>
+    """
+  end
+
   defp intro(%{maker: "ecoflow"} = assigns) do
     ~H"""
     <p class="text-sm">
@@ -536,6 +574,22 @@ defmodule DIYWeb.MakerLink do
         autocomplete="off"
         spellcheck="false"
         placeholder="phk_…"
+        class="input input-sm w-72 max-w-full block"
+      />
+    </label>
+    """
+  end
+
+  defp fields(%{maker: "hub"} = assigns) do
+    ~H"""
+    <label>
+      <span class="text-sm">The pairing code of your hub</span>
+      <input
+        name="token"
+        type="password"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="dh1_…"
         class="input input-sm w-72 max-w-full block"
       />
     </label>
@@ -592,6 +646,12 @@ defmodule DIYWeb.MakerLink do
   defp help(%{maker: "pecron"} = assigns) do
     ~H"""
     Make the token on app.pecron.com: sign in with the account of the Pecron app, then make a long-lived token. You can stop the token there at any time.
+    """
+  end
+
+  defp help(%{maker: "hub"} = assigns) do
+    ~H"""
+    On your phone, open the page of the hub on your home network, and tap "See it in DIY from anywhere". Or run "diy-hub pair" on the hub, and copy the code or the link.
     """
   end
 

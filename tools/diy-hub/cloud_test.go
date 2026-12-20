@@ -92,7 +92,7 @@ func TestSetup(t *testing.T) {
 	srv := httptest.NewServer(fc.handler(t))
 	defer srv.Close()
 	region := Region{BaseURL: srv.URL, Domains: []Domain{{"D1", "S1"}, {"D2", "S2"}}}
-	path := filepath.Join(t.TempDir(), "pecron-live.json")
+	path := filepath.Join(t.TempDir(), "diy-hub.json")
 	os.WriteFile(path, []byte(`{"listen":":9000","devices":[{"name":"x","device_key":"5037CD3A3B91","auth_key":"a","ip":"192.168.8.61"}]}`), 0o644)
 	var out strings.Builder
 	in := bufio.NewReader(strings.NewReader("me@example.com\nsecret\n"))
@@ -105,6 +105,9 @@ func TestSetup(t *testing.T) {
 	}
 	if len(cfg.Devices) != 2 || cfg.Listen != ":9000" || cfg.Devices[0].IP != "192.168.8.61" || cfg.Devices[0].Names.Top[1] != "battery_percentage" || cfg.Devices[1].Names != nil {
 		t.Fatalf("config: %+v", cfg)
+	}
+	if !strings.HasPrefix(cfg.Code, "dh1_") || cfg.Site != DefaultSite {
+		t.Fatalf("no pairing code: %+v", cfg)
 	}
 	if info, _ := os.Stat(path); info.Mode().Perm() != 0o600 {
 		t.Fatalf("mode %v", info.Mode().Perm())

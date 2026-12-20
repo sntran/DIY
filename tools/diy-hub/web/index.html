@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Power stations, live</title>
+<title>Home hub</title>
 <style>
   :root {
     --bg: #f6f7f9; --card: #fff; --text: #16181d; --muted: #5b6270; --line: #e2e5ea;
@@ -45,12 +45,14 @@
   summary { cursor: pointer; color: var(--muted); }
   pre { overflow: auto; max-height: 320px; background: var(--bg); padding: 8px; border-radius: 8px; }
   .empty { color: var(--muted); }
+  .pair { flex-basis: 100%; font-size: 14px; color: var(--in); }
 </style>
 </head>
 <body>
 <header>
-  <h1>Power stations, live</h1>
+  <h1>Home hub</h1>
   <span id="link">Connecting…</span>
+  <a id="pair" class="pair" hidden>See it in DIY from anywhere</a>
 </header>
 <main id="cards"><p class="empty">Waiting for the first data…</p></main>
 <script>
@@ -167,6 +169,14 @@ function connect() {
 }
 connect();
 setInterval(render, 1000);
+// The link that pairs DIY with this hub: the pairing code goes after "#",
+// so the browser does not send it to DIY.
+fetch("pair").then((r) => r.json()).then(({link: url}) => {
+  if (!url) return;
+  const a = document.getElementById("pair");
+  a.href = url;
+  a.hidden = false;
+}).catch(() => {});
 </script>
 </body>
 </html>

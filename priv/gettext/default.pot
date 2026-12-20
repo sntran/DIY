@@ -36,6 +36,11 @@ msgstr ""
 msgid "A gas furnace, a gas water heater and a gas stove."
 msgstr ""
 
+#: lib/diy_web/controllers/about_html.ex:105
+#, elixir-autogen, elixir-format
+msgid "A home hub sends the state of your devices through the server, sealed with a key that only the hub and your devices have. The server cannot read it and does not keep it."
+msgstr ""
+
 #: lib/diy_web/components/start.ex:45
 #, elixir-autogen, elixir-format
 msgid "A house I'm planning"
@@ -1160,7 +1165,7 @@ msgstr ""
 msgid "About this app"
 msgstr ""
 
-#: lib/diy_web/controllers/about_html.ex:155
+#: lib/diy_web/controllers/about_html.ex:158
 #, elixir-autogen, elixir-format
 msgid "Go to the app"
 msgstr ""
@@ -1175,17 +1180,17 @@ msgstr ""
 msgid "The app is free. It has no ads, and it sells nothing."
 msgstr ""
 
-#: lib/diy_web/controllers/about_html.ex:122
+#: lib/diy_web/controllers/about_html.ex:125
 #, elixir-autogen, elixir-format
 msgid "The bill is an estimate from the weather of your place and the items of your house. It is a range, not one number."
 msgstr ""
 
-#: lib/diy_web/controllers/about_html.ex:142
+#: lib/diy_web/controllers/about_html.ex:145
 #, elixir-autogen, elixir-format
 msgid "The code"
 msgstr ""
 
-#: lib/diy_web/controllers/about_html.ex:144
+#: lib/diy_web/controllers/about_html.ex:147
 #, elixir-autogen, elixir-format
 msgid "The code of the app is public. Anyone can read how it works."
 msgstr ""
@@ -1195,7 +1200,7 @@ msgstr ""
 msgid "The copy is locked with a key that only the link has."
 msgstr ""
 
-#: lib/diy_web/controllers/about_html.ex:119
+#: lib/diy_web/controllers/about_html.ex:122
 #, elixir-autogen, elixir-format
 msgid "Where the numbers come from"
 msgstr ""
@@ -1210,17 +1215,17 @@ msgstr ""
 msgid "Your data"
 msgstr ""
 
-#: lib/diy_web/controllers/about_html.ex:149
+#: lib/diy_web/controllers/about_html.ex:152
 #, elixir-autogen, elixir-format
 msgid "An issue is public, and it needs a GitHub account."
 msgstr ""
 
-#: lib/diy_web/controllers/about_html.ex:148
+#: lib/diy_web/controllers/about_html.ex:151
 #, elixir-autogen, elixir-format
 msgid "Do you have a question, or did you find a problem?"
 msgstr ""
 
-#: lib/diy_web/controllers/about_html.ex:130
+#: lib/diy_web/controllers/about_html.ex:133
 #, elixir-autogen, elixir-format
 msgid "Else it is the average of your state from the US Energy Information Administration."
 msgstr ""
@@ -1240,7 +1245,7 @@ msgstr ""
 msgid "For the weather, the server sends a point near your ZIP code to NASA POWER and to Open-Meteo."
 msgstr ""
 
-#: lib/diy_web/controllers/about_html.ex:149
+#: lib/diy_web/controllers/about_html.ex:152
 #, elixir-autogen, elixir-format
 msgid "Open an issue on GitHub"
 msgstr ""
@@ -1250,12 +1255,12 @@ msgstr ""
 msgid "The app saves your keys for Home Assistant and for the maker of a power station only on this device."
 msgstr ""
 
-#: lib/diy_web/controllers/about_html.ex:127
+#: lib/diy_web/controllers/about_html.ex:130
 #, elixir-autogen, elixir-format
 msgid "The price is the price that you give. Else, in Texas, it is the median of the plans on Power to Choose."
 msgstr ""
 
-#: lib/diy_web/controllers/about_html.ex:135
+#: lib/diy_web/controllers/about_html.ex:138
 #, elixir-autogen, elixir-format
 msgid "The worksheet of the plans reads the Electricity Facts Label (EFL) of each plan."
 msgstr ""
@@ -1557,12 +1562,12 @@ msgstr ""
 msgid "To change your email address, or to delete your account, sign in again."
 msgstr ""
 
-#: lib/diy_web/controllers/about_html.ex:110
+#: lib/diy_web/controllers/about_html.ex:113
 #, elixir-autogen, elixir-format
 msgid "When you stay signed in, it sets a cookie that ends about 14 days after your last visit."
 msgstr ""
 
-#: lib/diy_web/controllers/about_html.ex:107
+#: lib/diy_web/controllers/about_html.ex:110
 #, elixir-autogen, elixir-format
 msgid "The app runs on Cloudflare. It sets a cookie for the safety of its forms and for your sign-in, and a cookie for the language that you choose."
 msgstr ""

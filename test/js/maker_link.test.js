@@ -5,9 +5,10 @@ import assert from "node:assert/strict"
 import fc from "fast-check"
 import {IDBFactory} from "fake-indexeddb"
 import {
-  MAKERS, POLL_WAIT, ANSWER_WAIT, APPLY_WAIT, DB, STORE, CHANNEL, MAX_TOKEN, validToken, MakerLink, tokenStore,
-  makerLinkHook, makerParts,
+  MAKERS, POLL_WAIT, ANSWER_WAIT, APPLY_WAIT, HUB_POLL_WAIT, DB, STORE, CHANNEL, MAX_TOKEN, validToken, MakerLink,
+  tokenStore, makerLinkHook, makerParts,
 } from "../../assets/js/maker_link.js"
+import {clean as cleanHub, hubCloud, validCode} from "../../assets/js/hub.js"
 import {ecoflowCloud, HOSTS, LIST, QUOTA, SET, signText} from "../../assets/js/ecoflow.js"
 import {createHmac} from "node:crypto"
 
@@ -109,10 +110,15 @@ const fire = (page, ms = POLL_WAIT) => {
 
 test("the constants and the form of a token", () => {
   assert.deepEqual(MAKERS, {
-    pecron: {relay: "/relay/pecron", prefix: "phk_"}, ecoflow: {cloud: ecoflowCloud, settle: APPLY_WAIT},
+    pecron: {relay: "/relay/pecron", prefix: "phk_"},
+    ecoflow: {cloud: ecoflowCloud, settle: APPLY_WAIT, valid: MAKERS.ecoflow.valid},
+    hub: {cloud: hubCloud, valid: validCode, clean: cleanHub, poll: HUB_POLL_WAIT},
   })
-  assert.deepEqual([POLL_WAIT, ANSWER_WAIT, APPLY_WAIT, DB, STORE, CHANNEL, MAX_TOKEN],
-    [30_000, 20_000, 3_000, "diy-makers", "tokens", "diy.makers", 512])
+  assert.deepEqual([POLL_WAIT, ANSWER_WAIT, APPLY_WAIT, HUB_POLL_WAIT, DB, STORE, CHANNEL, MAX_TOKEN],
+    [30_000, 20_000, 3_000, 5_000, "diy-makers", "tokens", "diy.makers", 512])
+  // The pairing code of a hub.
+  assert.ok(validToken("hub", `dh1_${"A".repeat(43)}`))
+  assert.equal(validToken("hub", `dh1_${"A".repeat(42)}`), false)
   assert.ok(validToken("pecron", "phk_abc.DEF-123"))
   for (const token of ["phk_", "abc", "phk_a b", "phk_é", `phk_${"a".repeat(509)}`, null, 5]) {
     assert.equal(validToken("pecron", token), false, String(token))
@@ -1042,8 +1048,8 @@ test("the hook: the links, the events of the LiveView and of the page", async ()
   self.mounted()
   await settle()
   // One link for each maker.
-  assert.deepEqual(Object.keys(self.links), ["pecron", "ecoflow"])
-  for (const maker of ["pecron", "ecoflow"]) {
+  assert.deepEqual(Object.keys(self.links), ["pecron", "ecoflow", "hub"])
+  for (const maker of ["pecron", "ecoflow", "hub"]) {
     assert.ok(pushes.some(([event, payload]) => event === "maker:status" && payload.maker === maker && payload.state === "none"))
   }
 
@@ -1079,7 +1085,7 @@ test("the hook: the links, the events of the LiveView and of the page", async ()
   listeners.shown()
   const count = pushes.length
   self.reconnected()
-  assert.equal(pushes.length, count + 4)
+  assert.equal(pushes.length, count + 6)
   await handlers["maker:disconnect"]({maker: "pecron"})
   assert.equal(page.tokens.has("pecron"), false)
   handlers["maker:disconnect"]({maker: "other"})
@@ -1090,6 +1096,16 @@ test("the hook: the links, the events of the LiveView and of the page", async ()
   assert.ok(closed)
   // The links stop: the answer of a poll that waits changes nothing.
   assert.ok(Object.values(self.links).every((one) => one.stopped))
+})
+
+test("the hook: the pairing code of a hub in the address", async () => {
+  const page = parts({fetch: () => new Promise(() => {})})
+  const code = `dh1_${"A".repeat(43)}`
+  const deps = () => ({...page.deps, close: () => {}, notify: () => {}, listen: () => () => {}, pairing: () => code})
+  const self = {...makerLinkHook(deps), pushEvent: (event, payload, reply) => reply(), handleEvent: () => {}}
+  self.mounted()
+  await until(() => page.tokens.get("hub") === code)
+  self.destroyed()
 })
 
 test("the parts of the browser", async () => {
@@ -1167,6 +1183,19 @@ test("the parts of the browser", async () => {
   assert.equal(secure.subtle, subtle)
   assert.equal(secure.nonce(), "100005")
   assert.equal(typeof secure.now(), "number")
+
+  // The pairing code of a hub in the address: once, then the address goes
+  // back to the page with no code.
+  const replaced = []
+  const located = makerParts({
+    ...window,
+    location: {hash: "#hub=dh1_code", pathname: "/settings", search: "?a=1"},
+    history: {replaceState: (...args) => replaced.push(args)},
+  })
+  assert.equal(located.pairing(), "dh1_code")
+  assert.deepEqual(replaced, [[null, "", "/settings?a=1"]])
+  const plain = makerParts({...window, location: {hash: "#top", pathname: "/", search: ""}})
+  assert.equal(plain.pairing(), null)
 
   // The form of EcoFlow: the region and the two keys go to the hook. The
   // fields of the keys go empty, and the region stays.

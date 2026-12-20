@@ -33,17 +33,24 @@
 // "maker:control_done" (the end of a control).
 
 import {ecoflowCloud, family, HOSTS} from "./ecoflow.js"
+import {clean as cleanHub, hubCloud, validCode} from "./hub.js"
 
 // The wait for a station of EcoFlow to apply a command. The client
 // TarasKhust/ecoflow-api-mqtt waits 3 seconds before it reads the state
 // again.
 export const APPLY_WAIT = 3_000
+// The wait between two reads of a home hub: the hub sends its state each
+// few seconds (docs/design.md, "The home hub").
+export const HUB_POLL_WAIT = 5_000
 // The makers. Pecron: the path of the relay, and the start of a token of
 // its portal ("phk_"). EcoFlow: its cloud for the page (ecoflow.js), with
 // the region and the two keys of the person, and the wait for a station.
+// A home hub (hub.js): its sealed state on the relay of the app, opened on
+// the page with the pairing code of the hub.
 export const MAKERS = {
   pecron: {relay: "/relay/pecron", prefix: "phk_"},
-  ecoflow: {cloud: ecoflowCloud, settle: APPLY_WAIT},
+  ecoflow: {cloud: ecoflowCloud, settle: APPLY_WAIT, valid: validKeys},
+  hub: {cloud: hubCloud, valid: validCode, clean: cleanHub, poll: HUB_POLL_WAIT},
 }
 // The wait between two polls, and the longest wait for an answer.
 export const POLL_WAIT = 30_000
@@ -58,14 +65,17 @@ export const MAX_TOKEN = 512
 // A key: printable characters with no space.
 const validKey = (key) => typeof key === "string" && key.length <= MAX_TOKEN && /^[\x21-\x7e]+$/.test(key)
 
+// The keys of EcoFlow: a region of HOSTS, an access key and a secret key.
+function validKeys(token) {
+  return token !== null && typeof token === "object" && Object.hasOwn(HOSTS, token.region) &&
+    validKey(token.accessKey) && validKey(token.secretKey)
+}
+
 // True for a token of a maker. A token of Pecron has its start, then more
-// characters. The keys of EcoFlow are a region of HOSTS, an access key
-// and a secret key.
+// characters. The keys of EcoFlow and the pairing code of a hub have their
+// own check (valid).
 export function validToken(maker, token) {
-  if (MAKERS[maker].cloud) {
-    return token !== null && typeof token === "object" && Object.hasOwn(HOSTS, token.region) &&
-      validKey(token.accessKey) && validKey(token.secretKey)
-  }
+  if (MAKERS[maker].valid) return MAKERS[maker].valid(token)
   return validKey(token) && token.startsWith(MAKERS[maker].prefix) && token.length > MAKERS[maker].prefix.length
 }
 
@@ -88,6 +98,7 @@ export class MakerLink {
     this.relay = MAKERS[this.maker].relay
     this.cloud = MAKERS[this.maker].cloud
     this.settle = MAKERS[this.maker].settle ?? 0
+    this.pollWait = MAKERS[this.maker].poll ?? POLL_WAIT
     this.token = null
     this.generation = 0
     this.busy = false
@@ -166,7 +177,7 @@ export class MakerLink {
   // The key Connect, with the token or the keys of the form. The fields
   // go empty.
   async connect(value) {
-    const token = cleaned(value)
+    const token = (MAKERS[this.maker].clean ?? cleaned)(value)
     if (!validToken(this.maker, token)) return this.status(this.token ? this.state : "none", "format")
     try {
       await this.store.put(this.maker, token)
@@ -224,7 +235,7 @@ export class MakerLink {
     }
     // A refused token, and a page that cannot sign ("crypto"), stop the
     // polls: a new try cannot work.
-    if (this.state !== "refused" && this.error !== "crypto") this.timer = this.setTimer(() => this.tick(), POLL_WAIT)
+    if (this.state !== "refused" && this.error !== "crypto") this.timer = this.setTimer(() => this.tick(), this.pollWait)
   }
 
   // The timer: a poll when the page shows. Else the poll waits for the
@@ -399,6 +410,10 @@ export function makerLinkHook(deps) {
         shown: () => Object.values(this.links).forEach((one) => one.shown()),
       })
       Object.values(this.links).forEach((one) => one.start())
+      // A link of the page of a hub: /settings#hub=<pairing code>. The code
+      // stays on the device (the address after "#" goes to no server).
+      const code = parts.pairing?.()
+      if (code) link("hub").connect(code)
     },
     reconnected() { Object.values(this.links).forEach((one) => one.report()) },
     destroyed() {
@@ -426,6 +441,14 @@ export function makerParts(window) {
     // TarasKhust/ecoflow-api-mqtt sends.
     nonce: () => String(100_000 + (window.crypto.getRandomValues(new Uint32Array(1))[0] % 900_000)),
     now: () => Date.now(),
+    // The pairing code of a hub in the address (#hub=…), once: the address
+    // then goes back to the page with no code.
+    pairing: () => {
+      const hash = window.location.hash
+      if (!hash.startsWith("#hub=")) return null
+      window.history.replaceState(null, "", window.location.pathname + window.location.search)
+      return hash.slice(5)
+    },
     notify: (maker) => channel?.postMessage(maker),
     visible: () => window.document.visibilityState !== "hidden",
     setTimer: (f, ms) => window.setTimeout(f, ms),
