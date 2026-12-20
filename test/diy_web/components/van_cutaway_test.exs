@@ -55,6 +55,38 @@ defmodule DIYWeb.VanCutawayTest do
     end
   end
 
+  test "the seats in the back of a passenger van, in their rows" do
+    m = 0.0254
+    {build, van} = van("transit_148_passenger")
+    [floor, _roof] = view(build, van).levels
+    objects = Map.new(floor.objects, &{&1.id, &1})
+
+    for key <- ~w(bench3 bench36 single bench31d bench31p) do
+      assert %{kind: :fixture} = objects["van-rear-seat-" <> key]
+    end
+
+    # The 3-seat bench is 54 in wide, and its back is near row 2 (107.1 in
+    # from the doors at the back). Its back leans 3 in behind the row.
+    {x0, y0, z0, x1, _y1, z1} = objects["van-rear-seat-bench3"].box
+    assert_in_delta (x1 - x0) / m, 54, 0.01
+    assert_in_delta y0 / m, 104.1, 0.01
+    assert z0 == 0
+    assert_in_delta z1, 1.02, 0.001
+
+    # With 5 seats, only the 3-seat bench is in the back.
+    {:ok, build} =
+      Build.update_item(build, van, DIY.VanSeats.layout_values(%{"bench3" => "2"}))
+
+    [floor, _roof] = view(build, van).levels
+    ids = for o <- floor.objects, String.starts_with?(o.id, "van-rear-seat-"), do: o.id
+    assert ids == ["van-rear-seat-bench3"]
+
+    # A cargo van has no seats in the back.
+    {build, van} = van("transit_148")
+    [floor, _roof] = view(build, van).levels
+    refute Enum.any?(floor.objects, &String.starts_with?(&1.id, "van-rear-seat-"))
+  end
+
   test "the engine bay is open in front of the dash, and the lid of the hood is up" do
     m = 0.0254
 

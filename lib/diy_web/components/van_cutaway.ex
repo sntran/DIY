@@ -25,7 +25,7 @@ defmodule DIYWeb.VanCutaway do
   with panels, and the insulation in the cut of the walls.
   """
 
-  alias DIY.{Build, Catalog, Layout}
+  alias DIY.{Build, Catalog, Layout, VanSeats}
   alias DIYWeb.{Camera, Cutaway, Geometry}
   alias DIYWeb.Icon.Shapes
 
@@ -121,6 +121,7 @@ defmodule DIYWeb.VanCutaway do
         walls(size, t, shell, camera) ++
           wells(size, axles.rear, camera) ++
           seats(size, swivels, camera) ++
+          rear_seats(van, camera) ++
           cab(size, camera) ++ engine_bay(t, axles.nose, van, camera) ++ item_views,
       labels: Enum.map(zones, &Cutaway.label(&1, 0.0, camera))
     })
@@ -275,6 +276,38 @@ defmodule DIYWeb.VanCutaway do
 
       fixture(
         "seat-" <> id,
+        for({:poly, corners, class} <- polys, do: {corners, class}),
+        nil,
+        camera
+      )
+    end
+  end
+
+  # The seats in the back of a passenger van (`DIY.VanSeats.placed/1`),
+  # each in its row. The back of a seat leans a little behind its row. A
+  # bench has a cushion for each place.
+  defp rear_seats(van, camera) do
+    for %{seat: seat, x: x, y: y, w: w, d: d} <- VanSeats.placed(van) do
+      gap = 1
+      place_w = (w - gap * (seat.places - 1)) / seat.places
+
+      cushions =
+        for i <- 0..(seat.places - 1) do
+          {:box, {i * (place_w + gap) * @m, 5 * @m, 0.3}, {place_w * @m, (d - 2) * @m, 0.12},
+           "gray"}
+        end
+
+      model =
+        [
+          {:box, {1 * @m, 6 * @m, 0}, {(w - 2) * @m, (d - 5) * @m, 0.3}, "dark"},
+          {:box, {0, 0, 0.3}, {w * @m, 5 * @m, 0.72}, "gray"}
+        ] ++ cushions
+
+      frame = %{at: {x * @m, (y - 3) * @m, 0}, turn: 0, camera: camera}
+      polys = Shapes.placed_model(model, frame)
+
+      fixture(
+        "rear-seat-" <> seat.key,
         for({:poly, corners, class} <- polys, do: {corners, class}),
         nil,
         camera

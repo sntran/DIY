@@ -1173,6 +1173,8 @@ defmodule DIY.Catalog do
           24.0,
           "The alternator charger works when the engine runs."
         )
+        # The seats in the back of a passenger van (`DIY.VanSeats`).
+        | DIY.VanSeats.params()
       ]
     },
     %{

@@ -100,6 +100,53 @@ defmodule DIYWeb.VanLiveTest do
     refute has_element?(view, "#items", "Camper van")
   end
 
+  test "the seats of a passenger van: a layout, a row, and out of the van", %{conn: conn} do
+    {build, van} = with_van()
+    view = open(conn, ~p"/van?id=#{van}", build)
+    # A cargo van has no seats in the back.
+    refute has_element?(view, "#van-seats")
+
+    render_change(view, "item", %{
+      "item_id" => van,
+      "item" => %{"model" => "transit_148_passenger"}
+    })
+
+    assert has_element?(view, "#van-seat-count", "12")
+    assert has_element?(view, "#van-layout-12[aria-pressed=true]")
+
+    view |> element("#van-layout-5") |> render_click()
+    assert has_element?(view, "#van-seat-count", "5")
+
+    # A seat goes to a row with room. A full row does not take it.
+    view |> element("#van-seat-bench36 button[phx-value-row='3']") |> render_click()
+    assert has_element?(view, "#van-seat-count", "7")
+    assert has_element?(view, "#van-seat-bench31d button[phx-value-row='2'][disabled]")
+    render_click(view, "van_seat", %{"van" => van, "seat" => "bench31d", "row" => "2"})
+    assert has_element?(view, "#van-seat-count", "7")
+    assert has_element?(view, "#van-layout-12[aria-pressed=false]")
+
+    # A seat goes out of the van.
+    view |> element("#van-seat-bench36 button[phx-value-row='out']") |> render_click()
+    assert has_element?(view, "#van-seat-count", "5")
+
+    assert build(view)
+           |> Build.item(van)
+           |> elem(1)
+           |> Map.fetch!(:params)
+           |> Map.fetch!("seat_bench36") == "out"
+
+    # The panel of the van does not show the rows of the seats.
+    render_patch(view, ~p"/van?id=#{van}&item=#{van}")
+    assert has_element?(view, "input[name='item[model]']")
+    refute has_element?(view, "input[name='item[seat_bench3]']")
+
+    # A layout or a seat that the app does not know changes nothing.
+    render_click(view, "van_layout", %{"van" => van, "count" => "7"})
+    render_click(view, "van_seat", %{"van" => van, "seat" => "sofa", "row" => "2"})
+    render_click(view, "van_seat", %{"van" => "nope", "seat" => "bench3", "row" => "2"})
+    assert has_element?(view, "#van-seat-count", "5")
+  end
+
   test "the items of the zones, their numbers, and the safety notes", %{conn: conn} do
     {build, van} = with_van()
     galley = Build.zone(build, van, :galley)

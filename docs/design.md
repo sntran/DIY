@@ -1397,6 +1397,35 @@ gives the bed less of its draft, so that each zone keeps its smallest
 size (24 in). In the picture of the house, the drive is 7.6 m long from
 the garage to the street. So the longest van (290 in) fits in it.
 
+### The seats of a passenger van
+
+My own van is a Ford Transit passenger van, 148 in, high roof, with 12
+seats. Many persons start a camper from this van, so its seats are a
+part of the build (`DIY.VanSeats`):
+
+- The van has its two seats in front, and five seats in the back: a
+  3-seat bench (54 in), a 2-seat bench of 36 in, a single seat (16 in),
+  and two 2-seat benches of 31 in. The two 31 in benches are not the
+  same: each has its legs for its side.
+- Each seat in the back is a parameter of the van: its row (2, 3 or 4)
+  or out of the van. The panel of the van does not show these
+  parameters. The page Van has a card Seats: four layouts (12, 8, 5 and
+  2 seats with belts), each with a small plan from above, and a row of
+  buttons for each seat.
+- A seat goes to its factory place in its row (Ford Transit USA Forum,
+  "3-2-3 rear seat configuration ideas"). When that place is not free,
+  it goes to the free place nearest to it. A row has the room of the
+  van at the hips (Cornerstone Ford: 69.6, 67.3 and 68.0 in). A row with
+  no room for a seat does not take it, and its button is off.
+- Rows 2 and 3 are at the "cargo length at floor to seat" of Ford
+  (107.1 and 76.2 in from the doors at the back, Auto123). Ford gives no
+  number for row 4: the app puts it 31 in behind row 3.
+- The plan of the van shows each seat in its row. A seat is a fixed part
+  of the van, as the seats of the cab: a tap goes to the zone under it.
+- The empty weight of the van has the seats. The app does not know the
+  weight of each seat (no source), so a seat that is out does not change
+  the weight budget yet.
+
 ### The safety notes
 
 `DIY.Van.warnings/2` gives a note only where it applies:

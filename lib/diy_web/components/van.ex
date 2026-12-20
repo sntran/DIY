@@ -21,7 +21,7 @@ defmodule DIYWeb.VanPage do
   """
   use DIYWeb, :html
 
-  alias DIY.{Build, Catalog, Layout, Van}
+  alias DIY.{Build, Catalog, Layout, Van, VanSeats}
   alias DIYWeb.{Cutaway, Format, Icon, Inside, Scene}
 
   attr :build, :map, required: true
@@ -109,6 +109,7 @@ defmodule DIYWeb.VanPage do
           <Scene.van id="van-scene" parts={@scene} />
         </div>
 
+        <.seats :if={VanSeats.passenger?(@van)} van={@van} />
         <.plan
           :if={@view}
           build={@build}
@@ -162,6 +163,115 @@ defmodule DIYWeb.VanPage do
       {_zone, item} -> {:ok, item}
       nil -> {:error, :item}
     end
+  end
+
+  attr :van, :map, required: true
+
+  # The seats in the back of a passenger van (`DIY.VanSeats`). A tap on a
+  # layout puts the seats of the layout in their rows. Each seat has its
+  # row, or Out. A row with no room for a seat does not take it.
+  defp seats(assigns) do
+    assigns =
+      assign(assigns,
+        count: VanSeats.count(assigns.van),
+        layout: VanSeats.layout(assigns.van),
+        rows: VanSeats.rows_of(assigns.van)
+      )
+
+    ~H"""
+    <div id="van-seats" class="card card-border p-4 space-y-3">
+      <div class="flex items-baseline justify-between gap-2">
+        <h2 class="text-lg font-bold">Seats</h2>
+        <p id="van-seat-count" class="text-sm">
+          <span class="text-2xl font-bold">{@count}</span> with belts
+        </p>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <button
+          :for={{count, rows} <- VanSeats.layouts()}
+          type="button"
+          id={"van-layout-#{count}"}
+          phx-click="van_layout"
+          phx-value-van={@van.id}
+          phx-value-count={count}
+          aria-pressed={to_string(@layout == count)}
+          aria-label={"#{count} seats"}
+          class={[
+            "btn h-auto flex-col gap-1 p-2",
+            if(@layout == count, do: "btn-primary", else: "btn-ghost border-base-300")
+          ]}
+        >
+          <.seat_map van={layout_van(@van, rows)} />
+          <span class="text-base font-bold">{count}</span>
+        </button>
+      </div>
+      <ul class="space-y-2" aria-label="Each seat">
+        <li
+          :for={seat <- VanSeats.seats()}
+          id={"van-seat-#{seat.key}"}
+          class="flex flex-wrap items-center justify-between gap-2"
+        >
+          <span class="text-sm leading-tight">{seat.name}</span>
+          <span class="join" role="group" aria-label={"Row of the bench: #{seat.name}"}>
+            <button
+              :for={row <- VanSeats.rows() ++ ["out"]}
+              type="button"
+              phx-click="van_seat"
+              phx-value-van={@van.id}
+              phx-value-seat={seat.key}
+              phx-value-row={row}
+              aria-pressed={to_string(@rows[seat.key] == row)}
+              aria-label={if row == "out", do: "Out of the van", else: "Row #{row}"}
+              disabled={@rows[seat.key] != row and not VanSeats.fits?(@van, seat.key, row)}
+              class={[
+                "btn btn-sm join-item",
+                @rows[seat.key] == row && "btn-primary"
+              ]}
+            >
+              {if row == "out", do: "Out", else: row}
+            </button>
+          </span>
+        </li>
+      </ul>
+    </div>
+    """
+  end
+
+  defp layout_van(van, rows),
+    do: %{van | params: Map.merge(van.params, VanSeats.layout_values(rows))}
+
+  attr :van, :map, required: true
+
+  # A small plan of a passenger van from above, with its seats: the front
+  # at the left, and the side of the door at the top.
+  defp seat_map(assigns) do
+    size = Catalog.van_size(assigns.van.params["model"])
+    long = size.cargo_length + Layout.cab()
+    assigns = assign(assigns, long: long, wide: size.cargo_width, cargo: size.cargo_length)
+
+    ~H"""
+    <svg viewBox={"-3 -3 #{@long + 6} #{@wide + 6}"} class="w-full h-auto" aria-hidden="true">
+      <rect x="0" y="0" width={@long} height={@wide} rx="6" class="fill-base-200 stroke-base-300" />
+      <rect
+        :for={x <- [3, @wide - 23]}
+        x={@long - @cargo - 28}
+        y={x}
+        width="22"
+        height="20"
+        rx="3"
+        class="fill-base-content/40"
+      />
+      <rect
+        :for={p <- VanSeats.placed(@van)}
+        x={@long - p.y - p.d}
+        y={p.x}
+        width={p.d}
+        height={p.w}
+        rx="3"
+        class="fill-base-content/70"
+      />
+    </svg>
+    """
   end
 
   attr :weight, :map, required: true
