@@ -121,6 +121,8 @@ defmodule DIYWeb.Icon.Shapes do
 
   def look(%{type: "bed_platform", params: %{"base" => "open"}}), do: {"bed_platform", "open"}
 
+  def look(%{type: "van_seat", params: %{"seats" => n}}) when n in 1..4, do: {"van_seat", n}
+
   def look(%{type: type}), do: type
 
   @doc """
@@ -2125,6 +2127,26 @@ defmodule DIYWeb.Icon.Shapes do
       rbox({w - 0.72, 0.06, top + 0.12}, {0.6, 0.32, 0.03}, 0.06, "white")
   end
 
+  # A seat of a van: the frame on the floor, the back at the back end, and a
+  # cushion for each seat with a belt. A bench of 3 seats is the model of
+  # the kind (54 by 22 in, 40 in high). The back of the seat is at y = 0.
+  def model("van_seat"), do: model({"van_seat", 3})
+
+  def model({"van_seat", n}) do
+    {w, d, h} = {seat_width(n), 0.56, 1.02}
+    gap = 0.025
+    place = (w - gap * (n - 1)) / n
+    back = 0.13
+
+    box({0.025, back + 0.02, 0}, {w - 0.05, d - back - 0.02, 0.3}, "dark") ++
+      rbox({0, 0, 0.3}, {w, back, h - 0.3}, 0.03, "gray") ++
+      for(
+        i <- 0..(n - 1),
+        part <- rbox({i * (place + gap), back, 0.3}, {place, d - back, 0.12}, 0.04, "gray"),
+        do: part
+      )
+  end
+
   # Storage: a cabinet of three drawers, each with a bar for a handle.
   def model("storage") do
     {w, d, h} = {0.91, 0.61, 0.61}
@@ -2402,4 +2424,11 @@ defmodule DIYWeb.Icon.Shapes do
         disc({cx - 0.05, d + 0.024, cz + 0.05}, :front, 0.05, "i-shine")
       ]
   end
+
+  # The width of a seat for its seats with belts (meters): 16 in for one
+  # seat, 36 in for two, 54 in for three, and 70 in for four.
+  defp seat_width(1), do: 0.41
+  defp seat_width(2), do: 0.91
+  defp seat_width(3), do: 1.37
+  defp seat_width(4), do: 1.78
 end

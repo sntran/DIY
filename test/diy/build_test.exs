@@ -174,51 +174,6 @@ defmodule DIY.BuildTest do
     assert Build.put_house(build, house, rooms, items).areas == %{}
   end
 
-  test "the plan of a van from the planner: kept, stored, and gone with the van" do
-    build = preset()
-    {:ok, build, van} = Build.add_item(build, room_named(build, "Driveway").id, "camper_van")
-    assert Build.van_plan(build, van) == nil
-    plan = %{"seats" => %{"b3" => %{"row" => 4}}, "items" => %{}}
-
-    assert {:ok, build} = Build.put_van_plan(build, van, plan)
-    assert Build.van_plan(build, van) == plan
-    # A cargo van keeps its seats: it has no seats in the back.
-    assert {:ok, %{params: params}} = Build.item(build, van)
-    refute params["seat_bench3"] == "4"
-
-    assert Build.put_van_plan(build, van, "text") == {:error, :plan}
-    big = %{"note" => String.duplicate("a", 64 * 1024)}
-    assert Build.put_van_plan(build, van, big) == {:error, :plan}
-    assert Build.put_van_plan(build, "i999", plan) == {:error, :item}
-    [fridge | _] = Enum.filter(build.items, &(&1.type == "fridge"))
-    assert Build.put_van_plan(build, fridge.id, plan) == {:error, :van}
-
-    # The plan goes into the JSON text and comes back. A plan that is not a
-    # plan, and the plan of a van that is not there, go away.
-    {:ok, back} = build |> Build.to_json() |> Build.from_json()
-    assert Build.van_plan(back, van) == plan
-
-    text =
-      build
-      |> Build.to_json()
-      |> Jason.decode!()
-      |> Map.put("van_plans", %{van => plan, "i999" => plan, "i998" => "text"})
-      |> Jason.encode!()
-
-    {:ok, back} = Build.from_json(text)
-    assert back.van_plans == %{van => plan}
-
-    text =
-      build |> Build.to_json() |> Jason.decode!() |> Map.put("van_plans", 5) |> Jason.encode!()
-
-    assert {:ok, %{van_plans: plans}} = Build.from_json(text)
-    assert plans == %{}
-
-    # The plan goes with its van.
-    assert {:ok, build} = Build.delete_item(build, van)
-    assert build.van_plans == %{}
-  end
-
   test "items: add, change, check, move and remove" do
     build = preset()
     kitchen = room_named(build, "Kitchen")

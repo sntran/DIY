@@ -100,45 +100,28 @@ defmodule DIYWeb.VanLiveTest do
     refute has_element?(view, "#items", "Camper van")
   end
 
-  test "the planner of a passenger van: its plan goes into the build", %{conn: conn} do
+  test "a seat is an item of the van: the seats with belts count it", %{conn: conn} do
     {build, van} = with_van()
     view = open(conn, ~p"/van?id=#{van}", build)
-    # A cargo van has the picture of the app, and no planner.
-    assert has_element?(view, "#van-picture")
-    refute has_element?(view, "#van-planner")
+    # The van has its two seats in the cab, and no seats in the back.
+    assert has_element?(view, "#van-belts", "2 seats with belts")
 
+    {build, bench} = add(build, van, :living, "van_seat")
+    {build, single} = add(build, van, :bed, "van_seat", %{"model" => "transit_single"})
+    view = open(conn, ~p"/van?id=#{van}&item=#{single}", build)
+    assert has_element?(view, "#van-belts", "6 seats with belts")
+
+    # A model gives its seats and its size.
     render_change(view, "item", %{
-      "item_id" => van,
-      "item" => %{"model" => "transit_148_passenger"}
+      "item_id" => single,
+      "item" => %{"model" => "transit_bench_31d"}
     })
 
-    assert has_element?(view, "#van-planner[data-van='#{van}'][data-plan='null']")
-    assert has_element?(view, "#van-planner iframe[src='/van-planner/index.html']")
-    refute has_element?(view, "#van-picture")
-    refute has_element?(view, "#van-side")
-
-    plan = %{
-      "seats" => %{
-        "b3" => %{"row" => 2, "x" => -0.198},
-        "b36" => %{"row" => nil, "x" => 0},
-        "cap" => %{"row" => 4, "x" => 0.65}
-      },
-      "items" => %{}
-    }
-
-    view |> element("#van-planner") |> render_hook("van_plan", %{"van" => van, "plan" => plan})
-    assert Build.van_plan(build(view), van) == plan
-    assert has_element?(view, "#van-planner[data-plan='#{Jason.encode!(plan)}']")
-    # The seats of the van follow the rows of the plan.
-    params = build(view) |> Build.item(van) |> elem(1) |> Map.fetch!(:params)
-    assert params["seat_bench3"] == "2"
-    assert params["seat_bench36"] == "out"
-    assert params["seat_single"] == "4"
-
-    # A plan that is not a plan, or a van that is not there, changes nothing.
-    render_hook(view, "van_plan", %{"van" => van, "plan" => "text"})
-    render_hook(view, "van_plan", %{"van" => "nope", "plan" => plan})
-    assert build(view).van_plans == %{van => plan}
+    assert has_element?(view, "#item-said", "Ford bench, 2 seats, 31 in, driver side")
+    assert has_element?(view, "#van-belts", "7 seats with belts")
+    assert has_element?(view, "#station-source", "Truck Seat Warehouse")
+    {:ok, bench} = Build.item(build, bench)
+    assert DIY.Layout.size(bench) == {54, 22, 40}
   end
 
   test "an item of a model: its numbers, its size and its source", %{conn: conn} do

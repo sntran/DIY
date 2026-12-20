@@ -1397,64 +1397,28 @@ gives the bed less of its draft, so that each zone keeps its smallest
 size (24 in). In the picture of the house, the drive is 7.6 m long from
 the garage to the street. So the longest van (290 in) fits in it.
 
-### The seats of a passenger van
+### Seats are items
 
 My own van is a Ford Transit passenger van, 148 in, high roof, with 12
-seats. Many persons start a camper from this van, so its seats are a
-part of the build (`DIY.VanSeats`):
+seats. A van in DIY is a room like the others, so a seat is an item:
 
-- The van has its two seats in front, and five seats in the back: a
-  3-seat bench (54 in), a 2-seat bench of 36 in, a single seat (16 in),
-  and two 2-seat benches of 31 in. The two 31 in benches are not the
-  same: each has its legs for its side.
-- Each seat in the back is a parameter of the van: its row (2, 3 or 4)
-  or out of the van. The panel of the van does not show these
-  parameters. The planner of the page Van (see "The planner of the Ford
-  Transit") sets them: each seat goes to its row in the planner.
-- A seat goes to its factory place in its row (Ford Transit USA Forum,
-  "3-2-3 rear seat configuration ideas"). When that place is not free,
-  it goes to the free place nearest to it. A row has the room of the
-  van at the hips (Cornerstone Ford: 69.6, 67.3 and 68.0 in). A row with
-  no room for a seat does not take it.
-- Rows 2 and 3 are at the "cargo length at floor to seat" of Ford
-  (107.1 and 76.2 in from the doors at the back, Auto123). Ford gives no
-  number for row 4: the app puts it 31 in behind row 3.
-- The plan of the van shows each seat in its row. A seat is a fixed part
-  of the van, as the seats of the cab: a tap goes to the zone under it.
-- The empty weight of the van has the seats. The app does not know the
-  weight of each seat (no source), so a seat that is out does not change
-  the weight budget yet.
-
-### The planner of the Ford Transit
-
-I made a planner of my van before DIY had vans: one page that draws a
-real Ford Transit 148 in, high roof, from above and from the side, and
-in 3D with the models of World (sntran/World). The page Van of DIY
-shows this planner for the passenger van, in place of the picture and
-the side view of the app. With it, a person makes the van of their own:
-the seats, a bed or a galley on beams, the items, the windows and the
-roof rack.
-
-- The planner is a page of its own, in `priv/static/van-planner`. It has
-  its own copy of three.js 0.128 (MIT license) and of the three models
-  of World. It gets nothing from another site.
-- The page Van shows it in a frame (the hook VanPlanner,
-  `assets/js/van_planner.js`). The frame and the page talk with messages
-  of the same origin. The page gives the frame the plan of the van in
-  the build. Each change in the frame goes back to the page, and the
-  page sends it to the server after a short wait (the event "van_plan").
-- The build keeps the plan of each van (`van_plans`, at most 64 KB of
-  JSON for a van) in the file on the device. The plan goes with its van.
-- The seats of the van follow the rows of the plan, so the plan of the
-  zones shows the same seats.
-- In the frame, the page of DIY shows through, the planner has fewer
-  words, and it has no card of data: the export of DIY has the plan.
-- On a wide screen, the frame is wider than the page (at most 1200 px),
-  so the planner shows its plan and its cards side by side.
-
-Known gaps: the items of the planner are not yet items of DIY, so they
-are not in the weight budget or in the power of the van. The plan of the
-zones, under the planner, has the items of DIY.
+- A van starts with the two seats of the cab and nothing in the back. The
+  person adds the seats and the benches that they want, in the living
+  area or the bed, and moves them as any other item. There is no layout
+  to choose and no row to set.
+- Seat is a kind of item, with the seats and the benches of the Ford
+  Transit passenger van as models: a 3-seat bench (54 in), a 2-seat bench
+  of 36 in, two 2-seat benches of 31 in (each has its legs for its side)
+  and a single seat (16 in) (Ford Transit USA Forum, "3-2-3 rear seat
+  configuration ideas" and "2 person seat 32 vs 36"; Truck Seat
+  Warehouse). "Another seat" has 1 to 4 seats with belts.
+- The model of a seat has its frame, its back at its back end, and a
+  cushion for each seat with a belt.
+- The page Van shows the seats with belts: the two of the cab, and the
+  seats of each seat in the van.
+- The empty weight of a passenger van has the seats of the factory, so a
+  seat of the factory adds no weight (0 lb). The height (40 in) is a
+  guess of the app.
 
 ### Items of a model
 
@@ -1494,8 +1458,7 @@ in, with a mattress of 6 in.
   70 by 60 in, and its top is 40 in over the floor. Its look has a leg at
   each corner, three beams across and the deck on them. The person sets
   its height under "Its space".
-- The page Van has a side view, under the plan: the van from its side
-  (for a van with no planner),
+- The page Van has a side view, under the plan: the van from its side,
   with the front at the left (as the plan). Each item is a box at its
   place along the van, from its bottom to its top, with a number. A list
   under the view gives the number, the name and the top of each item. An

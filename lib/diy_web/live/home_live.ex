@@ -676,10 +676,6 @@ defmodule DIYWeb.HomeLive do
     end
   end
 
-  # A change in the planner of the Ford Transit (the hook VanPlanner).
-  def handle_event("van_plan", %{"van" => id, "plan" => plan}, socket),
-    do: with_build(socket, Build.put_van_plan(socket.assigns.build, id, plan))
-
   def handle_event("use_model", %{"id" => id}, socket) do
     case Build.use_model(socket.assigns.build, id) do
       {:ok, build} ->

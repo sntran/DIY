@@ -77,6 +77,17 @@ defmodule DIY.Van do
         do: {zone.place, item}
   end
 
+  @doc """
+  The seats with belts in a van: the two seats of the cab, and the seats of
+  each seat or bench in its zones.
+  """
+  def belts(build, van_id) do
+    2 +
+      Enum.sum(
+        for {_place, %{type: "van_seat"} = seat} <- items(build, van_id), do: seat.params["seats"]
+      )
+  end
+
   @doc "The weight of an item, in pounds: with the water of a tank."
   def weight(%{type: "water_tank", params: p}), do: p["weight"] + p["gallons"] * @water_lb
   def weight(%{params: %{"weight" => weight}}), do: weight / 1

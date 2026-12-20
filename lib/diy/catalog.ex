@@ -249,6 +249,22 @@ defmodule DIY.Catalog do
       {"flatline_17x12", "Flatline deck, 16.6 by 11.75 in", %{"weight" => 3}, {12, 17, 1},
        "Flatline, the universal decking panels: 16.6 by 11.75 in and 3.2 lb. Unaka and DIYvan say not to stand on their racks."}
     ],
+    "van_seat" => [
+      {"transit_bench_54", "Ford bench, 3 seats, 54 in", %{"seats" => 3, "weight" => 0},
+       {54, 22, 40},
+       "Ford Transit USA Forum (\"3-2-3 rear seat configuration ideas\", \"2 person seat 32 vs 36\") and Truck Seat Warehouse give the widths and depths. The height (40 in) is a guess of the app. The empty weight of a passenger van has the seats of the factory, so a seat of the factory adds no weight. For a seat from another place, give its weight."},
+      {"transit_bench_36", "Ford bench, 2 seats, 36 in", %{"seats" => 2, "weight" => 0},
+       {36, 21, 40},
+       "Ford Transit USA Forum (\"3-2-3 rear seat configuration ideas\", \"2 person seat 32 vs 36\") and Truck Seat Warehouse give the widths and depths. The height (40 in) is a guess of the app. The empty weight of a passenger van has the seats of the factory, so a seat of the factory adds no weight. For a seat from another place, give its weight."},
+      {"transit_bench_31d", "Ford bench, 2 seats, 31 in, driver side",
+       %{"seats" => 2, "weight" => 0}, {31, 21, 40},
+       "Ford Transit USA Forum (\"3-2-3 rear seat configuration ideas\", \"2 person seat 32 vs 36\") and Truck Seat Warehouse give the widths and depths. The height (40 in) is a guess of the app. The empty weight of a passenger van has the seats of the factory, so a seat of the factory adds no weight. For a seat from another place, give its weight. The two 31 in benches are not the same: each has its legs for its side."},
+      {"transit_bench_31p", "Ford bench, 2 seats, 31 in, door side",
+       %{"seats" => 2, "weight" => 0}, {31, 21, 40},
+       "Ford Transit USA Forum (\"3-2-3 rear seat configuration ideas\", \"2 person seat 32 vs 36\") and Truck Seat Warehouse give the widths and depths. The height (40 in) is a guess of the app. The empty weight of a passenger van has the seats of the factory, so a seat of the factory adds no weight. For a seat from another place, give its weight. The two 31 in benches are not the same: each has its legs for its side."},
+      {"transit_single", "Ford single seat, 16 in", %{"seats" => 1, "weight" => 0}, {16, 20, 40},
+       "Ford Transit USA Forum (\"3-2-3 rear seat configuration ideas\", \"2 person seat 32 vs 36\") and Truck Seat Warehouse give the widths and depths. The height (40 in) is a guess of the app. The empty weight of a passenger van has the seats of the factory, so a seat of the factory adds no weight. For a seat from another place, give its weight."}
+    ],
     "scooter" => [
       {"segway_max_g30p", "Segway Ninebot Max G30P", %{"weight" => 41}, {19, 46, 21},
        "Segway, the specifications of the Ninebot Max: 45.9 by 18.6 in, 21 in high when it is folded (47.4 in open), and 41.2 lb."}
@@ -1224,8 +1240,6 @@ defmodule DIY.Catalog do
           24.0,
           "The alternator charger works when the engine runs."
         )
-        # The seats in the back of a passenger van (`DIY.VanSeats`).
-        | DIY.VanSeats.params()
       ]
     },
     %{
@@ -1441,6 +1455,23 @@ defmodule DIY.Catalog do
           "It cools from April to October, and it heats from November to March."
         ),
         weight(34)
+      ]
+    },
+    %{
+      type: "van_seat",
+      name: "Seat",
+      places: [:living, :bed],
+      features: [:weight],
+      params: [
+        choice(
+          "model",
+          "Model",
+          Enum.map(@item_models["van_seat"], &{elem(&1, 0), elem(&1, 1)}) ++
+            [{"other", "Another seat"}],
+          "transit_bench_54"
+        ),
+        int("seats", "Seats with belts", nil, 3, 1, 4, nil),
+        weight(0, "The empty weight of the van has the seats of the factory.")
       ]
     },
     %{
@@ -1958,6 +1989,7 @@ defmodule DIY.Catalog do
     "ebike" => {27, 68, 43},
     # No source: a folded scooter.
     "scooter" => {19, 46, 21},
+    "van_seat" => {54, 22, 40},
     # MaxxAir MaxxFan Deluxe 7500K: 16 1/2 by 22 1/2 by 5 in (retailer listing).
     "van_fan" => {17, 23, 5},
     # No source: a window of a van.

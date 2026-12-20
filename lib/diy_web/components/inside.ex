@@ -2233,8 +2233,6 @@ defmodule DIYWeb.Inside do
 
   # A parameter shows when it is for the item: the weight only in a van,
   # and the heat efficiency only for a unit that heats.
-  # The seats of a passenger van have their own card (`DIYWeb.VanPage`).
-  defp shown?(%{key: "seat_" <> _}, _item, _van), do: false
   defp shown?(%{key: "weight"}, _item, van), do: van
   defp shown?(%{key: "hspf2"}, item, _van), do: item.params["heat_pump"] == true
 

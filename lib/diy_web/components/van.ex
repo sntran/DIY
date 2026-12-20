@@ -21,7 +21,7 @@ defmodule DIYWeb.VanPage do
   """
   use DIYWeb, :html
 
-  alias DIY.{Build, Catalog, Layout, Van, VanSeats}
+  alias DIY.{Build, Catalog, Layout, Van}
   alias DIYWeb.{Cutaway, Format, Icon, Inside, Scene}
 
   attr :build, :map, required: true
@@ -93,7 +93,12 @@ defmodule DIYWeb.VanPage do
         </nav>
 
         <div class="flex items-center justify-between gap-2">
-          <p class="text-sm">{model_name(@van)}</p>
+          <div>
+            <p class="text-sm">{model_name(@van)}</p>
+            <p id="van-belts" class="text-sm font-bold">
+              {Van.belts(@build, @van.id)} seats with belts
+            </p>
+          </div>
           <.link patch={~p"/van?#{[id: @van.id, item: @van.id]}"} id="van-numbers" class="btn btn-sm">
             The numbers of the van
           </.link>
@@ -105,11 +110,10 @@ defmodule DIYWeb.VanPage do
             else: "These numbers are typical of the model. Check them on the label in the door frame."}
         </p>
 
-        <div :if={not VanSeats.passenger?(@van)} id="van-picture" class="overflow-hidden rounded-box">
+        <div id="van-picture" class="overflow-hidden rounded-box">
           <Scene.van id="van-scene" parts={@scene} />
         </div>
 
-        <.planner :if={VanSeats.passenger?(@van)} build={@build} van={@van} />
         <.plan
           :if={@view}
           build={@build}
@@ -119,7 +123,7 @@ defmodule DIYWeb.VanPage do
           status={@status}
           temps={@temps}
         />
-        <.side :if={@view && not VanSeats.passenger?(@van)} build={@build} van={@van} />
+        <.side :if={@view} build={@build} van={@van} />
         <.weight weight={@weight} />
         <.power power={@power} hours={@van.params["drive_hours"]} />
         <.notes warnings={Van.warnings(@build, @van)} />
@@ -169,33 +173,6 @@ defmodule DIYWeb.VanPage do
   attr :build, :map, required: true
   attr :van, :map, required: true
 
-  # The planner of the Ford Transit passenger van (priv/static/van-planner):
-  # the van from above, from the side and in 3D, with its seats, its build
-  # and its items. It is a page of its own in a frame. The hook VanPlanner
-  # gives it the plan of the van in the build, and keeps each change in the
-  # build (the event "van_plan"). The frame gets the height of its page.
-  defp planner(assigns) do
-    ~H"""
-    <div
-      id="van-planner"
-      phx-hook="VanPlanner"
-      phx-update="ignore"
-      data-van={@van.id}
-      data-plan={Jason.encode!(Build.van_plan(@build, @van.id))}
-      class="-mx-4 sm:mx-0 lg:relative lg:left-1/2 lg:w-[min(1200px,calc(100vw-4rem))] lg:-translate-x-1/2"
-    >
-      <iframe
-        src={~p"/van-planner/index.html"}
-        title="The van from above, from the side and in 3D"
-        class="block w-full h-[80dvh] border-0 sm:rounded-box"
-      ></iframe>
-    </div>
-    """
-  end
-
-  attr :build, :map, required: true
-  attr :van, :map, required: true
-
   # The van from its side, with the front at the left (as the plan): the
   # height of each item over the floor. The seats are gray. An item on the
   # roof of the van is over the roof. A list gives the same facts to a
@@ -215,7 +192,7 @@ defmodule DIYWeb.VanPage do
         top: high + over + 6,
         cargo: size.cargo_length,
         rear: Van.axles(assigns.van).rear,
-        seats: side_seats(assigns.van, size),
+        seats: side_seats(size),
         parts: parts,
         ground: size.height + over
       )
@@ -310,12 +287,9 @@ defmodule DIYWeb.VanPage do
     """
   end
 
-  # The seats from the side: `{y, d, height}` in inches. The seats of the
-  # cab are 40 in high (as on the plan), and so are the seats in the back.
-  defp side_seats(van, size) do
-    cab = [{size.cargo_length + 6, 22, 40}]
-    cab ++ for p <- VanSeats.placed(van), do: {p.y - 3, p.d + 3, 40}
-  end
+  # The seats of the cab from the side: `{y, d, height}` in inches, 40 in
+  # high (as on the plan). A seat in the back is an item.
+  defp side_seats(size), do: [{size.cargo_length + 6, 22, 40}]
 
   # The items of the van from the side: the place of each one along the
   # van, its bottom over the floor and its height (inches). An item of the
