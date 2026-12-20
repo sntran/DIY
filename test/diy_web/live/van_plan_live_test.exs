@@ -42,14 +42,24 @@ defmodule DIYWeb.VanPlanLiveTest do
     view = open(conn, ~p"/van?#{[id: van]}", build)
     galley = zone(view, van, :galley)
 
-    assert has_element?(view, "#van-plan-#{van} button[data-focus=floor]", "Floor of the van")
-    assert has_element?(view, "#van-plan-#{van} button[data-focus=roof]", "Roof of the van")
-    assert has_element?(view, "polygon[data-room=#{galley.id}]")
-    assert has_element?(view, "g[data-item=#{fridge}][data-in=#{galley.id}]")
-    assert has_element?(view, "#plan-fixture-van-seat-driver")
-    assert has_element?(view, "#plan-fixture-van-grille")
-    assert has_element?(view, "#plan-fixture-van-hood-lid")
-    assert has_element?(view, "button[data-zoom=fit][aria-label='Show all the van']")
+    # The van is one scene for the browser: from above and in 3D, inside
+    # and on the roof (`DIYWeb.VanScene`).
+    assert has_element?(view, "#van-scene-#{van} button[data-view=top]", "From above")
+    assert has_element?(view, "#van-scene-#{van} button[data-view='3d']", "3D")
+    assert has_element?(view, "#van-scene-#{van} button[data-level=inside]", "Inside")
+    assert has_element?(view, "#van-scene-#{van} button[data-level=roof]", "Roof")
+
+    scene =
+      view
+      |> element("#van-scene-#{van}")
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.attribute("data-scene")
+      |> hd()
+      |> Jason.decode!()
+
+    assert Enum.any?(scene["zones"], &(&1["id"] == galley.id))
+    assert Enum.any?(scene["items"], &(&1["id"] == fridge and &1["zone"] == galley.id))
 
     # In the house, the sheet of the van has no size: the model gives it.
     render_patch(view, ~p"/inside?#{[item: van]}")
@@ -96,7 +106,6 @@ defmodule DIYWeb.VanPlanLiveTest do
     assert_patch(view, ~p"/van?#{[id: van, room: living.id]}")
     assert has_element?(view, "#zone-bar", "Living area")
     refute has_element?(view, "#zone-bar", "The kitchen of the van")
-    assert has_element?(view, "#plan-selection [data-handle=x0]")
 
     # The galley and the bay: the bar tells what they are.
     for {place, note} <- [
@@ -208,28 +217,5 @@ defmodule DIYWeb.VanPlanLiveTest do
     refute has_element?(view, "#van-item-#{insulation}[data-nudge]")
     html = render_click(view, "turn_item", %{"id" => insulation})
     assert html =~ "This item or this room is not on the plan now."
-  end
-
-  test "the shell gives the materials, and a swivel seat takes the place of a seat", %{conn: conn} do
-    {build, van, _fridge} = van()
-    shell = Build.zone(build, van, :shell).id
-    cab = Build.zone(build, van, :cab).id
-
-    build =
-      Enum.reduce(~w(insulation walls van_floor), build, fn type, build ->
-        elem(Build.add_item(build, shell, type), 1)
-      end)
-
-    {:ok, build, _seat} = Build.add_item(build, cab, "swivel_seat")
-    view = open(conn, ~p"/van?#{[id: van]}", build)
-    html = render(view)
-    assert html =~ "p-vinsul-t"
-    assert html =~ "p-vpanel-r"
-    assert html =~ "p-floor p-wood"
-    # The swivel seat is at the back corner of the cab, at x = 0 (the right
-    # side of the van). There, it takes the place of the seat of the
-    # passenger.
-    refute has_element?(view, "#plan-fixture-van-seat-passenger")
-    assert has_element?(view, "#plan-fixture-van-seat-driver[class=p-fixture]")
   end
 end

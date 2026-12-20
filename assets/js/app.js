@@ -10,6 +10,7 @@ import {sheetHook} from "./sheet.js"
 import {shareHook} from "./share.js"
 import {stageHook} from "./stage.js"
 import {topHook} from "./top.js"
+import {vanSceneHook, loader} from "./scene.js"
 import {usageHook} from "./usage.js"
 import {eflHook, eflLinksHook} from "./efl.js"
 import {homeAssistantHook, browserParts, signInHook, signInParts} from "./home_assistant.js"
@@ -34,6 +35,8 @@ const liveSocket = new LiveSocket("/live", Socket, {
     Stage: stageHook(),
     // A new page starts at its top (assets/js/top.js).
     Top: topHook,
+    // The van as one scene, from above and in 3D (assets/js/scene.js).
+    VanScene: vanSceneHook(loader(document)),
     // A usage file of a meter, read on the device (assets/js/usage.js).
     UsageFile: usageHook,
     // The EFL of a plan, read on the device (assets/js/efl.js).

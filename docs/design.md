@@ -1429,6 +1429,40 @@ seats. A van in DIY is a room like the others, so a seat is an item:
   AM Auto FT14). The places and the heights are from photos, so they are a
   guess. A cargo van has no windows.
 
+### One scene for the van, from above and in 3D
+
+The plan of boxes (`DIYWeb.VanCutaway`) cannot show the curves of a van:
+its hood, its windshield and its round high roof. Planners that work
+(Sweet Home 3D, for example) keep one scene in 3D and show it two ways:
+a view from above to place the items, and a 3D view to look. Each change
+in the plan shows in the 3D view at once. I try this on the page Van
+first, and then on the house.
+
+- The server gives the facts of the scene (`DIYWeb.VanScene`): the model
+  and the sizes of the van, its zones, and its items with their places,
+  sizes, turns, heights and looks. The look of an item is the model of
+  its kind (`DIYWeb.Icon.Shapes.model/1`), as data. The server does not
+  draw.
+- The browser draws the scene with three.js 0.128 (the hook VanScene,
+  `assets/js/scene.js`). The scripts of three.js (MIT license) and the
+  model of the Ford Transit of World (sntran/World) are in
+  `priv/static/scene`. They load only on the page Van.
+- A Ford Transit, 148 in, high roof, has the model of World. Another van
+  has a simple shell for now: its floor and low walls.
+- "From above" opens first. There, a drag moves an item and the drop puts
+  it at its new place (the event "place_item"). A tap opens an item, and
+  a tap on the floor chooses the zone under it. "3D" turns the van with a
+  finger or a mouse. It starts farther on a narrow screen, so the van
+  fits.
+- "Inside" cuts the van 58 in over the floor, over the heads of the seats
+  of the cab, and shows the items of the floor. "Roof" shows the whole
+  van, and the items on its roof.
+- The scene draws only after a change, so a phone does not draw when
+  nothing moves.
+
+Not in the scene yet: the materials of the shell, a swivel seat in place
+of a seat of the cab, and the handles that move and size a zone.
+
 ### Items of a model
 
 Some items of a van have models, as a power station has

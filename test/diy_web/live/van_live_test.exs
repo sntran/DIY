@@ -88,7 +88,7 @@ defmodule DIYWeb.VanLiveTest do
     assert has_element?(view, "#van-weight")
     assert has_element?(view, "#van-power")
     assert has_element?(view, "#van-list h3", "Galley")
-    assert has_element?(view, "#plan-svg [data-room]")
+    assert has_element?(view, "#van-scene-#{van.id}[phx-hook=VanScene]")
     assert render(view) =~ "Ram ProMaster 2500, 159 in, high roof"
     assert render(view) =~ "These numbers are typical of the model"
     assert has_element?(view, "#weight-total", "of 8,900 lb")
