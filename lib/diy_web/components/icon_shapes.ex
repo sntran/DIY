@@ -2127,8 +2127,8 @@ defmodule DIYWeb.Icon.Shapes do
       rbox({w - 0.72, 0.06, top + 0.12}, {0.6, 0.32, 0.03}, 0.06, "white")
   end
 
-  # A seat of a van: the frame on the floor, the back at the back end, and a
-  # cushion for each seat with a belt. A bench of 3 seats is the model of
+  # A seat of a van: the frame on the floor, and for each seat with a belt
+  # a cushion, a back at the back end and a headrest. A bench of 3 seats is the model of
   # the kind (54 by 22 in, 40 in high). The back of the seat is at y = 0.
   def model("van_seat"), do: model({"van_seat", 3})
 
@@ -2139,10 +2139,18 @@ defmodule DIYWeb.Icon.Shapes do
     back = 0.13
 
     box({0.025, back + 0.02, 0}, {w - 0.05, d - back - 0.02, 0.3}, "dark") ++
-      rbox({0, 0, 0.3}, {w, back, h - 0.3}, 0.03, "gray") ++
       for(
         i <- 0..(n - 1),
-        part <- rbox({i * (place + gap), back, 0.3}, {place, d - back, 0.12}, 0.04, "gray"),
+        x = i * (place + gap),
+        part <-
+          rbox({x, back, 0.3}, {place, d - back, 0.12}, 0.04, "gray") ++
+            rbox({x, 0, 0.3}, {place, back, 0.6}, 0.04, "gray") ++
+            rbox(
+              {x + place * 0.2, 0.01, 0.92},
+              {place * 0.6, back - 0.02, h - 0.92},
+              0.03,
+              "gray"
+            ),
         do: part
       )
   end
