@@ -1915,6 +1915,43 @@ defmodule DIY.Catalog do
   @doc "The kinds that can go in a room (`fits?/2`)."
   def kinds_for_room(room), do: Enum.filter(@kinds, &fits?(&1, room))
 
+  # The kinds that are usual in a room of a house, for a part of the name of
+  # the room (`usual/1`). The first part that the name has gives the kinds.
+  @usual [
+    {"kitchen",
+     ~w(fridge range microwave dishwasher freezer pantry dining_table water_dispenser lights)},
+    {"laundry", ~w(washer dryer washer_dryer water_heater dehumidifier lights)},
+    {"bath", ~w(bathtub shower lights space_heater dehumidifier)},
+    {"bed", ~w(lights ceiling_fan tv computer cpap mini_split space_heater)},
+    {"living", ~w(tv lights ceiling_fan fireplace always_on computer mini_split)},
+    {"family", ~w(tv lights ceiling_fan fireplace always_on computer mini_split)},
+    {"game", ~w(tv computer lights ceiling_fan mini_split)},
+    {"office", ~w(computer lights always_on mini_split space_heater)},
+    {"dining", ~w(dining_table lights ceiling_fan)},
+    {"garage",
+     ~w(water_heater freezer ev power_station transfer_switch washer dryer dehumidifier lights)},
+    {"attic", ~w(furnace heat_strips dehumidifier)},
+    {"drive", ~w(ev camper_van)},
+    {"yard", ~w(ac smart_meter tree dining_table pool pool_pump pool_heater hot_tub)},
+    {"patio", ~w(dining_table hot_tub tree lights)},
+    {"porch", ~w(dining_table lights ceiling_fan)},
+    {"roof", ~w(solar_panels)}
+  ]
+
+  @doc """
+  The kinds that are usual in a room, in their order: from the name of the
+  room (for example "Kitchen"). They are kinds that can go in the room. A
+  room with a different name has none.
+  """
+  def usual(room) do
+    name = String.downcase(room.name)
+
+    types =
+      Enum.find_value(@usual, [], fn {part, types} -> String.contains?(name, part) && types end)
+
+    for type <- types, kind = Enum.find(@kinds, &(&1.type == type)), fits?(kind, room), do: kind
+  end
+
   # More words for the search of the kinds (`search/2`): the words that a
   # person can type for a kind with a different name.
   @words %{

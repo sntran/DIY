@@ -327,7 +327,13 @@ The tests:
 
 The first screen has two doors: "My house" and "A house I'm planning".
 Then the user gives the ZIP code, and picks a preset: "a house like mine"
-by size, age, floors and heat. After a ZIP code that the app does not
+by size, age, floors and heat. The form starts with a medium house of
+1980 to 1999, with one floor and gas heat. A picture of the house from
+the outside is over the form, and it changes at each choice
+(`DIYWeb.Start.preset/1`). So the person sees the house, and changes
+only what is not right. On a small screen, the picture stays at the top
+while the form scrolls. The page keeps only the values that it knows
+(`DIYWeb.Start.picks/1`). After a ZIP code that the app does not
 know, the field keeps the text that the person typed, and the error shows
 under it. The field of the ZIP code in Settings does the same. The front
 of the house shows the bill estimate at once, before the user adds an
@@ -362,9 +368,13 @@ The front of the house helps a person with no skill in power:
   that the kWh of the bill went nowhere, and that the form went away.
   For a house that the person plans, the bill is of another home: it
   gives only the price.
-- With no camper van, a card tells that a van goes in the driveway, and
-  adds one with one tap. With a van, a card has a link to the build of
+- With no meter, a card with a picture of the meter adds the meter with
+  one tap. "Where is the file?" opens the site that gives the file.
+- With no camper van, a card with a picture of a van adds one with one
+  tap, in the driveway. With a van, a card has a link to the build of
   each van.
+- Each card has one or two short sentences. A play test found that long
+  texts on the front stopped the person.
 - The button "See the rooms and the items" opens the page Rooms.
 
 Each page starts at its top (the hook Top). All the pages are one
@@ -1882,7 +1892,10 @@ its turn. A length is in inches.
   layers are pale, and a tap on a zone of a different layer ends it. The
   button "Show all the house" (or "Show all the van") ends it. The tab of
   the layer that shows is pressed (`aria-pressed`): it has a gray fill and
-  a bar under it.
+  a bar under it. A new plan always starts with its own first layer, or
+  with no layer: a patch from the rooms to the van can keep the SVG of the
+  house, and a layer of the house made all the van pale (a play test on a
+  phone found it).
 - A drop. The center of the space of the item on the floor moves with
   the pointer. The item goes to the room that has this center. The script
   tries its own room first, then the rooms of the layer under the pointer,
@@ -2306,10 +2319,10 @@ learns it one time, and then knows each item.
 - The keyboard and the screen reader. The stage is a modal dialog, with
   the tags and the screen in it, after the panel: a screen reader reads
   the title first. The Tab key keeps the focus on the stage. The Escape
-  key, the key Put it back, or a tap next to the panel puts the item
+  key, the key Done, or a tap next to the panel puts the item
   back. Then the focus goes back to where it was, for example the item in
   the list. A screen reader does not see the area next to the panel: it
-  has the key Put it back. The head of the panel stays on its top, and a
+  has the key Done. The head of the panel stays on its top, and a
   scroll padding keeps the control with the focus under it (WCAG
   2.4.11). On a page that is less than 30rem high (a zoom of 400%), the
   head scrolls with the text.
@@ -2341,6 +2354,12 @@ learns it one time, and then knows each item.
   The key "The numbers of the van" brings the van itself to the front. It
   has the panel of an item of the house, with no key to its own page and
   no remove.
+
+  The panel of a van shows its model first. Its ratings and weights are
+  in "The numbers of the van", which opens on a tap. It is open on the
+  page of the van, and when one of its numbers has an error. The sources
+  of the numbers of the model and of its sizes are in "Where the numbers
+  come from", under the plan of the van.
 
 The tests:
 
@@ -5024,6 +5043,10 @@ station on a freezer, or a pool pump on the coping of a pool
   start of a word of a kind: of its name or of its more words
   (`Catalog.words/0`). Capitals have no effect. For example "Tesla" and "wall connector" find the car, and
   "spa" finds the pool and the three items of a pool.
+- With no text, the kinds that are usual in the room come first, from the
+  name of the room (`Catalog.usual/1`). For example, a kitchen has the
+  fridge, the stove and the dishwasher first. "More items" has the other
+  kinds that fit the room. A room with a different name has one list.
 - The list shows the kinds that fit the room and match the text.
 - A kind that matches but does not fit the room shows under "Not for
   this room", with the places where it goes. An example is "Central AC:

@@ -63,6 +63,19 @@ defmodule DIYWeb.HomeLiveTest do
     assert has_element?(view, "#preset-form")
     refute has_element?(view, "#lot")
 
+    # The picture shows a house of the first choices at once. Each choice
+    # changes it. A value that the page does not know changes nothing.
+    assert has_element?(view, "#preset-picture svg.cutaway-outside")
+    assert has_element?(view, "#size-medium[checked]")
+    assert has_element?(view, "#floors-1[checked]")
+    one = view |> element("#preset-picture") |> render()
+    view |> form("#preset-form", %{"preset" => %{"floors" => "3"}}) |> render_change()
+    assert has_element?(view, "#floors-3[checked]")
+    refute view |> element("#preset-picture") |> render() == one
+    render_change(view, "preset_pick", %{"preset" => %{"floors" => "9", "heat" => "coal"}})
+    assert has_element?(view, "#floors-1[checked]")
+    assert view |> element("#preset-picture") |> render() == one
+
     html =
       render_submit(view, "preset", %{"preset" => %{"size" => "medium", "start" => "preset"}})
 
@@ -79,7 +92,7 @@ defmodule DIYWeb.HomeLiveTest do
     assert has_element?(view, "#bill-average")
     assert has_element?(view, "#bill-month")
     assert html =~ "168 plans"
-    assert html =~ "Oncor delivers the power"
+    assert html =~ "Oncor owns the wires"
     assert has_element?(view, "#go-in")
 
     assert %{house: %{size: 1800, year: 2005, floors: 2}, market: %{utility: "Oncor"}} =
@@ -329,7 +342,8 @@ defmodule DIYWeb.HomeLiveTest do
   test "the smart meter turns on the real usage", %{conn: conn} do
     view = open(conn, ~p"/", house())
     html = settle(view)
-    assert html =~ "A next small step: see the real use of your house."
+    assert html =~ "Your real use?"
+    assert has_element?(view, "#real details", "smartmetertexas.com")
     backyard = room(view, "Backyard")
 
     render_click(view, "add_item", %{"room" => backyard.id, "type" => "smart_meter"})
@@ -626,7 +640,7 @@ defmodule DIYWeb.HomeLiveTest do
     view = open(conn, ~p"/", house())
     settle(view)
     driveway = room(view, "Driveway")
-    assert has_element?(view, "#van-card", "It goes in the driveway.")
+    assert has_element?(view, "#van-card", "Plan its build, its weight and its power.")
     view |> element("#add-van") |> render_click()
     van = item(view, "camper_van")
     assert van.room == driveway.id
@@ -642,7 +656,8 @@ defmodule DIYWeb.HomeLiveTest do
     {:ok, build} = Build.delete_room(build, Enum.find(build.rooms, &(&1.name == "Driveway")).id)
     view = open(conn, ~p"/", build)
     settle(view)
-    assert has_element?(view, "#van-card", "It goes in the backyard.")
+    backyard = Enum.find(build.rooms, &(&1.name == "Backyard")).id
+    assert has_element?(view, ~s(#add-van[phx-value-room="#{backyard}"]))
 
     build =
       Enum.reduce(Enum.filter(build.rooms, &(&1.place == :outdoor)), build, fn room, b ->

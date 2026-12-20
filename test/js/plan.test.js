@@ -313,7 +313,7 @@ class El {
 // the kitchen, and three labels. Floor 2 has a bedroom. Then the buttons.
 // With `start`, it is the house: it shows one layer at a time. With no
 // `start`, it is the van: the tab of a layer makes the others pale.
-function setup({storage = new Map(), chosen = true, width = 400, height = 800, withHint = true, start, open} = {}) {
+function setup({storage = new Map(), chosen = true, width = 400, height = 800, withHint = true, start, open, dim} = {}) {
   const els = []
   const add = (attrs, parent) => {
     const el = new El(attrs, parent)
@@ -327,6 +327,7 @@ function setup({storage = new Map(), chosen = true, width = 400, height = 800, w
     viewBox: "0 0 200 400",
     ...(start && {"data-start": start}),
     ...(open && {"data-open": open}),
+    ...(dim && {"data-dim": dim}),
   })
   svg.clientWidth = width
   svg.clientHeight = height
@@ -542,6 +543,11 @@ test("the page starts on its first layer: its house fills the screen, and the ot
   const gone = setup({start: "f3", chosen: false})
   assert.equal(gone.svg.getAttribute("viewBox"), "0.00 0.00 200.00 400.00")
   assert.equal(gone.svg.getAttribute("data-dim"), null)
+  // The van, after the page of the rooms: the SVG keeps the layer of the
+  // house, which the van does not have. No layer stands out: all the
+  // layers of the van show.
+  const van = setup({chosen: false, dim: "attic"})
+  assert.equal(van.svg.getAttribute("data-dim"), null)
 })
 
 test("a drag on an empty place moves the view, and a tap clears the choice", () => {

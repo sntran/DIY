@@ -6,7 +6,7 @@ defmodule DIYWeb.Front do
   use DIYWeb, :html
 
   alias DIY.{Catalog, Estimate, Prices, Van, Zip}
-  alias DIYWeb.{Format, Outside}
+  alias DIYWeb.{Format, Icon, Outside}
 
   attr :build, :map, required: true
   attr :estimate, :map, required: true
@@ -478,12 +478,25 @@ defmodule DIYWeb.Front do
             <.link patch={~p"/inside?#{[item: @meter.id]}"} class="link">Open the meter</.link>
           </p>
         <% true -> %>
-          <p class="text-sm">
-            A next small step: see the real use of your house. Your smart meter (outside, on a wall) sends its use to your utility. {meter_site(
-              @build
-            )} Add the meter here, and open the file in it.
-            <.link :if={@room} patch={~p"/inside?#{[add: @room.id]}"} class="link">Add the meter</.link>
-          </p>
+          <div class="flex items-center gap-3">
+            <Icon.item type="smart_meter" class="size-10 shrink-0" />
+            <p class="text-sm grow">
+              <span class="font-semibold">Your real use?</span>
+              Add your smart meter, and open its file.
+            </p>
+            <.link
+              :if={@room}
+              patch={~p"/inside?#{[add: @room.id]}"}
+              id="add-meter"
+              class="btn btn-sm shrink-0"
+            >
+              Add the meter
+            </.link>
+          </div>
+          <details class="text-xs">
+            <summary class="cursor-pointer opacity-70">Where is the file?</summary>
+            <p class="pt-1">{meter_site(@build)}</p>
+          </details>
       <% end %>
     </div>
     """
@@ -514,21 +527,23 @@ defmodule DIYWeb.Front do
         {if length(@vans) > 1, do: "Van #{i}: "}{model_name(van)}
       </.link>
     </div>
-    <div :if={@room && @none} id="van-card" class="card card-border bg-base-100 p-4 space-y-2">
-      <p class="text-sm">
-        <span class="font-semibold">A camper van?</span>
-        It goes in the {String.downcase(@room.name)}. The app then plans its weight, its power and its trips off the grid.
-      </p>
-      <button
-        type="button"
-        id="add-van"
-        phx-click="add_item"
-        phx-value-room={@room.id}
-        phx-value-type="camper_van"
-        class="btn btn-sm"
-      >
-        <.icon name="hero-truck" class="size-4" /> Add a camper van
-      </button>
+    <div :if={@room && @none} id="van-card" class="card card-border bg-base-100 p-4">
+      <div class="flex items-center gap-3">
+        <Icon.item type="camper_van" class="size-10 shrink-0" />
+        <p class="text-sm grow">
+          <span class="font-semibold">A camper van?</span> Plan its build, its weight and its power.
+        </p>
+        <button
+          type="button"
+          id="add-van"
+          phx-click="add_item"
+          phx-value-room={@room.id}
+          phx-value-type="camper_van"
+          class="btn btn-sm shrink-0"
+        >
+          Add a van
+        </button>
+      </div>
     </div>
     """
   end
@@ -539,11 +554,11 @@ defmodule DIYWeb.Front do
   # The site that gives the file of the meter: Smart Meter Texas in an area
   # with retail choice, else the site of the utility.
   defp meter_site(%{market: %{choice: true}}),
-    do: "The site smartmetertexas.com gives the file of this use."
+    do: "The meter is outside, on a wall. The site smartmetertexas.com gives its file."
 
   defp meter_site(_build),
     do:
-      "The site of your utility gives the file of this use (\"Green Button\" or \"Download My Data\")."
+      "The meter is outside, on a wall. The site of your utility gives its file (\"Green Button\" or \"Download My Data\")."
 
   @doc """
   The kWh of an average month from the meter: one year divided by 12, or
@@ -568,8 +583,8 @@ defmodule DIYWeb.Front do
       <%= cond do %>
         <% @build.market && @build.market.choice -> %>
           <p>
-            Your area has retail choice: you choose the company that sells your power (a retail plan), and {@build.market.utility ||
-              "a utility"} delivers the power on its wires. The delivery charges are the charges of the utility for its wires. Power to Choose (powertochoose.org) is the site of Texas for the plans.
+            Your area has retail choice: you choose the company that sells your power. {@build.market.utility ||
+              "A utility"} owns the wires.
           </p>
         <% @build.market -> %>
           <p>

@@ -7,7 +7,7 @@ defmodule DIYWeb.Start do
   use DIYWeb, :html
 
   alias DIY.{Build, House}
-  alias DIYWeb.Scene
+  alias DIYWeb.{Outside, Scene}
 
   @doc "The two doors of the first screen, and the links of the languages."
   attr :locale, :string, default: "en", doc: "the language of the page"
@@ -127,13 +127,37 @@ defmodule DIYWeb.Start do
     """
   end
 
+  # The first choices of the form of the preset: the picture shows a house
+  # at once, and the person changes only what is not right.
+  @first %{"size" => "medium", "age" => "1980s_1990s", "floors" => "1", "heat" => "gas"}
+
+  @doc """
+  The choices of the form of the preset that the page knows: a size, an
+  age, a number of floors and a heat. The page ignores each other value.
+  """
+  def picks(preset) do
+    known = %{
+      "size" => for({key, _, _} <- House.sizes(), do: to_string(key)),
+      "age" => for({key, _, _} <- House.ages(), do: to_string(key)),
+      "floors" => ~w(1 2 3),
+      "heat" => for({key, _, _} <- House.heats(), do: to_string(key))
+    }
+
+    for {field, values} <- known, (value = preset[field]) in values, into: %{}, do: {field, value}
+  end
+
   @doc """
   The preset of the house: "a house like mine" for my house, or the lot and
-  a preset (or nothing) for a house I'm planning.
+  a preset (or nothing) for a house I'm planning. The picture of the house
+  changes with each choice.
   """
   attr :build, Build, required: true
+  attr :picks, :map, default: %{}, doc: "the choices of the person (`picks/1`)"
 
   def preset(assigns) do
+    picks = Map.merge(@first, assigns.picks)
+    assigns = assign(assigns, picks: picks, view: preview(assigns.build, picks))
+
     ~H"""
     <section class="space-y-4">
       <p class="text-sm opacity-70">{gettext("Step 2 of 2")}</p>
@@ -151,7 +175,17 @@ defmodule DIYWeb.Start do
         </p>
       <% end %>
 
-      <form id="preset-form" phx-submit="preset" class="space-y-5">
+      <div
+        id="preset-picture"
+        class="sticky top-0 z-10 -mx-4 px-4 py-2 bg-base-100"
+        aria-hidden="true"
+      >
+        <div class="overflow-hidden rounded-box h-[28dvh] min-h-36 [&>svg]:h-full">
+          <Outside.house view={@view} />
+        </div>
+      </div>
+
+      <form id="preset-form" phx-change="preset_pick" phx-submit="preset" class="space-y-5">
         <div :if={@build.door == "planning"}>
           <label for="lot" class="font-semibold">
             {gettext("The size of the lot (square feet)")}
@@ -180,6 +214,7 @@ defmodule DIYWeb.Start do
                 type="radio"
                 name="preset[size]"
                 value={key}
+                checked={to_string(key) == @picks["size"]}
                 class="sr-only"
                 required
               />
@@ -204,6 +239,7 @@ defmodule DIYWeb.Start do
                 type="radio"
                 name="preset[age]"
                 value={key}
+                checked={to_string(key) == @picks["age"]}
                 class="sr-only"
                 required
               />
@@ -225,6 +261,7 @@ defmodule DIYWeb.Start do
                 type="radio"
                 name="preset[floors]"
                 value={floors}
+                checked={to_string(floors) == @picks["floors"]}
                 class="sr-only"
                 required
               />
@@ -247,6 +284,7 @@ defmodule DIYWeb.Start do
                   type="radio"
                   name="preset[heat]"
                   value={key}
+                  checked={to_string(key) == @picks["heat"]}
                   class="radio radio-sm"
                   required
                 />
@@ -283,5 +321,17 @@ defmodule DIYWeb.Start do
       </form>
     </section>
     """
+  end
+
+  # The picture of the house of the choices: the rooms and the typical
+  # items of the preset, from the outside. The build of the page does not
+  # change.
+  defp preview(build, picks) do
+    size = House.sizes() |> Enum.find(&(to_string(elem(&1, 0)) == picks["size"])) |> elem(2)
+    year = House.ages() |> Enum.find(&(to_string(elem(&1, 0)) == picks["age"])) |> elem(2)
+    floors = String.to_integer(picks["floors"])
+    house = %{size: size, year: year, floors: floors, heat: picks["heat"], lot: nil}
+    {house, rooms, items} = House.preset(house)
+    build |> Build.put_house(house, rooms, items) |> Outside.view()
   end
 end

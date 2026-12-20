@@ -59,6 +59,12 @@ defmodule DIYWeb.VanLiveTest do
     [van] = DIY.Van.vans(build(view))
     assert_patch(view, ~p"/inside?item=#{van.id}")
 
+    # The model comes first. The numbers of the van show on a tap, or with
+    # an error.
+    assert has_element?(view, "#van-numbers-more:not([open]) summary", "The numbers of the van")
+    render_change(view, "item", %{"item_id" => van.id, "item" => %{"gvwr" => "x"}})
+    assert has_element?(view, "#van-numbers-more[open]")
+
     # A van is a part of the house: the bar has no part Van. The sheet of
     # the van opens it, and the part Rooms stays the current part.
     refute has_element?(view, "#{@bar} a", "Van")
@@ -307,7 +313,9 @@ defmodule DIYWeb.VanLiveTest do
   test "the numbers of another van, and the source of the numbers of a model", %{conn: conn} do
     {build, van} = with_van()
     view = open(conn, ~p"/van?#{[id: van, item: van]}", build)
-    assert has_element?(view, "#van-source", "Autopadre")
+    assert has_element?(view, "#van-sources #van-source", "Autopadre")
+    # The key "The numbers of the van" of the page opens them at once.
+    assert has_element?(view, "#van-numbers-more[open]")
     assert has_element?(view, "#item-stage", "typical of the model")
 
     view

@@ -11,7 +11,7 @@ msgstr ""
 "Language: es\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: lib/diy_web/components/start.ex:186
+#: lib/diy_web/components/start.ex:221
 #, elixir-autogen, elixir-format
 msgid "%{size} · %{area} sq ft"
 msgstr "%{size} · %{area} pies²"
@@ -41,7 +41,7 @@ msgstr "Un calefactor a gas, un calentador de agua a gas y una estufa a gas."
 msgid "A house I'm planning"
 msgstr "Una casa que planeo"
 
-#: lib/diy_web/components/start.ex:148
+#: lib/diy_web/components/start.ex:172
 #, elixir-autogen, elixir-format
 msgid "A house like mine"
 msgstr "Una casa como la mía"
@@ -91,7 +91,7 @@ msgstr "Haga un modelo de su casa. Vea su factura de luz al momento, y luego vea
 msgid "Change"
 msgstr "Cambiar"
 
-#: lib/diy_web/components/start.ex:150
+#: lib/diy_web/components/start.ex:174
 #, elixir-autogen, elixir-format
 msgid "Choose the house that is most like yours. You can change each number later."
 msgstr "Elija la casa más parecida a la suya. Puede cambiar cada número después."
@@ -107,7 +107,7 @@ msgid "Find your next small step"
 msgstr "Encuentre su próximo pequeño paso"
 
 #: lib/diy_web/components/settings.ex:179
-#: lib/diy_web/components/start.ex:216
+#: lib/diy_web/components/start.ex:252
 #, elixir-autogen, elixir-format
 msgid "Floors"
 msgstr "Pisos"
@@ -122,13 +122,13 @@ msgstr "Desde (hora)"
 msgid "Gas"
 msgstr "Gas"
 
-#: lib/diy_web/components/start.ex:143
+#: lib/diy_web/components/start.ex:167
 #, elixir-autogen, elixir-format
 msgid "Give the size of the lot, if you know it. Then start from a house like the one that you plan, or from nothing."
 msgstr "Indique el tamaño del terreno, si lo sabe. Luego empiece con una casa como la que planea, o desde cero."
 
 #: lib/diy_web/components/settings.ex:187
-#: lib/diy_web/components/start.ex:237
+#: lib/diy_web/components/start.ex:274
 #, elixir-autogen, elixir-format
 msgid "Heat"
 msgstr "Calefacción"
@@ -219,7 +219,7 @@ msgstr "Aún no se guardó"
 msgid "Now: %{price} for each kWh, %{source}."
 msgstr "Ahora: %{price} por kWh, %{source}."
 
-#: lib/diy_web/components/start.ex:167
+#: lib/diy_web/components/start.ex:201
 #, elixir-autogen, elixir-format
 msgid "One acre is 43,560 square feet."
 msgstr "Un acre tiene 43,560 pies cuadrados."
@@ -275,7 +275,7 @@ msgstr "Guardar la casa"
 msgid "Saved on this device"
 msgstr "Guardado en este dispositivo"
 
-#: lib/diy_web/components/start.ex:270
+#: lib/diy_web/components/start.ex:308
 #, elixir-autogen, elixir-format
 msgid "See my house"
 msgstr "Ver mi casa"
@@ -302,12 +302,12 @@ msgstr "Pequeña"
 msgid "Start again"
 msgstr "Empezar de nuevo"
 
-#: lib/diy_web/components/start.ex:269
+#: lib/diy_web/components/start.ex:307
 #, elixir-autogen, elixir-format
 msgid "Start from a house like this"
 msgstr "Empezar con una casa así"
 
-#: lib/diy_web/components/start.ex:280
+#: lib/diy_web/components/start.ex:318
 #, elixir-autogen, elixir-format
 msgid "Start from nothing"
 msgstr "Empezar desde cero"
@@ -317,7 +317,7 @@ msgstr "Empezar desde cero"
 msgid "Step 1 of 2"
 msgstr "Paso 1 de 2"
 
-#: lib/diy_web/components/start.ex:139
+#: lib/diy_web/components/start.ex:163
 #, elixir-autogen, elixir-format
 msgid "Step 2 of 2"
 msgstr "Paso 2 de 2"
@@ -342,7 +342,7 @@ msgstr "La calefacción aquí es solo para la casa de ejemplo. Los aparatos de l
 msgid "The house"
 msgstr "La casa"
 
-#: lib/diy_web/components/start.ex:141
+#: lib/diy_web/components/start.ex:165
 #, elixir-autogen, elixir-format
 msgid "The lot and the house"
 msgstr "El terreno y la casa"
@@ -362,17 +362,17 @@ msgstr "El lugar"
 msgid "The price of power"
 msgstr "El precio de la electricidad"
 
-#: lib/diy_web/components/start.ex:171
+#: lib/diy_web/components/start.ex:205
 #, elixir-autogen, elixir-format
 msgid "The size of the house"
 msgstr "El tamaño de la casa"
 
-#: lib/diy_web/components/start.ex:157
+#: lib/diy_web/components/start.ex:191
 #, elixir-autogen, elixir-format
 msgid "The size of the lot (square feet)"
 msgstr "El tamaño del terreno (pies cuadrados)"
 
-#: lib/diy_web/components/start.ex:195
+#: lib/diy_web/components/start.ex:230
 #, elixir-autogen, elixir-format
 msgid "The year that the house was built"
 msgstr "El año en que se construyó la casa"
@@ -459,37 +459,37 @@ msgstr "el precio que usted indicó"
 msgid "A different tab changed this build. This page shows that build now."
 msgstr "Otra pestaña cambió este modelo. Esta página muestra ese modelo ahora."
 
-#: lib/diy_web/live/home_live.ex:1407
+#: lib/diy_web/live/home_live.ex:1413
 #, elixir-autogen, elixir-format
 msgid "A room or a zone cannot go over a different one."
 msgstr "Un cuarto o una zona no puede quedar encima de otro."
 
-#: lib/diy_web/live/home_live.ex:1405
+#: lib/diy_web/live/home_live.ex:1411
 #, elixir-autogen, elixir-format
 msgid "A wall of a room is from 2 to 200 feet long, and a room stays near the house."
 msgstr "Una pared de un cuarto mide de 2 a 200 pies, y un cuarto queda cerca de la casa."
 
-#: lib/diy_web/live/home_live.ex:1410
+#: lib/diy_web/live/home_live.ex:1416
 #, elixir-autogen, elixir-format
 msgid "A zone stays in the van."
 msgstr "Una zona se queda en la camioneta."
 
-#: lib/diy_web/live/home_live.ex:1546
+#: lib/diy_web/live/home_live.ex:1552
 #, elixir-autogen, elixir-format
 msgid "Choose a floor of the house."
 msgstr "Elija un piso de la casa."
 
-#: lib/diy_web/live/home_live.ex:1548
+#: lib/diy_web/live/home_live.ex:1554
 #, elixir-autogen, elixir-format
 msgid "Choose a house first."
 msgstr "Primero elija una casa."
 
-#: lib/diy_web/live/home_live.ex:1547
+#: lib/diy_web/live/home_live.ex:1553
 #, elixir-autogen, elixir-format
 msgid "Choose a place: inside, outside or the roof."
 msgstr "Elija un lugar: adentro, afuera o el techo."
 
-#: lib/diy_web/live/home_live.ex:1543
+#: lib/diy_web/live/home_live.ex:1549
 #, elixir-autogen, elixir-format
 msgid "Choose how you use the batteries."
 msgstr "Elija cómo usa las baterías."
@@ -504,32 +504,32 @@ msgstr "Elija uno de cada uno: el tamaño, la edad, los pisos y la calefacción.
 msgid "Close"
 msgstr "Cerrar"
 
-#: lib/diy_web/live/home_live.ex:1542
+#: lib/diy_web/live/home_live.ex:1548
 #, elixir-autogen, elixir-format
 msgid "Give a part from 0 to 100%."
 msgstr "Indique una parte de 0 a 100%."
 
-#: lib/diy_web/live/home_live.ex:1538
+#: lib/diy_web/live/home_live.ex:1544
 #, elixir-autogen, elixir-format
 msgid "Give an hour from 0 to 23."
 msgstr "Indique una hora de 0 a 23."
 
-#: lib/diy_web/live/home_live.ex:1349
+#: lib/diy_web/live/home_live.ex:1355
 #, elixir-autogen, elixir-format
 msgid "Give each number of the plan in the limits: dollars, cents or kWh."
 msgstr "Indique cada número del plan dentro de los límites: dólares, centavos o kWh."
 
-#: lib/diy_web/live/home_live.ex:1012
+#: lib/diy_web/live/home_live.ex:1018
 #, elixir-autogen, elixir-format
 msgid "Give numbers in the limits of each field."
 msgstr "Indique números dentro de los límites de cada campo."
 
-#: lib/diy_web/live/home_live.ex:1343
+#: lib/diy_web/live/home_live.ex:1349
 #, elixir-autogen, elixir-format
 msgid "Give the delivery charges of your utility: its EFL gives them."
 msgstr "Indique los cargos de distribución de su compañía de luz: su EFL los da."
 
-#: lib/diy_web/live/home_live.ex:1346
+#: lib/diy_web/live/home_live.ex:1352
 #, elixir-autogen, elixir-format
 msgid "Give the kWh of the minimum usage fee: the fee is for a month under that kWh."
 msgstr "Indique los kWh del cargo por uso mínimo: el cargo es para un mes por debajo de esos kWh."
@@ -539,67 +539,67 @@ msgstr "Indique los kWh del cargo por uso mínimo: el cargo es para un mes por d
 msgid "Give the lot in square feet, from 100 to 100,000,000, or leave it empty."
 msgstr "Indique el terreno en pies cuadrados, de 100 a 100,000,000, o déjelo vacío."
 
-#: lib/diy_web/live/home_live.ex:1340
+#: lib/diy_web/live/home_live.ex:1346
 #, elixir-autogen, elixir-format
 msgid "Give the plan a name."
 msgstr "Dele un nombre al plan."
 
-#: lib/diy_web/live/home_live.ex:1535
+#: lib/diy_web/live/home_live.ex:1541
 #, elixir-autogen, elixir-format
 msgid "Give the price at night in cents, from 0 to 200, or leave it empty."
 msgstr "Indique el precio de noche en centavos, de 0 a 200, o déjelo vacío."
 
-#: lib/diy_web/live/home_live.ex:926
+#: lib/diy_web/live/home_live.ex:932
 #, elixir-autogen, elixir-format
 msgid "Give the price in cents for one kWh, for example 14.5."
 msgstr "Indique el precio en centavos por un kWh, por ejemplo 14.5."
 
-#: lib/diy_web/live/home_live.ex:1541
+#: lib/diy_web/live/home_live.ex:1547
 #, elixir-autogen, elixir-format
 msgid "Give the price in cents, from 0 to 200."
 msgstr "Indique el precio en centavos, de 0 a 200."
 
-#: lib/diy_web/live/home_live.ex:1545
+#: lib/diy_web/live/home_live.ex:1551
 #, elixir-autogen, elixir-format
 msgid "Give the room a name."
 msgstr "Dele un nombre al cuarto."
 
-#: lib/diy_web/live/home_live.ex:988
+#: lib/diy_web/live/home_live.ex:994
 #, elixir-autogen, elixir-format
 msgid "Give the total of the bill in dollars and its kWh, for example 150 and 1,100."
 msgstr "Indique el total de la factura en dólares y sus kWh, por ejemplo 150 y 1,100."
 
-#: lib/diy_web/live/home_live.ex:1008
+#: lib/diy_web/live/home_live.ex:1014
 #, elixir-autogen, elixir-format
 msgid "Remove the rooms of the top floor first."
 msgstr "Primero borre los cuartos del piso de arriba."
 
-#: lib/diy_web/live/home_live.ex:1310
+#: lib/diy_web/live/home_live.ex:1316
 #, elixir-autogen, elixir-format
 msgid "The app cannot keep this plan. A number of the plan is not in the range that the app accepts."
 msgstr "La app no puede guardar este plan. Un número del plan no está en el rango que la app acepta."
 
-#: lib/diy_web/live/home_live.ex:1108
+#: lib/diy_web/live/home_live.ex:1114
 #, elixir-autogen, elixir-format
 msgid "The app cannot read the text of this file."
 msgstr "La app no puede leer el texto de este archivo."
 
-#: lib/diy_web/live/home_live.ex:542
+#: lib/diy_web/live/home_live.ex:548
 #, elixir-autogen, elixir-format
 msgid "The app cannot read the usage of this file."
 msgstr "La app no puede leer el consumo de este archivo."
 
-#: lib/diy_web/live/home_live.ex:1102
+#: lib/diy_web/live/home_live.ex:1108
 #, elixir-autogen, elixir-format
 msgid "The app cannot read this EFL: it has no average prices."
 msgstr "La app no puede leer esta EFL: no tiene precios promedio."
 
-#: lib/diy_web/live/home_live.ex:1117
+#: lib/diy_web/live/home_live.ex:1123
 #, elixir-autogen, elixir-format
 msgid "The app cannot read this file. Open the PDF of an EFL."
 msgstr "La app no puede leer este archivo. Abra el PDF de una EFL."
 
-#: lib/diy_web/live/home_live.ex:967
+#: lib/diy_web/live/home_live.ex:973
 #, elixir-autogen, elixir-format
 msgid "The app now uses the price of your bill: %{price} for each kWh."
 msgstr "La app ahora usa el precio de su factura: %{price} por cada kWh."
@@ -614,12 +614,12 @@ msgstr "El modelo es demasiado grande para este dispositivo. Borre algunos apara
 msgid "The build on this device comes from a newer version of the app. Load the page again."
 msgstr "El modelo de este dispositivo viene de una versión más nueva de la app. Cargue la página de nuevo."
 
-#: lib/diy_web/live/home_live.ex:1496
+#: lib/diy_web/live/home_live.ex:1502
 #, elixir-autogen, elixir-format
 msgid "The file is not a build of this app."
 msgstr "El archivo no es un modelo de esta app."
 
-#: lib/diy_web/live/home_live.ex:1540
+#: lib/diy_web/live/home_live.ex:1546
 #, elixir-autogen, elixir-format
 msgid "The night must start and end at different hours."
 msgstr "La noche debe empezar y terminar a horas diferentes."
@@ -629,56 +629,56 @@ msgstr "La noche debe empezar y terminar a horas diferentes."
 msgid "The page cannot read the build on this device. It starts a new build, and keeps a copy of the old one."
 msgstr "La página no puede leer el modelo de este dispositivo. Empieza un modelo nuevo y guarda una copia del anterior."
 
-#: lib/diy_web/live/home_live.ex:565
+#: lib/diy_web/live/home_live.ex:571
 #, elixir-autogen, elixir-format
 msgid "The page has 1 month of your usage from Home Assistant."
 msgid_plural "The page has %{count} months of your usage from Home Assistant."
 msgstr[0] "La página tiene 1 mes de su consumo de Home Assistant."
 msgstr[1] "La página tiene %{count} meses de su consumo de Home Assistant."
 
-#: lib/diy_web/live/home_live.ex:533
+#: lib/diy_web/live/home_live.ex:539
 #, elixir-autogen, elixir-format
 msgid "The page has 1 month of your usage. The file stayed on this device."
 msgid_plural "The page has %{count} months of your usage. The file stayed on this device."
 msgstr[0] "La página tiene 1 mes de su consumo. El archivo se quedó en este dispositivo."
 msgstr[1] "La página tiene %{count} meses de su consumo. El archivo se quedó en este dispositivo."
 
-#: lib/diy_web/live/home_live.ex:2012
+#: lib/diy_web/live/home_live.ex:2018
 #, elixir-autogen, elixir-format
 msgid "The page reads your build from this device."
 msgstr "La página lee su modelo de este dispositivo."
 
-#: lib/diy_web/live/home_live.ex:1493
+#: lib/diy_web/live/home_live.ex:1499
 #, elixir-autogen, elixir-format
 msgid "The page shows the build of the file now."
 msgstr "La página muestra ahora el modelo del archivo."
 
-#: lib/diy_web/live/home_live.ex:1037
+#: lib/diy_web/live/home_live.ex:1043
 #, elixir-autogen, elixir-format
 msgid "The planned items are part of your house now."
 msgstr "Los aparatos planeados ahora son parte de su casa."
 
-#: lib/diy_web/live/home_live.ex:665
+#: lib/diy_web/live/home_live.ex:671
 #, elixir-autogen, elixir-format
 msgid "The power station is at home now."
 msgstr "La estación de energía está en casa ahora."
 
-#: lib/diy_web/live/home_live.ex:1299
+#: lib/diy_web/live/home_live.ex:1305
 #, elixir-autogen, elixir-format
 msgid "The worksheet has %{plan} now."
 msgstr "La hoja de trabajo tiene %{plan} ahora."
 
-#: lib/diy_web/live/home_live.ex:1303
+#: lib/diy_web/live/home_live.ex:1309
 #, elixir-autogen, elixir-format
 msgid "The worksheet has 10 plans. Remove a plan first."
 msgstr "La hoja de trabajo tiene 10 planes. Primero borre un plan."
 
-#: lib/diy_web/live/home_live.ex:976
+#: lib/diy_web/live/home_live.ex:982
 #, elixir-autogen, elixir-format
 msgid "These numbers give %{price} for each kWh. Check the total and the kWh of the bill."
 msgstr "Estos números dan %{price} por cada kWh. Revise el total y los kWh de la factura."
 
-#: lib/diy_web/live/home_live.ex:1997
+#: lib/diy_web/live/home_live.ex:2003
 #, elixir-autogen, elixir-format
 msgid "This app needs JavaScript. Turn on JavaScript in the browser."
 msgstr "Esta app necesita JavaScript. Active JavaScript en el navegador."
@@ -688,12 +688,12 @@ msgstr "Esta app necesita JavaScript. Active JavaScript en el navegador."
 msgid "This device did not save the build: %{error}"
 msgstr "Este dispositivo no guardó el modelo: %{error}"
 
-#: lib/diy_web/live/home_live.ex:1408
+#: lib/diy_web/live/home_live.ex:1414
 #, elixir-autogen, elixir-format
 msgid "This item cannot go in that room."
 msgstr "Este aparato no puede ir en ese cuarto."
 
-#: lib/diy_web/live/home_live.ex:1417
+#: lib/diy_web/live/home_live.ex:1423
 #, elixir-autogen, elixir-format
 msgid "This item or this room is not on the plan now."
 msgstr "Este aparato o este cuarto ya no está en el plano."
@@ -938,7 +938,7 @@ msgstr "El enlace no está completo o es de otra versión de la aplicación. Pid
 msgid "The link shows your house and its numbers to a different person. The link carries the house: the app keeps no copy of it."
 msgstr "El enlace muestra su casa y sus números a otra persona. El enlace lleva la casa: la aplicación no guarda ninguna copia."
 
-#: lib/diy_web/live/home_live.ex:1245
+#: lib/diy_web/live/home_live.ex:1251
 #, elixir-autogen, elixir-format
 msgid "This house is your house now. Change it to your own house."
 msgstr "Esta casa es su casa ahora. Cámbiela para que sea como su casa."
@@ -1109,32 +1109,32 @@ msgstr "El enlace muestra su casa y sus números a otra persona."
 msgid "The app cannot open short links now. Try again later."
 msgstr "La aplicación no puede abrir enlaces cortos ahora. Inténtelo de nuevo más tarde."
 
-#: lib/diy_web/live/home_live.ex:1329
+#: lib/diy_web/live/home_live.ex:1335
 #, elixir-autogen, elixir-format
 msgid "The worksheet has 10 plans. Some plans of the link are not in it. Remove a plan first."
 msgstr "La hoja de trabajo tiene 10 planes. Algunos planes del enlace no están en ella. Primero borre un plan."
 
-#: lib/diy_web/live/home_live.ex:1325
+#: lib/diy_web/live/home_live.ex:1331
 #, elixir-autogen, elixir-format
 msgid "The worksheet has the plans of the link now."
 msgstr "La hoja de trabajo tiene los planes del enlace ahora."
 
-#: lib/diy_web/live/home_live.ex:1324
+#: lib/diy_web/live/home_live.ex:1330
 #, elixir-autogen, elixir-format
 msgid "The worksheet has these plans already."
 msgstr "La hoja de trabajo ya tiene estos planes."
 
-#: lib/diy_web/live/home_live.ex:1266
+#: lib/diy_web/live/home_live.ex:1272
 #, elixir-autogen, elixir-format
 msgid "These plans are for Texas, in an area with retail choice. The house on this device is not in such an area."
 msgstr "Estos planes son para Texas, en un área con elección de proveedor. La casa de este dispositivo no está en un área así."
 
-#: lib/diy_web/live/home_live.ex:1413
+#: lib/diy_web/live/home_live.ex:1419
 #, elixir-autogen, elixir-format
 msgid "The cab, the engine bay and the roof of the van stay where they are."
 msgstr "La cabina, el compartimento del motor y el techo de la camioneta se quedan donde están."
 
-#: lib/diy_web/live/home_live.ex:1409
+#: lib/diy_web/live/home_live.ex:1415
 #, elixir-autogen, elixir-format
 msgid "An item cannot stand in front of a door."
 msgstr "Un objeto no puede quedar delante de una puerta."

@@ -5,7 +5,7 @@
 // item of the plan. Then it moves the model to its place on the stage. It
 // shows the frames one after the other while the model moves. So the item
 // comes out of the house and turns to the person. A close does the same in
-// the other direction, and then closes the stage. The key Put it back, the
+// the other direction, and then closes the stage. The key Done, the
 // Escape key, and a tap next to the panel close the stage.
 //
 // The panel of the item is next to the model on a wide page, and under it
