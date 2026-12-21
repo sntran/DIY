@@ -679,7 +679,10 @@ defmodule DIYWeb.MakerLinkLiveTest do
         "battery" => 44,
         "input" => 401,
         "output" => 354,
-        "solar" => 401
+        "solar" => 401,
+        "ac_out" => 354,
+        "volts" => 51.23,
+        "dc_out" => "x"
       },
       fields
     )
@@ -922,6 +925,12 @@ defmodule DIYWeb.MakerLinkLiveTest do
     assert has_element?(view, "#hub-battery", "44%")
     assert has_element?(view, "#hub-input", "401 W")
     assert has_element?(view, "#hub-output", "354 W")
+    # The other numbers of the hub: each input and output, and the voltage.
+    assert has_element?(view, "#hub-solar", "401 W")
+    assert has_element?(view, "#hub-ac_out", "354 W")
+    assert has_element?(view, "#hub-volts", "51.2 V")
+    refute has_element?(view, "#hub-grid")
+    refute has_element?(view, "#hub-dc_out")
     # A station that tells no switch: the rows have no switch.
     refute has_element?(view, "#hub-switch-ac")
     refute has_element?(view, "#hub-charge")
@@ -982,6 +991,12 @@ defmodule DIYWeb.MakerLinkLiveTest do
       assert has_element?(view, "#hub-ac-state", text)
     end
 
+    # The touch screen of the station: its Menu, then the screen Input and
+    # Output Settings.
+    assert has_element?(view, "#station-screen[data-page=home]")
+    view |> element("#screen-menu") |> render_click()
+    assert has_element?(view, "#station-screen[data-page=menu]")
+    view |> element("#screen-menu-io") |> render_click()
     # The screen Input and Output Settings: page 1 of 2, as on the station.
     assert has_element?(view, "#hub-io-page", "1/2")
     assert has_element?(view, "#hub-io-up[disabled]")
@@ -989,8 +1004,10 @@ defmodule DIYWeb.MakerLinkLiveTest do
     assert has_element?(view, "#hub-io-charge", "30 %")
     assert has_element?(view, "#hub-io-list", "DC output voltage and power")
     assert has_element?(view, "#hub-io-list", "AC input cutoff power")
-    # In the panel, the screen has no key Back.
-    refute has_element?(view, "#hub-io-back")
+    # On the touch screen, the key Back goes to the Menu. The panel has no
+    # copy of the screen.
+    assert has_element?(view, "#hub-io-back")
+    refute has_element?(view, "#hub-screens")
     view |> element("#hub-io-down") |> render_click()
     assert has_element?(view, "#hub-io-page", "2/2")
     assert has_element?(view, "#hub-io-list", "AC charging reservation")
@@ -1065,11 +1082,118 @@ defmodule DIYWeb.MakerLinkLiveTest do
     assert has_element?(view, "#hub-io-list", "AC Charging Speed")
   end
 
+  test "a home hub: a station with a look of its own has the screens in its panel", %{
+    conn: conn
+  } do
+    build = preset()
+    garage = Enum.find(build.rooms, &(&1.name == "Garage")).id
+    {:ok, build, id} = Build.add_item(build, garage, "power_station")
+    {:ok, build} = Build.update_item(build, id, %{"model" => "pecron_e3800lfp"})
+    view = open(conn, ~p"/inside?#{[item: id]}", build)
+    hub(view, "connected")
+    hub_stations(view, [f5000(%{"ac" => "on", "charge" => 30})])
+    view |> element("#maker-choice-0") |> render_click()
+    # Its model has no touch screen: the screens are in the panel.
+    refute has_element?(view, "#station-screen")
+    refute has_element?(view, "#maker-screen-note")
+    refute has_element?(view, "#item-stage-#{id}[data-screen]")
+    assert has_element?(view, "#hub-screens #hub-io-screen #hub-io-page", "1/2")
+    assert has_element?(view, "#hub-screens #hub-automation-screen")
+  end
+
+  test "a home hub: the touch screen of a station, on its model", %{conn: conn} do
+    {view, id} = station_page(conn)
+    hub(view, "connected")
+    hub_stations(view, [f5000(%{"ac" => "on", "dc" => "off"})])
+    # Before the link, the station has no touch screen.
+    refute has_element?(view, "#station-screen")
+    view |> element("#maker-choice-0") |> render_click()
+
+    # The screen is small on the model: it takes no tap and no focus until
+    # a tap brings it near.
+    assert has_element?(view, "#item-stage-#{id}[data-screen=tap]")
+    assert has_element?(view, "#item-stage-screen-body[inert] #station-screen[data-page=home]")
+    assert has_element?(view, "#item-stage-screen-open[data-zoom-in]")
+    assert has_element?(view, "#item-stage-screen-close[data-zoom-out]", "Whole station")
+    assert has_element?(view, "#maker-screen-note")
+
+    # The first home screen, as on the station.
+    assert has_element?(view, "#screen-battery", "44%")
+    assert has_element?(view, "#screen-volts", "51.2 V")
+    assert has_element?(view, "#screen-solar", "401 W")
+    assert has_element?(view, "#screen-ac_out", "354 W")
+    assert has_element?(view, "#screen-grid", "-")
+    assert has_element?(view, "#screen-dc_out", "-")
+    assert has_element?(view, "#screen-live", "Live")
+    assert has_element?(view, "#screen-pill-ac.is-on")
+    assert has_element?(view, "#screen-pill-dc")
+    refute has_element?(view, "#screen-pill-dc.is-on")
+    # 47 W more in than out: the time until the battery is full.
+    assert has_element?(view, "#screen-time", "Full in about")
+
+    # The second home screen, the Control Center: a switch asks first.
+    view |> element("#screen-control") |> render_click()
+    assert has_element?(view, "#station-screen[data-page=control]")
+
+    assert has_element?(
+             view,
+             ~s(#screen-switch-ac[aria-checked=true][data-confirm="Turn the AC outlets off?"])
+           )
+
+    view |> element("#screen-switch-dc") |> render_click()
+
+    assert_push_event(view, "maker:control", %{
+      maker: "hub",
+      device: "5037CD3A3B91",
+      part: "dc",
+      on: true
+    })
+
+    assert has_element?(view, "#screen-dc-state", "Home hub turns it on.")
+    assert has_element?(view, "#screen-switch-dc[disabled]")
+    view |> element("#screen-home") |> render_click()
+    assert has_element?(view, "#station-screen[data-page=home]")
+
+    # The Menu, and the page of the home hub.
+    view |> element("#screen-menu") |> render_click()
+    view |> element("#screen-menu-hub") |> render_click()
+    assert has_element?(view, "#screen-hub", "Home F5000")
+    assert has_element?(view, "#screen-hub", "Connected")
+    # A page that the screen does not have changes nothing.
+    render_click(view, "station_page", %{"page" => "x"})
+    assert has_element?(view, "#station-screen[data-page=hub]")
+    view |> element("#screen-hub-back") |> render_click()
+    assert has_element?(view, "#station-screen[data-page=menu]")
+    view |> element("#screen-menu-back") |> render_click()
+    assert has_element?(view, "#station-screen[data-page=home]")
+
+    # The last numbers, when the hub cannot reach the station.
+    hub_stations(view, [f5000(%{"online" => false})])
+    assert has_element?(view, "#screen-live", "Last numbers")
+  end
+
+  test "the time until a station is empty or full" do
+    time = &DIYWeb.StationScreen.time_text/2
+    station = %{battery: 50, input: 0, output: 500}
+    assert time.(station, 5.12) == "About 5 h 10 min left"
+    assert time.(%{station | output: 5000}, 5.12) == "About 30 min left"
+    assert time.(%{station | output: 10}, 5.12) == "About 256 h left"
+    assert time.(%{station | input: 1000}, 2.0) == "Full in about 2 h"
+    assert time.(%{station | input: 502}, 2.0) == ""
+    assert time.(%{station | battery: 0}, 2.0) == ""
+    assert time.(%{station | battery: nil}, 2.0) == ""
+    assert time.(station, nil) == ""
+  end
+
   test "a home hub: the screen Automation of a station", %{conn: conn} do
     {view, _id} = station_page(conn)
     hub(view, "connected")
     hub_stations(view, [f5000(%{"ac" => "on", "charge" => 30})])
     view |> element("#maker-choice-0") |> render_click()
+    # The screen Automation is in the Menu of the touch screen.
+    view |> element("#screen-menu") |> render_click()
+    view |> element("#screen-menu-automation") |> render_click()
+    assert has_element?(view, "#station-screen[data-page=automation]")
     assert has_element?(view, "#hub-rules-wait")
     refute has_element?(view, "#hub-rule-new-1")
     # Before the page knows the rules, no rule goes.
