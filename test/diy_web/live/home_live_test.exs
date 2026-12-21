@@ -42,6 +42,19 @@ defmodule DIYWeb.HomeLiveTest do
   # Waits for the weather and the market in the background.
   defp build(view), do: :sys.get_state(view.pid).socket.assigns.build
   defp room(view, name), do: Enum.find(build(view).rooms, &(&1.name == name))
+  # The heat and the fuels that the form of the preset shows.
+  defp shown(view) do
+    for {field, keys} <- [
+          heat: ~w(gas heat_pump electric),
+          water: ~w(gas electric),
+          stove: ~w(gas electric)
+        ],
+        key <- keys,
+        has_element?(view, "##{field}-#{key}[checked]"),
+        into: %{},
+        do: {to_string(field), key}
+  end
+
   defp item(view, type), do: Enum.find(build(view).items, &(&1.type == type))
 
   test "the page waits for the build of the device", %{conn: conn} do
@@ -76,6 +89,40 @@ defmodule DIYWeb.HomeLiveTest do
     assert has_element?(view, "#floors-1[checked]")
     assert view |> element("#preset-picture") |> render() == one
 
+    # The water heater and the stove follow the heat until the person
+    # chooses a fuel for them. Then a change of the heat keeps that fuel.
+    assert has_element?(view, "#water-gas[checked]")
+    assert has_element?(view, "#stove-gas[checked]")
+
+    pick = fn field, value ->
+      render_change(view, "preset_pick", %{
+        "_target" => ["preset", field],
+        "preset" => Map.put(shown(view), field, value)
+      })
+    end
+
+    pick.("heat", "electric")
+    assert has_element?(view, "#water-electric[checked]")
+    assert has_element?(view, "#stove-electric[checked]")
+    pick.("water", "gas")
+    assert has_element?(view, "#water-gas[checked]")
+    pick.("heat", "heat_pump")
+    assert has_element?(view, "#water-gas[checked]")
+    assert has_element?(view, "#stove-electric[checked]")
+    pick.("heat", "gas")
+    assert has_element?(view, "#stove-gas[checked]")
+    pick.("water", "steam")
+    assert has_element?(view, "#water-gas[checked]")
+    pick.("heat", "electric")
+    pick.("stove", "electric")
+    pick.("water", "electric")
+    pick.("heat", "gas")
+    assert has_element?(view, "#water-electric[checked]")
+    assert has_element?(view, "#stove-electric[checked]")
+    assert has_element?(view, "#preset-form", "You can add a fireplace to its room later.")
+    pick.("water", "gas")
+    pick.("stove", "gas")
+
     html =
       render_submit(view, "preset", %{"preset" => %{"size" => "medium", "start" => "preset"}})
 
@@ -97,6 +144,29 @@ defmodule DIYWeb.HomeLiveTest do
 
     assert %{house: %{size: 1800, year: 2005, floors: 2}, market: %{utility: "Oncor"}} =
              build(view)
+  end
+
+  test "my house with electric heat, a gas water heater and an electric stove", %{conn: conn} do
+    view = open(conn)
+    view |> element("#door-my-house") |> render_click()
+    view |> form("#zip-form", %{"zip" => "75070"}) |> render_submit()
+
+    preset = %{"size" => "medium", "age" => "1980s_1990s", "floors" => "2", "heat" => "electric"}
+    html = render_submit(view, "preset", %{"preset" => Map.put(preset, "water", "steam")})
+    assert html =~ "Choose one of each"
+
+    view
+    |> form("#preset-form", %{
+      "preset" => Map.merge(preset, %{"water" => "gas", "stove" => "electric"})
+    })
+    |> render_submit(%{"preset" => %{"start" => "preset"}})
+
+    settle(view)
+    assert item(view, "heat_strips")
+    refute item(view, "furnace")
+    assert item(view, "water_heater").params["fuel"] == "gas"
+    assert item(view, "range").params["fuel"] == "electric"
+    assert build(view).house.heat == "electric"
   end
 
   test "a house that I plan: the lot, a house from nothing, and an AC for the estimate", %{

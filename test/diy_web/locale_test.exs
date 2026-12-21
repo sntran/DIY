@@ -197,8 +197,11 @@ defmodule DIYWeb.LocaleTest do
     assert has_element?(
              view,
              "label[for=heat-heat_pump]",
-             "el aire acondicionado también calienta"
+             "El aire acondicionado también calienta"
            )
+
+    assert has_element?(view, "label[for=water-electric]", "Eléctrico")
+    assert has_element?(view, "#preset-form legend", "Calentador de agua")
 
     vi = put_req_cookie(build_conn(), "diy_language", "vi")
     {:ok, build} = Build.choose_door(Build.new(), "planning")

@@ -133,17 +133,37 @@ defmodule DIYWeb.Start do
 
   @doc """
   The choices of the form of the preset that the page knows: a size, an
-  age, a number of floors and a heat. The page ignores each other value.
+  age, a number of floors, a heat, and the fuel of the water heater and of
+  the stove. The page ignores each other value.
+
+  The fuels follow the heat until the person chooses one: the form sends
+  the fuel that it shows, so the page keeps a fuel only when the person
+  changed it (`target`) or chose it before (`old`).
   """
-  def picks(preset) do
+  def picks(preset, old, target) do
+    fuels = for {key, _} <- House.fuels(), do: key
+
     known = %{
       "size" => for({key, _, _} <- House.sizes(), do: to_string(key)),
       "age" => for({key, _, _} <- House.ages(), do: to_string(key)),
       "floors" => ~w(1 2 3),
-      "heat" => for({key, _, _} <- House.heats(), do: to_string(key))
+      "heat" => for({key, _, _} <- House.heats(), do: to_string(key)),
+      "water" => fuels,
+      "stove" => fuels
     }
 
-    for {field, values} <- known, (value = preset[field]) in values, into: %{}, do: {field, value}
+    for {field, values} <- known,
+        (value = preset[field]) in values,
+        field not in ~w(water stove) or field == target or Map.has_key?(old, field),
+        into: %{},
+        do: {field, value}
+  end
+
+  # The fuels of a choice of the form: the choice of the person, else the
+  # fuel of the heat.
+  defp fuels(picks) do
+    fuel = House.fuel(picks["heat"])
+    picks |> Map.put_new("water", fuel) |> Map.put_new("stove", fuel)
   end
 
   @doc """
@@ -152,10 +172,10 @@ defmodule DIYWeb.Start do
   changes with each choice.
   """
   attr :build, Build, required: true
-  attr :picks, :map, default: %{}, doc: "the choices of the person (`picks/1`)"
+  attr :picks, :map, default: %{}, doc: "the choices of the person (`picks/3`)"
 
   def preset(assigns) do
-    picks = Map.merge(@first, assigns.picks)
+    picks = @first |> Map.merge(assigns.picks) |> fuels()
     assigns = assign(assigns, picks: picks, view: preview(assigns.build, picks))
 
     ~H"""
@@ -295,6 +315,33 @@ defmodule DIYWeb.Start do
           </div>
         </fieldset>
 
+        <div class="grid grid-cols-2 gap-4">
+          <fieldset :for={
+            {field, legend} <- [{"water", gettext("Water heater")}, {"stove", gettext("Stove")}]
+          }>
+            <legend class="font-semibold mb-2">{legend}</legend>
+            <div class="flex flex-wrap gap-2">
+              <label
+                :for={{key, label} <- House.fuels()}
+                for={"#{field}-#{key}"}
+                class="btn btn-outline has-[:checked]:bg-primary has-[:checked]:border-primary has-[:checked]:text-primary-content"
+              >
+                <input
+                  id={"#{field}-#{key}"}
+                  type="radio"
+                  name={"preset[#{field}]"}
+                  value={key}
+                  checked={key == @picks[field]}
+                  class="sr-only"
+                  required
+                />
+                {DIY.Gettext.t(label)}
+              </label>
+            </div>
+          </fieldset>
+        </div>
+        <p class="text-sm opacity-70">{gettext("You can add a fireplace to its room later.")}</p>
+
         <div class="flex flex-wrap gap-2">
           <button
             id="start-preset"
@@ -331,7 +378,7 @@ defmodule DIYWeb.Start do
     year = House.ages() |> Enum.find(&(to_string(elem(&1, 0)) == picks["age"])) |> elem(2)
     floors = String.to_integer(picks["floors"])
     house = %{size: size, year: year, floors: floors, heat: picks["heat"], lot: nil}
-    {house, rooms, items} = House.preset(house)
+    {house, rooms, items} = House.preset(house, %{water: picks["water"], stove: picks["stove"]})
     build |> Build.put_house(house, rooms, items) |> Outside.view()
   end
 end
