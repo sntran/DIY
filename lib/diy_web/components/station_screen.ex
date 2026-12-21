@@ -193,9 +193,7 @@ defmodule DIYWeb.StationScreen do
             aria-labelledby={"screen-#{switch.part}-label"}
             aria-describedby={"screen-#{switch.part}-state"}
             aria-checked={to_string(switch.state == "on")}
-            disabled={
-              switch.state not in ~w(on off) or switch.pending != nil or switch.link == false
-            }
+            disabled={switch.state not in ~w(on off) or switch.pending != nil or switch.link == false}
             data-confirm={StationControls.confirm_text(switch)}
             phx-click="maker_switch"
             phx-value-item={@item}
