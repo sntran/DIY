@@ -28,6 +28,13 @@ sends them. An E3600LFP sends about each 20 minutes. The local link
 The page of the hub shows all the fields that each station sends, under
 "All fields from the station". `diy-hub read` shows them in the terminal.
 
+An F5000LFP can accept the login and then send no data
+([pecron-monitor #129](https://github.com/attractify-logan/pecron-monitor/issues/129),
+[known quirks](https://github.com/attractify-logan/pecron-monitor/blob/main/docs/known-pecron-api-quirks.md)).
+The hub waits 0.5 seconds after the login, asks again after 1 second, and
+then opens a new link. The problem of the station tells what the station
+sent: no answer, empty parts, or parts that its key does not open.
+
 ## How it works
 
 1. DIY sets up the hub. After the pairing, the card "Home hub" in DIY
