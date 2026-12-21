@@ -144,8 +144,8 @@ test("the parts of the browser", () => {
     performance: {now: () => 42},
     requestAnimationFrame: (f) => calls.push(f),
     matchMedia: (query) => ({matches: query === "(prefers-reduced-motion: reduce)"}),
-    document: {documentElement: "root"},
-    getComputedStyle: (el) => ({fontSize: el === "root" ? "20px" : ""}),
+    document: {documentElement: {hasAttribute: (name) => name === "data-restored"}},
+    getComputedStyle: (el) => ({fontSize: el.hasAttribute ? "20px" : ""}),
     setTimeout: (f, ms) => calls.push([f, ms]),
   }
   const parts = browserParts(win)
@@ -155,6 +155,7 @@ test("the parts of the browser", () => {
   assert.deepEqual(calls, ["f", ["g", 900]])
   assert.equal(parts.reduce(), true)
   assert.equal(parts.rem(), 20)
+  assert.equal(parts.restored(), true)
   assert.equal(browserParts({...win, matchMedia: undefined}).reduce(), false)
   assert.equal(browserParts({...win, getComputedStyle: () => ({fontSize: ""})}).rem(), 16)
   assert.equal(pageParts({ownerDocument: {defaultView: win}}).now(), 42)
@@ -273,7 +274,7 @@ const classes = () => {
 // at the bottom), or wide (the panel at the right). A hub has its screen.
 // A station has its touch screen (screen "tap"), with a body and a key to
 // bring it near.
-function page({reduce = false, plan = true, onPlan = true, start = "-5 -10 10 20", top = 0, rem = 16, screen = false} = {}) {
+function page({reduce = false, plan = true, onPlan = true, start = "-5 -10 10 20", top = 0, rem = 16, screen = false, restored = false} = {}) {
   const time = clock()
   const timers = []
   const listeners = new Map()
@@ -370,6 +371,7 @@ function page({reduce = false, plan = true, onPlan = true, start = "-5 -10 10 20
     },
   })}, stageHook(() => ({
     now: time.now, frame: time.frame, reduce: () => reduce, rem: () => rem, wait: (f, ms) => timers.push([f, ms]),
+    restored: () => restored,
   })))
   hook.mounted()
   const press = (key, target = null) => {
@@ -795,4 +797,12 @@ test("a tap on the model does not close the stage, and on a station it brings th
   s.time.tick(ZOOM)
   assert.equal(s.attrs.get("data-zoom"), "true")
   assert.equal(s.focus.at(-1), "screen-key")
+})
+
+test("after a reconnect, the item of the stage is in front at once, with no flight", () => {
+  const p = page({restored: true})
+  p.time.tick(0)
+  assert.equal(p.visible(), 11)
+  assert.equal(p.model.style.transform, transformOf(FRONT))
+  assert.deepEqual(p.js.states, ["placed", "landed"])
 })

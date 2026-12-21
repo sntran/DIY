@@ -204,6 +204,8 @@ export const browserParts = (win) => ({
   wait: (f, ms) => win.setTimeout(f, ms),
   // The size of the font of the page, in px.
   rem: () => Number.parseFloat(win.getComputedStyle(win.document.documentElement).fontSize) || 16,
+  // The page came back after a reconnect (assets/js/top.js).
+  restored: () => win.document.documentElement.hasAttribute("data-restored"),
 })
 
 // The parts of the browser of the page of an element.
@@ -268,7 +270,9 @@ export function stageHook(parts = pageParts) {
         this.state("landed")
         this.el.querySelector(".stage-title")?.focus({preventScroll: true})
       }
-      if (this.parts.reduce()) {
+      // With less motion, or when the page comes back after a reconnect
+      // (the item was already in front), the item is in front at once.
+      if (this.parts.reduce() || this.parts.restored()) {
         this.show(this.frames.length - 1, FRONT)
         return landed()
       }
