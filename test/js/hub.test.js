@@ -108,6 +108,22 @@ test("the cloud of a hub: the answers", async () => {
   abort.abort()
   assert.deepEqual(await cloud.stations(abort.signal), {ok: false, error: "timeout"})
   assert.deepEqual(await cloud.control("5037CD3A3B91", "F5000LFP", "ac", true), {ok: false, error: "failed"})
+
+  // An ask to update the hub, with the write key.
+  calls.length = 0
+  reply = () => new Response(JSON.stringify({asked: true}), {status: 202})
+  assert.deepEqual(await cloud.update(), {ok: true})
+  assert.equal(calls[0][0], `/hub/${HOME_ID}/update`)
+  assert.equal(calls[0][1].method, "POST")
+  assert.equal(calls[0][1].headers.authorization, `Bearer ${WRITE}`)
+  assert.equal(calls[0][1].credentials, "omit")
+  reply = bytes("no", 403)
+  assert.deepEqual(await cloud.update(), {ok: false, error: "token"})
+  reply = bytes("no", 500)
+  assert.deepEqual(await cloud.update(), {ok: false, error: "failed"})
+  reply = () => Promise.reject(new Error("offline"))
+  assert.deepEqual(await cloud.update(), {ok: false, error: "offline"})
+  assert.deepEqual(await cloud.update(abort.signal), {ok: false, error: "timeout"})
 })
 
 // A fake namespace of Durable Objects: one HubRelay for each name.
@@ -152,7 +168,7 @@ test("the relay: a hub sends, a page reads", async () => {
   // Nobody reads: the hub can send less.
   let response = await post(fromHex(SEALED))
   assert.equal(response.status, 200)
-  assert.deepEqual(await response.json(), {watched: false})
+  assert.deepEqual(await response.json(), {watched: false, update: false})
   assert.equal(response.headers.get("cache-control"), "no-store")
 
   // A page reads the last state.
@@ -174,8 +190,23 @@ test("the relay: a hub sends, a page reads", async () => {
 
   // A page read the state a short time ago: the hub sends more.
   response = await post(new Uint8Array([1, 2]))
-  assert.deepEqual(await response.json(), {watched: true})
+  assert.deepEqual(await response.json(), {watched: true, update: false})
   now += WATCH_WINDOW + MIN_GAP
   response = await post(new Uint8Array([1, 3]))
-  assert.deepEqual(await response.json(), {watched: false})
+  assert.deepEqual(await response.json(), {watched: false, update: false})
+
+  // A page asks the hub to update: the next answer to the hub tells it,
+  // one time. The ask needs the write key.
+  const ask = (key = WRITE, method = "POST") =>
+    route(new Request(`${url}/update`, {method, headers: key === null ? {} : {authorization: `Bearer ${key}`}}), env)
+  assert.equal((await ask("other")).status, 403)
+  assert.equal((await ask(null)).status, 403)
+  assert.equal((await ask(WRITE, "GET")).status, 405)
+  response = await ask()
+  assert.equal(response.status, 202)
+  assert.deepEqual(await response.json(), {asked: true})
+  now += MIN_GAP
+  assert.deepEqual(await (await post(new Uint8Array([1, 4]))).json(), {watched: false, update: true})
+  now += MIN_GAP
+  assert.deepEqual(await (await post(new Uint8Array([1, 5]))).json(), {watched: false, update: false})
 })

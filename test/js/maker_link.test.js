@@ -112,7 +112,7 @@ test("the constants and the form of a token", () => {
   assert.deepEqual(MAKERS, {
     pecron: {relay: "/relay/pecron", prefix: "phk_"},
     ecoflow: {cloud: ecoflowCloud, settle: APPLY_WAIT, valid: MAKERS.ecoflow.valid},
-    hub: {cloud: hubCloud, valid: validCode, clean: cleanHub, poll: HUB_POLL_WAIT},
+    hub: {cloud: hubCloud, valid: validCode, clean: cleanHub, poll: HUB_POLL_WAIT, update: true},
   })
   assert.deepEqual([POLL_WAIT, ANSWER_WAIT, APPLY_WAIT, HUB_POLL_WAIT, DB, STORE, CHANNEL, MAX_TOKEN],
     [30_000, 20_000, 3_000, 5_000, "diy-makers", "tokens", "diy.makers", 512])
@@ -1089,6 +1089,9 @@ test("the hook: the links, the events of the LiveView and of the page", async ()
   await handlers["maker:disconnect"]({maker: "pecron"})
   assert.equal(page.tokens.has("pecron"), false)
   handlers["maker:disconnect"]({maker: "other"})
+  handlers["maker:update"]({maker: "other"})
+  await handlers["maker:update"]({maker: "hub"})
+  assert.deepEqual(pushes.findLast(([event]) => event === "maker:update_done")[1], {maker: "hub", error: "failed"})
   listeners.connect("other", "phk_a1")
   listeners.news("other")
   self.destroyed()
@@ -1096,6 +1099,43 @@ test("the hook: the links, the events of the LiveView and of the page", async ()
   assert.ok(closed)
   // The links stop: the answer of a poll that waits changes nothing.
   assert.ok(Object.values(self.links).every((one) => one.stopped))
+})
+
+test("an ask to update a home hub: its end goes to the LiveView", async () => {
+  const code = `dh1_${"A".repeat(43)}`
+  let status = 202
+  const urls = []
+  const fetch = async (url) => {
+    urls.push(url)
+    if (url.endsWith("/update")) return new Response(null, {status})
+    return new Promise(() => {}) // the polls wait
+  }
+  const page = parts({fetch})
+  const hub = new MakerLink({...page.deps, maker: "hub", subtle: globalThis.crypto.subtle, now: () => 0})
+  // With no pairing code: no ask.
+  await hub.update()
+  assert.deepEqual(last(page, "maker:update_done"), {maker: "hub", error: "failed"})
+  await hub.connect(code)
+  await hub.update()
+  assert.ok(urls.at(-1).endsWith("/update"))
+  assert.deepEqual(last(page, "maker:update_done"), {maker: "hub", error: null})
+  status = 403
+  await hub.update()
+  assert.deepEqual(last(page, "maker:update_done"), {maker: "hub", error: "token"})
+  // A new generation while the ask waits: its end changes nothing.
+  const count = page.pushes.length
+  const asked = hub.update()
+  await hub.disconnect()
+  await asked
+  assert.equal(page.pushes.slice(count).filter(([event]) => event === "maker:update_done").length, 0)
+  // A maker with no update.
+  const pecron = new MakerLink({...page.deps, maker: "pecron"})
+  page.tokens.set("pecron", "phk_a1")
+  await pecron.start()
+  await pecron.update()
+  assert.deepEqual(last(page, "maker:update_done"), {maker: "pecron", error: "failed"})
+  hub.stop()
+  pecron.stop()
 })
 
 test("the hook: the pairing code of a hub in the address", async () => {

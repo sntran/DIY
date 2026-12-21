@@ -70,7 +70,8 @@ func TestPush(t *testing.T) {
 	hub.record("5037CD3A3B91", map[string]any{"battery_percentage": 44.0, "total_input_power": 401.0, "total_output_power": 354.0,
 		"dc_data_input_hm": map[string]any{"dc_input_power": 401.0}}, now)
 
-	watched, err := sendState(srv.Client(), srv.URL+"/", k, hub, now)
+	answer, err := sendState(srv.Client(), srv.URL+"/", k, hub, now)
+	watched := answer.Watched
 	if err != nil || !watched {
 		t.Fatalf("%v %v", watched, err)
 	}
@@ -103,7 +104,7 @@ func TestPush(t *testing.T) {
 	relay.mu.Unlock()
 	stop := make(chan struct{})
 	done := make(chan struct{})
-	go func() { push(srv.Client(), srv.URL, k, hub, 10*time.Millisecond, stop); close(done) }()
+	go func() { push(srv.Client(), srv.URL, k, hub, 10*time.Millisecond, stop, nil); close(done) }()
 	time.Sleep(60 * time.Millisecond)
 	relay.mu.Lock()
 	relay.fail = false

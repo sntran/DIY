@@ -89,7 +89,8 @@ export function stationsOf(state, now) {
 
 // The cloud of a hub, for the link to a maker (maker_link.js): the same
 // answers as a call of the relay of Pecron. A hub only reads: it has no
-// controls.
+// controls. update() asks the hub, through the relay, to update itself:
+// the hub takes only a release of the app (tools/diy-hub/update.go).
 export function hubCloud(deps, code) {
   let derived = null
   const keysOf = () => (derived ??= keys(deps.subtle, code))
@@ -110,6 +111,19 @@ export function hubCloud(deps, code) {
     },
     async control() {
       return {ok: false, error: "failed"}
+    },
+    async update(signal) {
+      const k = await keysOf()
+      const response = await deps.fetch(`/hub/${k.home}/update`, {
+        method: "POST",
+        headers: {authorization: `Bearer ${k.write}`},
+        credentials: "omit",
+        cache: "no-store",
+        signal,
+      }).catch(() => null)
+      if (!response) return {ok: false, error: signal?.aborted ? "timeout" : "offline"}
+      if (response.status === 403) return {ok: false, error: "token"}
+      return response.ok ? {ok: true} : {ok: false, error: "failed"}
     },
   }
 }

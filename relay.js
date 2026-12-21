@@ -8,6 +8,10 @@
 //   if a page read the state in the last WATCH_WINDOW, so that the hub
 //   sends less when nobody looks.
 // - GET /hub/<home>: a page reads the last sealed state.
+// - POST /hub/<home>/update: a page asks the hub to update itself, with
+//   the write key, which it makes from the pairing code. The next answer
+//   to the hub tells it (update: true). The hub takes only a release of
+//   the repository, so the relay can only ask it to look.
 //
 // One Durable Object for each home keeps the last state in its memory
 // only: never in its storage. A new deploy, or an object that Cloudflare
@@ -41,7 +45,7 @@ export async function homeOf(writeKey, subtle = crypto.subtle) {
 // The route of the Worker: a request of /hub/<home> goes to the object of
 // the home. Else null, and the app serves the request.
 export function route(request, env) {
-  const match = new URL(request.url).pathname.match(/^\/hub\/([^/]*)$/)
+  const match = new URL(request.url).pathname.match(/^\/hub\/([^/]*)(?:\/update)?$/)
   if (!match) return null
   if (!HOME.test(match[1])) return Promise.resolve(json(404, {error: "home"}))
   const stub = env.HUB.get(env.HUB.idFromName(match[1]))
@@ -56,13 +60,27 @@ export class HubRelay {
     this.state = null // the last sealed state (bytes), in memory only
     this.sent = -Infinity // the time of the last state of the hub
     this.read = -Infinity // the time of the last read of a page
+    this.ask = false // a page asked the hub to update
   }
 
   async fetch(request) {
-    const home = new URL(request.url).pathname.split("/").pop()
+    const [, , home, action] = new URL(request.url).pathname.split("/")
+    if (action === "update") {
+      if (request.method !== "POST") return json(405, {error: "method"})
+      if (!(await this.allowed(request, home))) return json(403, {error: "key"})
+      this.ask = true
+      return json(202, {asked: true})
+    }
     if (request.method === "GET") return this.get()
     if (request.method === "POST") return this.post(request, home)
     return json(405, {error: "method"})
+  }
+
+  // The write key of the request hashes to the home.
+  async allowed(request, home) {
+    const auth = request.headers.get("authorization") ?? ""
+    const key = auth.startsWith("Bearer ") ? auth.slice(7) : ""
+    return Boolean(key) && key.length <= 100 && (await homeOf(key, this.subtle)) === home
   }
 
   get() {
@@ -74,9 +92,7 @@ export class HubRelay {
   }
 
   async post(request, home) {
-    const auth = request.headers.get("authorization") ?? ""
-    const key = auth.startsWith("Bearer ") ? auth.slice(7) : ""
-    if (!key || key.length > 100 || (await homeOf(key, this.subtle)) !== home) return json(403, {error: "key"})
+    if (!(await this.allowed(request, home))) return json(403, {error: "key"})
     const now = this.now()
     if (now - this.sent < MIN_GAP) return json(429, {error: "fast"})
     const length = Number(request.headers.get("content-length"))
@@ -85,6 +101,8 @@ export class HubRelay {
     if (body.length === 0 || body.length > MAX_STATE) return json(413, {error: "big"})
     this.state = body
     this.sent = now
-    return json(200, {watched: now - this.read < WATCH_WINDOW})
+    const update = this.ask
+    this.ask = false
+    return json(200, {watched: now - this.read < WATCH_WINDOW, update})
   }
 }

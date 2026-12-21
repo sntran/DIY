@@ -4363,6 +4363,9 @@ no VM:
   in less than 1 second (429).
 - `GET /hub/<home>`: the last state, or 204 when the hub sent none since
   the object started.
+- `POST /hub/<home>/update`: a page asks the hub to update itself, with
+  the write key (the page makes it from the pairing code). The next
+  answer to the hub has `update: true`, one time.
 - The answer to the hub tells if a page read the state in the last
   minute (`watched`). The hub then sends each 5 seconds, else each 30
   seconds.

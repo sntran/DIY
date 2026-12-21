@@ -30,7 +30,8 @@ defmodule DIYWeb.MakerLink do
   The key Connect of the card (`card/1`) sends the DOM event
   `maker:connect` to the hook with the form (`JS.dispatch/1`). So the token
   does not go to the LiveView. The events of the page are
-  `maker_disconnect` and the switches of a station (`control/5`).
+  `maker_disconnect`, `maker_update` (a home hub) and the switches of a
+  station (`control/5`).
   """
   use DIYWeb, :html
 
@@ -65,7 +66,8 @@ defmodule DIYWeb.MakerLink do
     makers =
       Map.new(
         @makers,
-        &{&1, %{state: "loading", error: nil, stations: nil, switches: %{}, region: nil}}
+        &{&1,
+         %{state: "loading", error: nil, stations: nil, switches: %{}, region: nil, update: nil}}
       )
 
     socket =
@@ -215,7 +217,9 @@ defmodule DIYWeb.MakerLink do
     error = if params["error"] in @errors, do: params["error"]
     old_link = socket.assigns.makers[maker]
     region = if params["region"] in regions(), do: params["region"], else: old_link.region
-    link = %{old_link | state: state, error: error, region: region}
+    # A new token or a disconnect also ends the ask for an update of a hub.
+    update = if state in ~w(none connecting), do: nil, else: old_link.update
+    link = %{old_link | state: state, error: error, region: region, update: update}
 
     # The controls are only for a generation of the link: a new token or
     # a disconnect ends them. In a different state, a control that waits
@@ -301,7 +305,56 @@ defmodule DIYWeb.MakerLink do
     do: {:halt, LiveView.push_event(socket, "maker:disconnect", %{maker: maker})}
 
   def handle_event("maker_disconnect", _params, socket), do: {:halt, socket}
+
+  # The key "Update the hub": the hook asks the hub, through the relay, to
+  # update itself (docs/design.md, "The home hub"). Its end comes back as
+  # "maker:update_done".
+  def handle_event("maker_update", %{"maker" => "hub"}, socket) do
+    case socket.assigns.makers["hub"] do
+      %{state: "connected", update: update} = link when update != "pending" ->
+        makers = Map.put(socket.assigns.makers, "hub", %{link | update: "pending"})
+
+        {:halt,
+         socket
+         |> assign(makers: makers)
+         |> LiveView.push_event("maker:update", %{maker: "hub"})}
+
+      _link ->
+        {:halt, socket}
+    end
+  end
+
+  def handle_event("maker_update", _params, socket), do: {:halt, socket}
+
+  def handle_event("maker:update_done", %{"maker" => "hub"} = params, socket) do
+    case socket.assigns.makers["hub"] do
+      %{update: "pending"} = link ->
+        update =
+          case params["error"] do
+            nil -> "asked"
+            error when error in @errors -> error
+            _error -> "failed"
+          end
+
+        makers = Map.put(socket.assigns.makers, "hub", %{link | update: update})
+        {:halt, assign(socket, makers: makers)}
+
+      _link ->
+        {:halt, socket}
+    end
+  end
+
+  def handle_event("maker:update_done", _params, socket), do: {:halt, socket}
   def handle_event(_event, _params, socket), do: {:cont, socket}
+
+  @doc "The text of an ask for an update of a hub: waits, asked, or an error."
+  def update_text("pending"), do: "The app asks the hub to update."
+
+  def update_text("asked"),
+    do:
+      "The hub looks for a new version in the next minute. If there is one, it installs it and starts again."
+
+  def update_text(error), do: message(error, "hub")
 
   # The switches of a station of a new list: the parts with a state. A
   # station that the maker cannot reach, with no state of a switch, keeps
@@ -492,6 +545,23 @@ defmodule DIYWeb.MakerLink do
       >
         Disconnect
       </button>
+      <%!-- A home hub updates itself from a release of the app, when the
+        person asks. --%>
+      <div :if={@maker == "hub" and @link.state == "connected"} class="space-y-1">
+        <button
+          type="button"
+          id="hub-update"
+          phx-click="maker_update"
+          phx-value-maker="hub"
+          disabled={@link.update == "pending"}
+          class="btn btn-sm"
+        >
+          Update the hub
+        </button>
+        <p :if={@link.update} id="hub-update-status" role="status" class="text-sm">
+          {update_text(@link.update)}
+        </p>
+      </div>
       <p
         :if={@link.error && @link.error != "token"}
         id={"#{@maker}-error"}

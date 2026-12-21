@@ -712,6 +712,33 @@ defmodule DIYWeb.MakerLinkLiveTest do
            )
 
     assert has_element?(view, "#hub-form")
+    refute has_element?(view, "#hub-update")
+
+    # The key "Update the hub" asks the hook, one ask at a time.
+    hub(view, "connected")
+    view |> element("#hub-update") |> render_click()
+    assert_push_event(view, "maker:update", %{maker: "hub"})
+    assert has_element?(view, "#hub-update[disabled]")
+    assert has_element?(view, "#hub-update-status", "The app asks the hub to update.")
+    render_click(view, "maker_update", %{"maker" => "hub"})
+    render_click(view, "maker_update", %{"maker" => "pecron"})
+    render_hook(view, "maker:update_done", %{"maker" => "hub"})
+    assert has_element?(view, "#hub-update-status", "The hub looks for a new version")
+    refute has_element?(view, "#hub-update[disabled]")
+    # An end with no ask that waits changes nothing.
+    render_hook(view, "maker:update_done", %{"maker" => "hub", "error" => "token"})
+    assert has_element?(view, "#hub-update-status", "The hub looks for a new version")
+    render_hook(view, "maker:update_done", %{"maker" => "pecron"})
+    view |> element("#hub-update") |> render_click()
+    render_hook(view, "maker:update_done", %{"maker" => "hub", "error" => "token"})
+    assert has_element?(view, "#hub-update-status", "Home hub does not accept the pairing code.")
+    view |> element("#hub-update") |> render_click()
+    render_hook(view, "maker:update_done", %{"maker" => "hub", "error" => "other"})
+    assert has_element?(view, "#hub-update-status", "Home hub did not do it. Try again.")
+    # A disconnect ends the ask.
+    hub(view, "none")
+    hub(view, "connected")
+    refute has_element?(view, "#hub-update-status")
 
     {view, id} = station_page(conn)
     hub(view, "connected")

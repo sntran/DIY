@@ -50,7 +50,7 @@ export const HUB_POLL_WAIT = 5_000
 export const MAKERS = {
   pecron: {relay: "/relay/pecron", prefix: "phk_"},
   ecoflow: {cloud: ecoflowCloud, settle: APPLY_WAIT, valid: validKeys},
-  hub: {cloud: hubCloud, valid: validCode, clean: cleanHub, poll: HUB_POLL_WAIT},
+  hub: {cloud: hubCloud, valid: validCode, clean: cleanHub, poll: HUB_POLL_WAIT, update: true},
 }
 // The wait between two polls, and the longest wait for an answer.
 export const POLL_WAIT = 30_000
@@ -279,6 +279,17 @@ export class MakerLink {
     }
   }
 
+  // Asks a home hub to update itself (hub.js). The end goes to the
+  // LiveView ("maker:update_done"). It does not change the polls.
+  async update() {
+    const generation = this.generation
+    const answer = this.token && MAKERS[this.maker].update
+      ? await this.direct((cloud, signal) => cloud.update(signal))
+      : {ok: false, error: "failed"}
+    if (generation !== this.generation) return
+    this.push("maker:update_done", {maker: this.maker, error: answer.ok ? null : answer.error})
+  }
+
   // After a control: its end (with no error) waits for the next poll. A
   // poll starts, or a poll "again" while a poll waits.
   after(end) {
@@ -401,6 +412,7 @@ export function makerLinkHook(deps) {
         [maker, new MakerLink({...parts, maker, push, notify: () => parts.notify(maker)})]))
       const link = (maker) => this.links[maker]
       this.handleEvent("maker:disconnect", ({maker}) => link(maker)?.disconnect())
+      this.handleEvent("maker:update", ({maker}) => link(maker)?.update())
       this.handleEvent("maker:control", ({maker, device, part, on}) => {
         if (["ac", "dc"].includes(part) && typeof device === "string") link(maker)?.control(device, part, on === true)
       })

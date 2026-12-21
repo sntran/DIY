@@ -98,6 +98,12 @@
 </section>
 
 <main id="cards"><p class="empty">Waiting for the first data…</p></main>
+
+<footer class="panel row">
+  <span id="version" class="model"></span>
+  <button id="update" type="button" class="quiet">Check for updates</button>
+  <span id="update-status" class="model" role="status"></span>
+</footer>
 <script>
 "use strict";
 const cards = document.getElementById("cards");
@@ -235,8 +241,9 @@ async function send(path, body) {
   return {ok: r.ok, data};
 }
 
-fetch("pair").then((r) => r.json()).then(({link: url, stations}) => {
+fetch("pair").then((r) => r.json()).then(({link: url, stations, version}) => {
   showLink(url);
+  document.getElementById("version").textContent = `Hub version ${version}`;
   if (!stations) {
     setup.hidden = false;
     cards.hidden = true;
@@ -258,6 +265,23 @@ document.getElementById("pair-new").addEventListener("click", async (e) => {
   e.target.disabled = false;
   if (ok) showLink(data.link);
   else alert(data.error || "The hub did not make a new link.");
+});
+
+// An update: the hub downloads the newest release, checks it, and starts
+// it. The page loads again when the hub answers again.
+document.getElementById("update").addEventListener("click", async (e) => {
+  const status = document.getElementById("update-status");
+  e.target.disabled = true;
+  status.textContent = "Checking…";
+  const {data} = await send("update", {}).catch(() => ({data: {error: "The hub did not answer."}}));
+  if (data.updated) {
+    status.textContent = `Installing version ${data.latest}. The page loads again in a moment.`;
+    const reload = () => fetch("pair").then(() => location.reload()).catch(() => setTimeout(reload, 2000));
+    setTimeout(reload, 4000);
+    return;
+  }
+  e.target.disabled = false;
+  status.textContent = data.error ? `No update: ${data.error}` : `This is the newest version (${data.latest}).`;
 });
 
 form.addEventListener("submit", async (e) => {

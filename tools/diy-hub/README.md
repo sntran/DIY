@@ -90,6 +90,34 @@ LAN, a name with no dot, or a name in `.lan`, `.local` or `.home.arpa`),
 so that a site on the internet cannot read it through the browser. The
 setup and a new link accept only a request of JSON from the page itself.
 
+## Updates
+
+The hub updates itself only when I ask: **Check for updates** on its
+page, or **Update the hub** in the card "Home hub" in the Settings of DIY.
+The second goes through the relay: the relay tells the hub in its next
+answer (`update: true`), in 30 seconds at most.
+
+The hub then reads the releases of `sntran/DIY` on GitHub, and takes the
+newest release `diy-hub-v<version>` with a higher version than its own (no
+draft, no prerelease). It downloads `diy-hub-linux-arm64` over HTTPS and
+checks its SHA-256 with the file `SHA256SUMS` of the release. It runs
+`diy-hub version` on the new file before it puts it in place, keeps the old
+program as `/usr/bin/diy-hub.old`, and stops. The service starts the new
+program.
+
+The relay can only ask the hub to look: the hub takes a program only from
+a release of the repository. So the hub trusts the GitHub account that
+makes the releases. A release comes from the workflow "diy-hub release"
+(`.github/workflows/diy-hub.yml`), which I start in GitHub with the
+version.
+
+If a new program does not start, put the old one back with SSH:
+`mv /usr/bin/diy-hub.old /usr/bin/diy-hub && /etc/init.d/diy-hub restart`.
+
+A build with no version (`dev`) does not update itself.
+
+## Another address of the app
+
 `diy-hub pair -site https://…` sends the state to a different address of
 the app, for example the preview of a branch; restart the service after
 it (`/etc/init.d/diy-hub restart`).

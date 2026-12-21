@@ -74,44 +74,50 @@ func (h *Hub) stations(now time.Time) []station {
 	return out
 }
 
-// sendState seals the state and sends it. It tells if a page looks.
-func sendState(client *http.Client, site string, k *Keys, h *Hub, now time.Time) (bool, error) {
+// relayAnswer is the answer of the relay: if a page read the state a
+// short time ago, and if a page of DIY asked the hub to update.
+type relayAnswer struct {
+	Watched bool `json:"watched"`
+	Update  bool `json:"update"`
+}
+
+// sendState seals the state and sends it.
+func sendState(client *http.Client, site string, k *Keys, h *Hub, now time.Time) (relayAnswer, error) {
+	var answer relayAnswer
 	plain, err := json.Marshal(map[string]any{"v": 1, "t": now.UnixMilli(), "stations": h.stations(now)})
 	if err != nil {
-		return false, err
+		return answer, err
 	}
 	sealed, err := k.Seal(plain)
 	if err != nil {
-		return false, err
+		return answer, err
 	}
 	req, err := http.NewRequest("POST", strings.TrimRight(site, "/")+"/hub/"+k.Home, bytes.NewReader(sealed))
 	if err != nil {
-		return false, err
+		return answer, err
 	}
 	req.Header.Set("Authorization", "Bearer "+k.Write)
 	req.Header.Set("Content-Type", "application/octet-stream")
 	resp, err := client.Do(req)
 	if err != nil {
-		return false, err
+		return answer, err
 	}
 	defer resp.Body.Close()
 	data, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 	if resp.StatusCode != http.StatusOK {
-		return false, fmt.Errorf("the relay answered %d: %s", resp.StatusCode, strings.TrimSpace(string(data)))
-	}
-	var answer struct {
-		Watched bool `json:"watched"`
+		return answer, fmt.Errorf("the relay answered %d: %s", resp.StatusCode, strings.TrimSpace(string(data)))
 	}
 	json.Unmarshal(data, &answer)
-	return answer.Watched, nil
+	return answer, nil
 }
 
 // push sends the state until stop closes: at each read of the stations
 // while a page looks, else each idleGap. After an error, it waits idleGap.
-func push(client *http.Client, site string, k *Keys, h *Hub, every time.Duration, stop <-chan struct{}) {
+// When a page of DIY asked for an update, it calls ask.
+func push(client *http.Client, site string, k *Keys, h *Hub, every time.Duration, stop <-chan struct{}, ask func()) {
 	failing := false
 	for {
-		watched, err := sendState(client, site, k, h, time.Now())
+		answer, err := sendState(client, site, k, h, time.Now())
 		wait := idleGap
 		switch {
 		case err != nil:
@@ -124,8 +130,11 @@ func push(client *http.Client, site string, k *Keys, h *Hub, every time.Duration
 				log.Printf("the state goes to %s again", site)
 			}
 			failing = false
-			if watched {
+			if answer.Watched {
 				wait = every
+			}
+			if answer.Update && ask != nil {
+				ask()
 			}
 		}
 		select {
