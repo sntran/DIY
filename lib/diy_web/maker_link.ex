@@ -56,6 +56,21 @@ defmodule DIYWeb.MakerLink do
     "hub" => [{"ac", "AC outlets"}, {"dc", "DC outlets"}]
   }
   @switch_parts ~w(ac dc)
+
+  # The rules of a home hub (tools/diy-hub/rules.go). A rule changes a
+  # part of a station when a number of the station is in a range.
+  @rule_numbers [
+    {"output", "Power out", "W"},
+    {"ac_out", "AC power out", "W"},
+    {"dc_out", "DC power out", "W"},
+    {"input", "Power in", "W"},
+    {"solar", "Solar in", "W"},
+    {"grid", "Grid in", "W"},
+    {"battery", "Battery level", "%"}
+  ]
+  @rule_whens Enum.map(@rule_numbers, &elem(&1, 0))
+  @max_rules 24
+  @max_for 3600
   # The regions of EcoFlow, as HOSTS of assets/js/ecoflow.js.
   @regions [{"americas", "Americas"}, {"europe", "Europe"}]
 
@@ -686,21 +701,6 @@ defmodule DIYWeb.MakerLink do
     do: if(String.trim(value) == "", do: nil, else: value)
 
   defp text(_value), do: nil
-
-  # The rules of a home hub (tools/diy-hub/rules.go). A rule changes a
-  # part of a station when a number of the station is in a range.
-  @rule_numbers [
-    {"output", "Power out", "W"},
-    {"ac_out", "AC power out", "W"},
-    {"dc_out", "DC power out", "W"},
-    {"input", "Power in", "W"},
-    {"solar", "Solar in", "W"},
-    {"grid", "Grid in", "W"},
-    {"battery", "Battery level", "%"}
-  ]
-  @rule_whens Enum.map(@rule_numbers, &elem(&1, 0))
-  @max_rules 24
-  @max_for 3600
 
   @doc "The numbers that a rule can look at: `{when, name, unit}`."
   def rule_numbers, do: @rule_numbers
