@@ -1082,6 +1082,25 @@ defmodule DIYWeb.MakerLinkLiveTest do
     assert has_element?(view, "#hub-io-list", "AC Charging Speed")
   end
 
+  test "a home hub: a station with a look of its own has the screens in its panel", %{
+    conn: conn
+  } do
+    build = preset()
+    garage = Enum.find(build.rooms, &(&1.name == "Garage")).id
+    {:ok, build, id} = Build.add_item(build, garage, "power_station")
+    {:ok, build} = Build.update_item(build, id, %{"model" => "pecron_e3800lfp"})
+    view = open(conn, ~p"/inside?#{[item: id]}", build)
+    hub(view, "connected")
+    hub_stations(view, [f5000(%{"ac" => "on", "charge" => 30})])
+    view |> element("#maker-choice-0") |> render_click()
+    # Its model has no touch screen: the screens are in the panel.
+    refute has_element?(view, "#station-screen")
+    refute has_element?(view, "#maker-screen-note")
+    refute has_element?(view, "#item-stage-#{id}[data-screen]")
+    assert has_element?(view, "#hub-screens #hub-io-screen #hub-io-page", "1/2")
+    assert has_element?(view, "#hub-screens #hub-automation-screen")
+  end
+
   test "a home hub: the touch screen of a station, on its model", %{conn: conn} do
     {view, id} = station_page(conn)
     hub(view, "connected")

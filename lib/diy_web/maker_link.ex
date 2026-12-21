@@ -528,18 +528,14 @@ defmodule DIYWeb.MakerLink do
   # The page of the touch screen of a station of a hub
   # (DIYWeb.StationScreen). A new page starts at its first state.
   def handle_event("station_page", %{"page" => page}, socket) do
-    case socket.assigns.makers["hub"] do
-      %{} = link ->
-        link =
-          if page in DIYWeb.StationScreen.pages(),
-            do: %{link | screen_page: page, io_page: 1, io_detail: nil},
-            else: link
+    link = socket.assigns.makers["hub"]
 
-        {:halt, assign(socket, makers: Map.put(socket.assigns.makers, "hub", link))}
+    link =
+      if page in DIYWeb.StationScreen.pages(),
+        do: %{link | screen_page: page, io_page: 1, io_detail: nil},
+        else: link
 
-      nil ->
-        {:halt, socket}
-    end
+    {:halt, assign(socket, makers: Map.put(socket.assigns.makers, "hub", link))}
   end
 
   def handle_event(_event, _params, socket), do: {:cont, socket}
