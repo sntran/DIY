@@ -3,7 +3,7 @@
 import {test} from "node:test"
 import assert from "node:assert/strict"
 import {
-  PREFIX, STALE, MAX_STATIONS, base64url, fromBase64url, clean, validCode, keys, open, stationsOf, hubCloud,
+  PREFIX, STALE, MAX_STATIONS, MAX_CONTROLS, base64url, fromBase64url, clean, validCode, keys, open, stationsOf, hubCloud,
   sealCommand, hubOf,
 } from "../../assets/js/hub.js"
 import {
@@ -90,6 +90,7 @@ test("the cloud of a hub: the answers", async () => {
   const deps = {
     subtle,
     now: () => 10_000,
+    id: () => "id1",
     fetch: async (url, options) => {
       calls.push([url, options])
       return reply()
@@ -116,7 +117,7 @@ test("the cloud of a hub: the answers", async () => {
   const abort = new AbortController()
   abort.abort()
   assert.deepEqual(await cloud.stations(abort.signal), {ok: false, error: "timeout"})
-  assert.deepEqual(await cloud.control("5037CD3A3B91", "F5000LFP", "ac", true), {ok: false, error: "failed"})
+  assert.deepEqual(await cloud.control("5037CD3A3B91", "F5000LFP", "ac", true), {ok: false, error: "offline"})
 
   // An ask to update the hub, with the write key.
   calls.length = 0
@@ -235,13 +236,22 @@ test("the part of a state about the hub", () => {
   assert.equal(hubOf(null), null)
   assert.equal(hubOf({v: 1}), null)
   assert.equal(hubOf({hub: 5}), null)
-  assert.deepEqual(hubOf({hub: {version: "0.3.0"}}), {version: "0.3.0", setup: null})
-  assert.deepEqual(hubOf({hub: {version: 3, setup: 5}}), {version: null, setup: null})
+  assert.deepEqual(hubOf({hub: {version: "0.3.0"}}), {version: "0.3.0", controls: [], setup: null})
+  assert.deepEqual(hubOf({hub: {version: 3, setup: 5, controls: 5}}), {version: null, controls: [], setup: null})
+  // The changes of parts of stations: the last MAX_CONTROLS.
+  assert.deepEqual(hubOf({hub: {controls: [{id: "x1", key: "K", part: "ac", state: "done"}, null,
+    {id: 5, state: "failed", error: "unchanged"}, {}]}}).controls, [
+    {id: "x1", state: "done", error: null}, {id: "5", state: "failed", error: "unchanged"}, {id: "", state: "", error: null},
+  ])
+  const many = Array.from({length: MAX_CONTROLS + 3}, (_, i) => ({id: `c${i}`, state: "done"}))
+  const controls = hubOf({hub: {controls: many}}).controls
+  assert.equal(controls.length, MAX_CONTROLS)
+  assert.equal(controls[0].id, "c3")
   assert.deepEqual(hubOf({hub: {setup: {id: "c1", cmd: "sign_in", state: "done", devices: [
     {key: "5037CD3A3B91", name: "Home F5000", model: "F5000LFP", ok: true, linked: true},
     {key: "AABBCCDDEE02", name: "E3600", model: "E3600", ok: false, note: "no key", linked: "yes"},
     null,
-  ]}}}), {version: null, setup: {id: "c1", cmd: "sign_in", state: "done", error: null, devices: [
+  ]}}}), {version: null, controls: [], setup: {id: "c1", cmd: "sign_in", state: "done", error: null, devices: [
     {key: "5037CD3A3B91", name: "Home F5000", model: "F5000LFP", ok: true, note: null, linked: true},
     {key: "AABBCCDDEE02", name: "E3600", model: "E3600", ok: false, note: "no key", linked: false},
     {key: "", name: "", model: "", ok: false, note: null, linked: false},
@@ -267,7 +277,7 @@ test("the cloud of a hub: the hub part of a state, and a command", async () => {
   const cloud = hubCloud(deps, CODE)
   const state = await seal(k, {v: 1, t: 1797800000000, stations: [], hub: {version: "0.3.0"}})
   reply = () => new Response(state)
-  assert.deepEqual(await cloud.stations(), {ok: true, body: {stations: [], hub: {version: "0.3.0", setup: null}}})
+  assert.deepEqual(await cloud.stations(), {ok: true, body: {stations: [], hub: {version: "0.3.0", controls: [], setup: null}}})
 
   calls.length = 0
   reply = () => new Response(JSON.stringify({queued: true}), {status: 202})
@@ -286,6 +296,16 @@ test("the cloud of a hub: the hub part of a state, and a command", async () => {
   )
   assert.deepEqual(JSON.parse(new TextDecoder().decode(plain)),
     {cmd: "sign_in", maker: "pecron", password: "secret", id: "id1", t: 1797800000000})
+  // A change of a part of a station: a command "control".
+  const commandOf = async (body) => JSON.parse(new TextDecoder().decode(await subtle.decrypt(
+    {name: "AES-GCM", iv: body.slice(1, 13), additionalData: encoder.encode(`${HOME_ID}/command`)}, k.seal, body.slice(13))))
+  calls.length = 0
+  assert.deepEqual(await cloud.control("5037CD3A3B91", "F5000LFP", "dc", false), {ok: true, id: "id1"})
+  assert.deepEqual(await commandOf(calls[0][1].body),
+    {cmd: "control", keys: ["5037CD3A3B91"], part: "dc", on: false, id: "id1", t: 1797800000000})
+  assert.deepEqual(await cloud.control("5037CD3A3B91", "F5000LFP", "charge", 20), {ok: true, id: "id1"})
+  assert.deepEqual(await commandOf(calls[1][1].body),
+    {cmd: "control", keys: ["5037CD3A3B91"], part: "charge", value: 20, id: "id1", t: 1797800000000})
   reply = () => new Response("no", {status: 403})
   assert.deepEqual(await cloud.command({cmd: "link"}), {ok: false, error: "token"})
   reply = () => new Response("no", {status: 429})
