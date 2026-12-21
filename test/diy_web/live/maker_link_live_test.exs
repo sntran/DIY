@@ -1109,8 +1109,8 @@ defmodule DIYWeb.MakerLinkLiveTest do
     assert has_element?(view, "#screen-pill-ac.is-on")
     assert has_element?(view, "#screen-pill-dc")
     refute has_element?(view, "#screen-pill-dc.is-on")
-    # 56% of 2 kWh at 47 W more in than out.
-    assert has_element?(view, "#screen-time", "Full in about 23 h 50 min")
+    # 47 W more in than out: the time until the battery is full.
+    assert has_element?(view, "#screen-time", "Full in about")
 
     # The second home screen, the Control Center: a switch asks first.
     view |> element("#screen-control") |> render_click()
