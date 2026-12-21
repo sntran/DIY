@@ -10,7 +10,8 @@ set -eu
 
 version="$1"
 binary="$2"
-out="$3"
+# The full path of the output folder: the package is made in another folder.
+out="$(mkdir -p "$3" && cd "$3" && pwd)"
 here="$(cd "$(dirname "$0")" && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -41,7 +42,6 @@ echo "2.0" > "$work/debian-binary"
 opts="--owner=0 --group=0 --numeric-owner --sort=name --mtime=@0"
 (cd "$work/data" && tar $opts -czf "$work/data.tar.gz" ./)
 (cd "$work/control" && tar $opts -czf "$work/control.tar.gz" ./)
-mkdir -p "$out"
 pkg="$out/diy-hub_${version}_all.ipk"
 (cd "$work" && tar $opts -czf "$pkg" ./debian-binary ./data.tar.gz ./control.tar.gz)
 echo "$pkg"
