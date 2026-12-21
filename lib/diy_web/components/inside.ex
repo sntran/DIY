@@ -254,6 +254,7 @@ defmodule DIYWeb.Inside do
         unit_choices={@unit_choices}
         energy={@energy}
         ha_meter={@ha_meter}
+        makers={@makers}
       />
       <.add_sheet
         :if={@add && match?({:ok, _}, Build.room(@build, @add))}
@@ -1058,6 +1059,10 @@ defmodule DIYWeb.Inside do
   attr :numbers, :list,
     default: [],
     doc: "for an item in a van: its weight and its energy in a day, in words"
+
+  attr :makers, :map,
+    default: %{},
+    doc: "the direct links to the makers (`DIYWeb.MakerLink`): the card of a home hub"
 
   @doc """
   An item in front of the person (`DIYWeb.Stage`). Its panel is the same

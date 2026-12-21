@@ -1703,8 +1703,8 @@ defmodule DIY.Catalog do
     "always_on" => {18, 6, 3},
     # Home Assistant Green: 112 by 112 by 32 mm (its datasheet).
     "home_assistant" => {4, 4, 1},
-    # GL.iNet Flint 2: near 245 by 161 by 46 mm, and its antennas up to
-    # near 200 mm in all (photos of GL.iNet).
+    # No source: a Wi-Fi router of the size of a GL.iNet Flint 2, near 245
+    # by 152 by 46 mm, with its antennas up to near 200 mm in all.
     "home_hub" => {10, 6, 8},
     # Hayward SP2610X15: 25 1/8 by 7 7/8 by 10 7/8 in (Pool360).
     "pool_pump" => {25, 8, 11},

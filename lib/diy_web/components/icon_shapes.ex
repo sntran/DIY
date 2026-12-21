@@ -1297,12 +1297,12 @@ defmodule DIYWeb.Icon.Shapes do
       ]
   end
 
-  # A home hub on a router (a GL.iNet Flint 2, about 245 by 161 by 46 mm):
+  # A home hub on a router (a GL.iNet Flint 2, about 245 by 152 by 46 mm):
   # a white box with round corners, four antennas that stand at its back,
   # and a row of lights on its front. The hub is a program on the router
   # (tools/diy-hub).
   def model("home_hub") do
-    {w, d, h} = {0.245, 0.161, 0.046}
+    {w, d, h} = {0.245, 0.152, 0.046}
 
     rbox({0, 0, 0}, {w, d, h}, 0.02, "white") ++
       Enum.flat_map(0..3, &box({0.03 + &1 * 0.058, 0.012, h}, {0.014, 0.01, 0.15}, "dark")) ++
