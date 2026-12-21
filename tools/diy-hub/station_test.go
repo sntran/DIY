@@ -273,8 +273,19 @@ func TestEmptyRead(t *testing.T) {
 	if reads, _ := fake.counts(); reads != 2 {
 		t.Fatalf("reads %d", reads)
 	}
-	if s.Note() != "it answered the ask and sent no parts" {
+	want := "it answered the ask and sent no parts; in 50ms of waiting it sent nothing, and the link stayed open; the login answer was 3=0"
+	if s.Note() != want {
 		t.Fatalf("note %q", s.Note())
+	}
+	// The listen test is one time for each station: the next session
+	// keeps its result, and does not wait.
+	s2, err := Dial(fake.addr(), fake.authKey(), nil, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s2.Close()
+	if got, err := s2.Read(200 * time.Millisecond); err != nil || len(got) != 0 || s2.Note() != want {
+		t.Fatalf("%v %v %q", got, err, s2.Note())
 	}
 
 	for _, c := range []struct {
@@ -288,5 +299,48 @@ func TestEmptyRead(t *testing.T) {
 		if got := readNote(c.acks, c.empty, c.closed, c.other); got != c.want {
 			t.Fatalf("%q, not %q", got, c.want)
 		}
+	}
+}
+
+func TestListen(t *testing.T) {
+	// A station that sends its state by itself after a read with no data.
+	fake := newFakeStation(t, f5000Parts()...)
+	fake.emptyAll, fake.pushAfterEmpty = true, true
+	listenWait = time.Second
+	defer func() { listenWait = 50 * time.Millisecond }()
+	s, err := Dial(fake.addr(), fake.authKey(), nil, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	s.SetPartWait(30 * time.Millisecond)
+	got, err := s.Read(100 * time.Millisecond)
+	if err != nil || len(got) == 0 {
+		t.Fatalf("%v %v", got, err)
+	}
+	if !strings.Contains(s.Note(), "it sent 0x7777 ×1, 0x0014 ×") || !strings.Contains(s.Note(), "that the key opens), and the link stayed open") {
+		t.Fatalf("note %q", s.Note())
+	}
+
+	// A station that closes the link while the hub waits.
+	fake = newFakeStation(t, f5000Parts()...)
+	fake.emptyAll, fake.closeAfterEmpty = true, true
+	s, err = Dial(fake.addr(), fake.authKey(), nil, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if got, err := s.Read(100 * time.Millisecond); err != nil || len(got) != 0 {
+		t.Fatalf("%v %v", got, err)
+	}
+	if !strings.Contains(s.Note(), "it sent nothing, and the station closed the link after 0 s") {
+		t.Fatalf("note %q", s.Note())
+	}
+
+	if waitText(3*time.Minute) != "3 minutes" || waitText(90*time.Second) != "1m30s" {
+		t.Fatal("wait text")
+	}
+	if fieldsNote(nil) != "empty" || fieldsNote([]field{{id: 1, kind: kindBool, b: true}, {id: 2, kind: kindBytes, bytes: []byte("ab")}}) != "1=true, 2=(2 bytes)" {
+		t.Fatal("fields note")
 	}
 }
