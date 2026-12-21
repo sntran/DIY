@@ -327,13 +327,20 @@ The tests:
 
 The first screen has two doors: "My house" and "A house I'm planning".
 Then the user gives the ZIP code, and picks a preset: "a house like mine"
-by size, age, floors and heat. The form starts with a medium house of
-1980 to 1999, with one floor and gas heat. A picture of the house from
+by size, age, floors and heat. The heat is the heat of the rooms only:
+gas (a furnace or heaters), a heat pump, or electric heat (an electric
+furnace, heat strips or baseboard heaters). The water heater and the
+stove each have their own fuel, gas or electric, because many houses
+mix them. Their first fuel follows the heat: gas for gas heat, else
+electric. After the person chooses a fuel, a change of the heat does not
+change that fuel. A fireplace is not part of the heat: the person adds
+it to its room. The form starts with a medium house of 1980 to 1999,
+with one floor and gas heat. A picture of the house from
 the outside is over the form, and it changes at each choice
 (`DIYWeb.Start.preset/1`). So the person sees the house, and changes
 only what is not right. On a small screen, the picture stays at the top
 while the form scrolls. The page keeps only the values that it knows
-(`DIYWeb.Start.picks/1`). After a ZIP code that the app does not
+(`DIYWeb.Start.picks/3`). After a ZIP code that the app does not
 know, the field keeps the text that the person typed, and the error shows
 under it. The field of the ZIP code in Settings does the same. The front
 of the house shows the bill estimate at once, before the user adds an

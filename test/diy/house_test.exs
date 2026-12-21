@@ -55,9 +55,40 @@ defmodule DIY.HouseTest do
     refute item(%{heat: "heat_pump"}, "furnace")
     assert item(%{heat: "heat_pump"}, "water_heater").params["fuel"] == "electric"
 
+    assert item(%{heat: "electric"}, "water_heater").params["fuel"] == "electric"
+    assert item(%{heat: "electric"}, "range").params["fuel"] == "electric"
     assert item(%{heat: "electric"}, "heat_strips").params["kw"] == 9.0
     assert item(%{heat: "electric", size: 600}, "heat_strips").params["kw"] == 5.0
     assert item(%{heat: "electric", size: 9000}, "heat_strips").params["kw"] == 20.0
+  end
+
+  test "the water heater and the stove can have a fuel that is not the fuel of the heat" do
+    fuel = fn heat, fuels, type ->
+      house = %{size: 1800, year: 2005, floors: 2, heat: heat, lot: nil}
+      {^house, _rooms, items} = House.preset(house, fuels)
+      Enum.find(items, &(&1.type == type)).params["fuel"]
+    end
+
+    # A house with electric heat, a gas water heater and an electric stove.
+    assert fuel.("electric", %{water: "gas", stove: "electric"}, "water_heater") == "gas"
+    assert fuel.("electric", %{water: "gas", stove: "electric"}, "range") == "electric"
+    assert fuel.("gas", %{stove: "electric"}, "water_heater") == "gas"
+    assert fuel.("gas", %{stove: "electric"}, "range") == "electric"
+    assert fuel.("heat_pump", %{water: "gas"}, "range") == "electric"
+
+    for {heat, _label, _text} <- House.heats(),
+        {water, _} <- House.fuels(),
+        {stove, _} <- House.fuels() do
+      house = %{size: 1800, year: 2005, floors: 2, heat: heat, lot: nil}
+      {_house, _rooms, items} = House.preset(house, %{water: water, stove: stove})
+      assert Enum.find(items, &(&1.type == "water_heater")).params["fuel"] == water
+      assert Enum.find(items, &(&1.type == "range")).params["fuel"] == stove
+      assert Enum.all?(items, &(Catalog.params(&1.type, &1.params) == {:ok, &1.params}))
+    end
+
+    assert House.fuel("gas") == "gas"
+    assert House.fuel("heat_pump") == "electric"
+    assert House.fuel("electric") == "electric"
   end
 
   test "the size of the AC and of the family follow the size of the house" do

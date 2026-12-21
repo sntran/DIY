@@ -1,7 +1,7 @@
 defmodule DIY.House do
   @moduledoc """
-  The presets of a house: "a house like mine" by size, age, floors and
-  heat. A preset gives the rooms of the house and its typical items. Each
+  The presets of a house: "a house like mine" by size, age, floors, heat,
+  and the fuel of the water heater and of the stove. A preset gives the rooms of the house and its typical items. Each
   item of a preset is typical: the user can check its numbers, change them,
   or remove the item.
 
@@ -27,13 +27,17 @@ defmodule DIY.House do
     {"since_2010", gettext_noop("2010 or newer"), 2_016}
   ]
 
+  # The heat of the rooms only. The water heater and the stove have their
+  # own fuel (`fuels/0`): a house can have electric heat and a gas water
+  # heater.
   @heats [
-    {"gas", gettext_noop("Gas"),
-     gettext_noop("A gas furnace, a gas water heater and a gas stove.")},
-    {"heat_pump", gettext_noop("Heat pump"), gettext_noop("All electric: the AC heats too.")},
+    {"gas", gettext_noop("Gas"), gettext_noop("A gas furnace or gas heaters.")},
+    {"heat_pump", gettext_noop("Heat pump"), gettext_noop("The AC heats too.")},
     {"electric", gettext_noop("Electric heat"),
-     gettext_noop("All electric: heat strips or baseboard heaters.")}
+     gettext_noop("An electric furnace, heat strips or baseboard heaters.")}
   ]
+
+  @fuels [{"gas", gettext_noop("Gas")}, {"electric", gettext_noop("Electric")}]
 
   @doc """
   The sizes of a preset: `{key, label, square feet}`. The labels here are
@@ -44,16 +48,29 @@ defmodule DIY.House do
   @doc "The ages of a preset: `{key, label, year}`."
   def ages, do: @ages
 
-  @doc "The kinds of heat: `{key, label, description}`."
+  @doc "The kinds of heat of the rooms: `{key, label, description}`."
   def heats, do: @heats
+
+  @doc "The fuels of the water heater and of the stove: `{key, label}`."
+  def fuels, do: @fuels
+
+  @doc """
+  The first fuel of the water heater and of the stove for a heat: gas in a
+  house with gas heat, else electric.
+  """
+  def fuel("gas"), do: "gas"
+  def fuel(_heat), do: "electric"
 
   @doc """
   The house, the rooms and the typical items of a preset. The house is a
-  map with `size`, `year`, `floors`, `heat` and `lot`.
+  map with `size`, `year`, `floors`, `heat` and `lot`. `fuels` gives the
+  fuel of the water heater (`:water`) and of the stove (`:stove`). A fuel
+  that it does not give follows the heat (`fuel/1`).
   """
-  @spec preset(DIY.Build.house()) :: {DIY.Build.house(), [map()], [map()]}
-  def preset(house) do
-    {house, rooms(house), items(house)}
+  @spec preset(DIY.Build.house(), %{optional(:water | :stove) => String.t()}) ::
+          {DIY.Build.house(), [map()], [map()]}
+  def preset(house, fuels \\ %{}) do
+    {house, rooms(house), items(house, fuels)}
   end
 
   @doc """
@@ -93,8 +110,9 @@ defmodule DIY.House do
 
   defp room(key, name, level, place), do: %{key: key, name: name, level: level, place: place}
 
-  defp items(%{size: size, year: year, heat: heat}) do
-    gas = heat == "gas"
+  defp items(%{size: size, year: year, heat: heat}, fuels) do
+    water = Map.get(fuels, :water, fuel(heat))
+    stove = Map.get(fuels, :stove, fuel(heat))
 
     [
       item(:backyard, "ac", %{
@@ -106,11 +124,11 @@ defmodule DIY.House do
       heater(heat, size) ++
       [
         item(:garage, "water_heater", %{
-          "fuel" => if(gas, do: "gas", else: "electric"),
+          "fuel" => water,
           "people" => people(size)
         }),
         item(:kitchen, "fridge", %{}),
-        item(:kitchen, "range", %{"fuel" => if(gas, do: "gas", else: "electric")}),
+        item(:kitchen, "range", %{"fuel" => stove}),
         item(:kitchen, "microwave", %{}),
         item(:kitchen, "dishwasher", %{}),
         item(:laundry, "washer", %{}),
