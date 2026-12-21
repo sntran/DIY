@@ -11,6 +11,7 @@ import (
 	"net"
 	"sync"
 	"testing"
+	"time"
 )
 
 // A fake station on the local link, as the protocol of pecron-monitor
@@ -24,8 +25,9 @@ type fakeStation struct {
 	parts    [][]byte // the plain payload of each part of a state
 	mu       sync.Mutex
 	reads    int
-	writes   int // frames with a command that writes (0x0013)
-	emptyAt  int // the read (from 1) that gets no data; 0 for none
+	writes   int  // frames with a command that writes (0x0013)
+	emptyAt  int  // the read (from 1) that gets no data; 0 for none
+	emptyAll bool // each read gets no data
 	badLogin bool
 	// The answer to a write: "apply" (the field changes), "ignore" (the
 	// station takes it, and the field does not change), "refuse", or
@@ -35,6 +37,9 @@ type fakeStation struct {
 	changed  map[int][]byte // the fields that writes changed
 	written  []byte         // the plain payload of the last write
 }
+
+// The tests do not wait after a login, or before a second ask.
+func init() { firstReadWait, retryWait = time.Millisecond, time.Millisecond }
 
 func newFakeStation(t *testing.T, parts ...[]byte) *fakeStation {
 	t.Helper()
@@ -97,7 +102,7 @@ func (f *fakeStation) handle(c net.Conn) {
 		case cmdRead:
 			f.mu.Lock()
 			f.reads++
-			empty := f.reads == f.emptyAt
+			empty := f.reads == f.emptyAt || f.emptyAll
 			f.mu.Unlock()
 			c.Write(buildFrame(cmdReadAck, nil, fr.id))
 			if empty {

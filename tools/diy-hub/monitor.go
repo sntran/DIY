@@ -349,7 +349,11 @@ func readSession(d DeviceConfig, ip string, every time.Duration, hub *Hub, dial 
 			return got
 		}
 		if len(fields) == 0 {
-			hub.problem(d.DeviceKey, ip, "The station sent no data. Trying a new link.")
+			text := "The station sent no data"
+			if n, ok := r.(interface{ Note() string }); ok && n.Note() != "" {
+				text += ": " + n.Note()
+			}
+			hub.problem(d.DeviceKey, ip, text+". Trying a new link.")
 			return got
 		}
 		got = true

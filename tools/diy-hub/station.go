@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"net"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -36,7 +37,22 @@ type Session struct {
 	names *Names
 	// The longest wait for the next part of a state.
 	partWait time.Duration
+	// The first read waited after the login, and an empty read was asked
+	// again.
+	settled, retried bool
+	// What the station sent to the last read, in words, when it sent no
+	// data.
+	note string
 }
+
+// The wait before the first read after the login, and before a second
+// ask after an empty read, as in pecron-monitor (local_transport.py): a
+// station can close the link or send nothing on a read right after the
+// login.
+var (
+	firstReadWait = 500 * time.Millisecond
+	retryWait     = time.Second
+)
 
 // Dial opens a link to the station at addr (host:port) and logs in with
 // the key of the device (base64).
@@ -130,10 +146,36 @@ func (s *Session) login(timeout time.Duration) error {
 // state in more than one part. It gives the fields by name, or an empty
 // map when the station sent no data.
 func (s *Session) Read(timeout time.Duration) (map[string]any, error) {
+	if !s.settled {
+		s.settled = true
+		time.Sleep(firstReadWait)
+	}
+	fields, err := s.readOnce(timeout)
+	if err == nil && len(fields) == 0 && !s.retried {
+		s.retried = true
+		time.Sleep(retryWait)
+		fields, err = s.readOnce(timeout)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if len(fields) == 0 {
+		return map[string]any{}, nil
+	}
+	return decode(fields, s.names), nil
+}
+
+// Note tells what the station sent to the last read with no data: the
+// problem of the station on the page of the hub and in DIY.
+func (s *Session) Note() string { return s.note }
+
+// readOnce asks for the state one time, and collects its parts.
+func (s *Session) readOnce(timeout time.Duration) ([]field, error) {
 	if err := s.send(cmdRead, nil); err != nil {
 		return nil, err
 	}
 	var fields []field
+	var acks, empty, closed, other int
 	wait := timeout
 	for n := 0; n < 10; n++ {
 		s.conn.SetReadDeadline(time.Now().Add(wait))
@@ -150,16 +192,20 @@ func (s *Session) Read(timeout time.Duration) (map[string]any, error) {
 			return nil, err
 		}
 		if f.cmd == cmdReadAck {
+			acks++
 			continue
 		}
 		if f.cmd != cmdReadData {
+			other++
 			continue
 		}
 		if len(f.payload) == 0 {
+			empty++
 			continue
 		}
 		plain, err := s.decrypt(f.payload)
 		if err != nil {
+			closed++
 			continue
 		}
 		fields = append(fields, parseFields(plain)...)
@@ -167,10 +213,30 @@ func (s *Session) Read(timeout time.Duration) (map[string]any, error) {
 		wait = s.partWait
 	}
 	s.conn.SetReadDeadline(time.Time{})
-	if len(fields) == 0 {
-		return map[string]any{}, nil
+	s.note = readNote(acks, empty, closed, other)
+	return fields, nil
+}
+
+// readNote tells, in words, what a station sent to a read with no data.
+func readNote(acks, empty, closed, other int) string {
+	text := "it answered the ask"
+	if acks == 0 {
+		text = "it did not answer the ask"
 	}
-	return decode(fields, s.names), nil
+	var sent []string
+	if empty > 0 {
+		sent = append(sent, fmt.Sprintf("%d empty parts", empty))
+	}
+	if closed > 0 {
+		sent = append(sent, fmt.Sprintf("%d parts that the key does not open", closed))
+	}
+	if other > 0 {
+		sent = append(sent, fmt.Sprintf("%d other messages", other))
+	}
+	if len(sent) == 0 {
+		return text + " and sent no parts"
+	}
+	return text + ", and sent " + strings.Join(sent, ", ")
 }
 
 // errRefused: the station answered a write with an error.

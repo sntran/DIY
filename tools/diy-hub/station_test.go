@@ -255,3 +255,38 @@ func TestConfig(t *testing.T) {
 		t.Fatal("bad JSON gave no error")
 	}
 }
+
+func TestEmptyRead(t *testing.T) {
+	fake := newFakeStation(t, f5000Parts()...)
+	fake.emptyAll = true
+	s, err := Dial(fake.addr(), fake.authKey(), nil, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	s.SetPartWait(50 * time.Millisecond)
+	got, err := s.Read(200 * time.Millisecond)
+	if err != nil || len(got) != 0 {
+		t.Fatalf("%v %v", got, err)
+	}
+	// The read asked two times: the station answered, and sent nothing.
+	if reads, _ := fake.counts(); reads != 2 {
+		t.Fatalf("reads %d", reads)
+	}
+	if s.Note() != "it answered the ask and sent no parts" {
+		t.Fatalf("note %q", s.Note())
+	}
+
+	for _, c := range []struct {
+		acks, empty, closed, other int
+		want                       string
+	}{
+		{0, 0, 0, 0, "it did not answer the ask and sent no parts"},
+		{1, 2, 0, 0, "it answered the ask, and sent 2 empty parts"},
+		{1, 0, 3, 1, "it answered the ask, and sent 3 parts that the key does not open, 1 other messages"},
+	} {
+		if got := readNote(c.acks, c.empty, c.closed, c.other); got != c.want {
+			t.Fatalf("%q, not %q", got, c.want)
+		}
+	}
+}
