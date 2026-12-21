@@ -464,7 +464,7 @@ msgstr ""
 msgid "A different tab changed this build. This page shows that build now."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1413
+#: lib/diy_web/live/home_live.ex:1415
 #, elixir-autogen, elixir-format
 msgid "A room or a zone cannot go over a different one."
 msgstr ""
@@ -474,27 +474,27 @@ msgstr ""
 msgid "A wall of a room is from 2 to 200 feet long, and a room stays near the house."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1416
+#: lib/diy_web/live/home_live.ex:1418
 #, elixir-autogen, elixir-format
 msgid "A zone stays in the van."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1552
+#: lib/diy_web/live/home_live.ex:1557
 #, elixir-autogen, elixir-format
 msgid "Choose a floor of the house."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1554
+#: lib/diy_web/live/home_live.ex:1559
 #, elixir-autogen, elixir-format
 msgid "Choose a house first."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1553
+#: lib/diy_web/live/home_live.ex:1558
 #, elixir-autogen, elixir-format
 msgid "Choose a place: inside, outside or the roof."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1549
+#: lib/diy_web/live/home_live.ex:1554
 #, elixir-autogen, elixir-format
 msgid "Choose how you use the batteries."
 msgstr ""
@@ -564,7 +564,7 @@ msgstr ""
 msgid "Give the price in cents, from 0 to 200."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1551
+#: lib/diy_web/live/home_live.ex:1556
 #, elixir-autogen, elixir-format
 msgid "Give the room a name."
 msgstr ""
@@ -624,7 +624,7 @@ msgstr ""
 msgid "The file is not a build of this app."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1546
+#: lib/diy_web/live/home_live.ex:1551
 #, elixir-autogen, elixir-format
 msgid "The night must start and end at different hours."
 msgstr ""
@@ -1139,7 +1139,7 @@ msgstr ""
 msgid "The cab, the engine bay and the roof of the van stay where they are."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1415
+#: lib/diy_web/live/home_live.ex:1417
 #, elixir-autogen, elixir-format
 msgid "An item cannot stand in front of a door."
 msgstr ""
