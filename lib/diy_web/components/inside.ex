@@ -617,7 +617,7 @@ defmodule DIYWeb.Inside do
     <%!-- A part that the station does not have has no switch: only its
       name and its status. The rows are in one element that stays: a row
       that comes moves no key below it. --%>
-    <div id={"#{@prefix}-switches"} class="contents">
+    <div :if={@maker != "hub"} id={"#{@prefix}-switches"} class="contents">
       <div :for={switch <- @station.switches} class="flex flex-col gap-1">
         <div id={"#{@prefix}-#{switch.part}"} class="stage-switch-row stage-row-plain">
           <span :if={switch.state == "none"} id={"#{@prefix}-#{switch.part}-label"}>

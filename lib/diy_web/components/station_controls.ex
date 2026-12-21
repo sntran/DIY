@@ -1,15 +1,18 @@
 defmodule DIYWeb.StationControls do
   @moduledoc """
-  The controls of a station of a home hub that are not switches, below its
-  switches in the panel of the station:
+  The controls of a station of a home hub: the markup only. The logic and
+  the data are in `DIYWeb.MakerLink` (`station/2` and its events), so a
+  panel and the screen of a station can show them.
 
-  - The speed of the AC charge. The hub sets it on the home network
-    (`tools/diy-hub/control.go`). A select sends the event `maker_charge`
-    with the item and the speed in %. The app of Pecron sets the speed in
-    steps of 10 %.
-  - The rules of the station, which the hub runs (`tools/diy-hub/rules.go`).
-    The events `hub_rule_add`, `hub_rule_toggle` and `hub_rule_delete` go
-    to `DIYWeb.MakerLink`.
+  - `io/1`: the AC outlets, the DC outlets and the speed of the AC charge.
+    The hub changes them on the home network (`tools/diy-hub/control.go`).
+    Each change asks first, in the browser (`data-confirm`). A switch
+    sends the event `maker_switch` (item, maker, part, on). The speed goes
+    with the key Set (the event `maker_charge`: item and speed in %). The
+    app of Pecron sets the speed in steps of 10 %.
+  - `rules/1`: the rules of the station, which the hub runs
+    (`tools/diy-hub/rules.go`). The events `hub_rule_add`,
+    `hub_rule_toggle` and `hub_rule_delete` go to `DIYWeb.MakerLink`.
   """
   use DIYWeb, :html
 
@@ -26,10 +29,10 @@ defmodule DIYWeb.StationControls do
 
   attr :item, :string, required: true, doc: "the id of the item"
 
-  @doc "The speed of the AC charge and the rules of a station of a hub."
+  @doc "The controls and the rules of a station of a hub."
   def controls(assigns) do
     ~H"""
-    <.charge station={@station} item={@item} />
+    <.io station={@station} item={@item} />
     <.rules :if={@station.rules} station={@station} />
     """
   end
@@ -41,29 +44,100 @@ defmodule DIYWeb.StationControls do
   attr :item, :string, required: true, doc: "the id of the item"
 
   @doc """
+  The rows of the AC outlets, the DC outlets and the speed of the AC
+  charge. A part that the station does not have has no switch: only its
+  name and its status.
+  """
+  def io(assigns) do
+    ~H"""
+    <div id="hub-io" class="flex flex-col gap-2">
+      <div :for={switch <- @station.switches} class="flex flex-col gap-1">
+        <div id={"hub-#{switch.part}"} class="stage-switch-row stage-row-plain">
+          <span :if={switch.state == "none"} id={"hub-#{switch.part}-label"}>{switch.name}</span>
+          <label
+            :if={switch.state != "none"}
+            for={"hub-switch-#{switch.part}"}
+            id={"hub-#{switch.part}-label"}
+          >
+            {switch.name}
+          </label>
+          <button
+            :if={switch.state != "none"}
+            type="button"
+            id={"hub-switch-#{switch.part}"}
+            role="switch"
+            class="stage-switch"
+            aria-labelledby={"hub-#{switch.part}-label"}
+            aria-describedby={"hub-#{switch.part}-state"}
+            aria-checked={to_string(switch.state == "on")}
+            aria-disabled={
+              to_string(
+                switch.state not in ~w(on off) or switch.pending != nil or switch.link == false
+              )
+            }
+            data-confirm={confirm_text(switch)}
+            phx-click="maker_switch"
+            phx-value-item={@item}
+            phx-value-maker="hub"
+            phx-value-part={switch.part}
+            phx-value-on={to_string(switch.state != "on")}
+          ></button>
+        </div>
+        <p id={"hub-#{switch.part}-state"} role="status" class="text-sm">
+          {MakerLink.switch_text(switch, "hub")}
+        </p>
+      </div>
+      <.charge station={@station} item={@item} />
+    </div>
+    """
+  end
+
+  @doc "The question before a switch changes a part."
+  def confirm_text(%{state: "on", name: name}), do: "Turn the #{name} off?"
+  def confirm_text(%{name: name}), do: "Turn the #{name} on?"
+
+  attr :station, :map,
+    required: true,
+    doc: "the station of an item (`DIYWeb.MakerLink.station/2`)"
+
+  attr :item, :string, required: true, doc: "the id of the item"
+
+  @doc """
   The row of the speed of the AC charge, or nothing: the station does not
-  tell its speed. While a change waits, or with no link, the select does
-  not change.
+  tell its speed. The key Set sends the speed of the select, after a
+  question. While a change waits, or with no link, the select and the key
+  do not work.
   """
   def charge(%{station: %{charge: %{} = charge}} = assigns) do
     assigns = assign(assigns, charge: charge, shown: charge.pending || speed(charge.value))
 
     ~H"""
-    <form id="hub-charge-form" phx-change="maker_charge" class="flex flex-col gap-1">
+    <form id="hub-charge-form" phx-submit="maker_charge" class="flex flex-col gap-1">
       <input type="hidden" name="item" value={@item} />
       <div class="stage-switch-row stage-row-plain">
         <label for="hub-charge">AC charge speed</label>
-        <select
-          id="hub-charge"
-          name="value"
-          class="select select-sm w-24"
-          aria-describedby="hub-charge-state"
-          disabled={@charge.pending != nil or not @charge.link}
-        >
-          <option :for={speed <- speeds()} value={speed} selected={speed == @shown}>
-            {speed}%
-          </option>
-        </select>
+        <div class="flex gap-2">
+          <select
+            id="hub-charge"
+            name="value"
+            class="select select-sm w-24"
+            aria-describedby="hub-charge-state"
+            disabled={@charge.pending != nil or not @charge.link}
+          >
+            <option :for={speed <- speeds()} value={speed} selected={speed == @shown}>
+              {speed}%
+            </option>
+          </select>
+          <button
+            type="submit"
+            id="hub-charge-set"
+            class="btn btn-sm"
+            data-confirm="Change the AC charge speed of the station?"
+            disabled={@charge.pending != nil or not @charge.link}
+          >
+            Set
+          </button>
+        </div>
       </div>
       <p id="hub-charge-state" role="status" class="text-sm">{charge_text(@charge)}</p>
     </form>

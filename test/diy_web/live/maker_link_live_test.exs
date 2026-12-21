@@ -942,6 +942,10 @@ defmodule DIYWeb.MakerLinkLiveTest do
     assert has_element?(view, "#hub-switch-dc[aria-checked=false]")
     assert has_element?(view, "#hub-charge option[value='30'][selected]")
     assert has_element?(view, "#hub-charge-state", "It is 30%.")
+    # Each change asks first.
+    assert has_element?(view, ~s(#hub-switch-ac[data-confirm="Turn the AC outlets off?"]))
+    assert has_element?(view, ~s(#hub-switch-dc[data-confirm="Turn the DC outlets on?"]))
+    assert has_element?(view, "#hub-charge-set[data-confirm]")
 
     # A switch: the hook asks the hub. The hub tells the end.
     view |> element("#hub-switch-dc") |> render_click()
@@ -986,7 +990,7 @@ defmodule DIYWeb.MakerLinkLiveTest do
     render_change(view, "maker_charge", %{"item" => id, "value" => "x"})
     render_change(view, "maker_charge", %{"item" => "other", "value" => "20"})
     refute_push_event(view, "maker:control", %{part: "charge"})
-    view |> element("#hub-charge-form") |> render_change(%{"item" => id, "value" => "20"})
+    view |> element("#hub-charge-form") |> render_submit(%{"value" => "20"})
 
     assert_push_event(view, "maker:control", %{
       maker: "hub",
@@ -1018,7 +1022,7 @@ defmodule DIYWeb.MakerLinkLiveTest do
       "part" => "charge"
     })
 
-    view |> element("#hub-charge-form") |> render_change(%{"item" => id, "value" => "20"})
+    view |> element("#hub-charge-form") |> render_submit(%{"value" => "20"})
 
     render_hook(view, "maker:control_done", %{
       "maker" => "hub",
@@ -1040,7 +1044,7 @@ defmodule DIYWeb.MakerLinkLiveTest do
   end
 
   test "a home hub: the rules of a station", %{conn: conn} do
-    {view, id} = station_page(conn)
+    {view, _id} = station_page(conn)
     hub(view, "connected")
     hub_stations(view, [f5000(%{"ac" => "on", "charge" => 30})])
     view |> element("#maker-choice-0") |> render_click()
@@ -1298,7 +1302,11 @@ defmodule DIYWeb.MakerLinkLiveTest do
             "value" => 1
           }
 
-    hub_state(view, %{"rules" => many})
+    hub_state(view, %{
+      "rules" => many,
+      "setup" => %{"id" => "c23", "cmd" => "rules", "state" => "done"}
+    })
+
     assert has_element?(view, "#hub-rule-add[disabled]")
 
     render_click(view, "hub_rule_add", %{
