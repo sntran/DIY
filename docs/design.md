@@ -1491,7 +1491,12 @@ the levels, the rooms (or the zones), the items and their looks.
 - From above, the back of the house (y = 0) is at the top of the screen,
   as the move buttons have it. A drag moves an item. A tap on a floor
   chooses the room, and a drag on the chosen room moves it, with its
-  items, on the grid of 6 in. The names of the rooms are on the plan.
+  items, on the grid of 6 in.
+- The button Names shows the names of the rooms and of the items from
+  above. It is off at first, so the names do not hide the plan: then only
+  the chosen room has its name. The device keeps the choice. A name that
+  would cover a name already there does not show, and the rooms go first.
+  A ghost always has its name, and a device of Home Assistant its state.
 - From above is a blueprint: a grid with a line for each foot and a darker
   line for each 5 feet, in the house and in the van. The lines are at the
   feet of the plan, so they meet the walls. A drag puts the back corner of

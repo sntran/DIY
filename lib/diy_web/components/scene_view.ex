@@ -3,9 +3,10 @@ defmodule DIYWeb.SceneView do
   The scene of a house or of a van on a page (`DIYWeb.HouseScene`,
   `DIYWeb.VanScene`), drawn by the browser (the hook Scene,
   `assets/js/scene.js`): from above to place the items, and in 3D to look.
-  The buttons of the levels show a level and the levels under it. From
-  above, the scene shows the state of each device of Home Assistant (on,
-  off, or unavailable) on its item.
+  The buttons of the levels show a level and the levels under it. The
+  button Names shows the names of the rooms and of the items from above.
+  From above, the scene shows the state of each device of Home Assistant
+  (on, off, or unavailable) on its item.
   """
 
   use Phoenix.Component
@@ -37,11 +38,21 @@ defmodule DIYWeb.SceneView do
       class="space-y-2"
     >
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="join" role="group" aria-label="The view">
-          <button type="button" data-view="top" aria-pressed="true" class={@toggle}>
-            From above
+        <div class="flex items-center gap-2">
+          <div class="join" role="group" aria-label="The view">
+            <button type="button" data-view="top" aria-pressed="true" class={@toggle}>
+              From above
+            </button>
+            <button type="button" data-view="3d" aria-pressed="false" class={@toggle}>3D</button>
+          </div>
+          <button
+            type="button"
+            data-names
+            aria-pressed="false"
+            class="btn btn-sm btn-ghost aria-pressed:bg-base-300"
+          >
+            Names
           </button>
-          <button type="button" data-view="3d" aria-pressed="false" class={@toggle}>3D</button>
         </div>
         <div class="join overflow-x-auto" role="group" aria-label="The level">
           <button

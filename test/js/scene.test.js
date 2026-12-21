@@ -315,12 +315,12 @@ function element() {
   }
 }
 
-function setup(sceneFacts = facts, {three = fakeThree(), root = true} = {}) {
+function setup(sceneFacts = facts, {three = fakeThree(), root = true, storage = {}} = {}) {
   const frames = []
   const status = {textContent: ""}
   const canvasBox = {clientWidth: 360, clientHeight: 640, children: [], appendChild(el) { this.children.push(el) }}
-  const button = (key, v) => ({dataset: {[key]: v}, attrs: {}, setAttribute(k, x) { this.attrs[k] = x }})
-  const buttons = ["top", "3d"].map((v) => button("view", v)).concat(sceneFacts.levels.map((l) => button("level", l.id)))
+  const button = (key, v) => ({dataset: {[key]: v}, attrs: {}, setAttribute(k, x) { this.attrs[k] = x }, hasAttribute(k) { return k === "data-names" && "names" in this.dataset }})
+  const buttons = ["top", "3d"].map((v) => button("view", v)).concat(sceneFacts.levels.map((l) => button("level", l.id)), [button("names", "")])
   let observed = null
   let watched = null
   const doc = {createElement: () => element()}
@@ -328,6 +328,10 @@ function setup(sceneFacts = facts, {three = fakeThree(), root = true} = {}) {
     THREE: three.T,
     document: doc,
     requestAnimationFrame: (f) => (frames.push(f), frames.length),
+    // The storage of the device: a map, or a browser that refuses it.
+    localStorage: storage === null
+      ? {getItem() { throw new Error("no") }, setItem() { throw new Error("no") }}
+      : {getItem: (k) => (k in storage ? storage[k] : null), setItem: (k, v) => (storage[k] = v)},
     ResizeObserver: class { constructor(f) { observed = f } observe() {} disconnect() { three.log.disconnected = true } },
     MutationObserver: class { constructor(f) { watched = f } observe(el, o) { this.o = o } disconnect() { three.log.unwatched = true } },
   }
@@ -341,13 +345,13 @@ function setup(sceneFacts = facts, {three = fakeThree(), root = true} = {}) {
     removeEventListener: (t) => delete listeners[t],
     closest: () => (root ? rootEl : null),
     querySelector: (sel) => (sel === "[data-canvas]" ? canvasBox : status),
-    querySelectorAll: (sel) => buttons.filter((b) => (sel.includes("data-view") ? b.dataset.view : b.dataset.level)),
+    querySelectorAll: (sel) => buttons.filter((b) => (sel.includes("data-view") ? b.dataset.view : sel.includes("data-names") ? "names" in b.dataset : b.dataset.level)),
   }
   const pushed = []
   const hook = Object.assign({el, pushEvent: (n, p, cb) => (pushed.push([n, p]), cb && cb())}, sceneHook(() => Promise.resolve()))
   const flush = () => { while (frames.length) frames.shift()() }
   const change = (k, v) => ((attrs[k] = v), watched())
-  return {hook, three, attrs, status, canvasBox, buttons, listeners, rootEl, el, pushed, flush, frames, change, resize: () => observed(), win}
+  return {hook, three, attrs, status, canvasBox, buttons, listeners, rootEl, el, pushed, flush, frames, change, resize: () => observed(), win, storage}
 }
 
 const click = (t, b) => t.listeners.click({target: {closest: () => b}})
@@ -405,11 +409,10 @@ test("the hook draws the house from above at the next frame: floors, walls, roof
   assert.equal(top.position.y, 100)
   // The 3D view starts far enough to fill the canvas.
   near(Math.hypot(eye.position.x, eye.position.y - 1, eye.position.z), 4 / Math.sin(Math.atan(Math.tan((38 * Math.PI) / 360) * (360 / 640))))
-  // The names of the rooms of the level: as wide as their rooms at most.
-  // A room with no name has none.
-  assert.deepEqual(labels(t).map((l) => l.textContent), ["Kitchen", "Yard", "Lamp"])
-  assert.equal(labels(t)[0].style.maxWidth, `${Math.max(Math.abs((100 * INCH - 2) - (0 - 2)) / 10 * 180 - 4, 0)}px`)
-  assert.match(labels(t)[2].className, /bg-info/)
+  // The names are off at first: only the ghost has its name.
+  assert.equal(t.buttons.at(-1).attrs["aria-pressed"], "false")
+  assert.deepEqual(labels(t).map((l) => l.textContent), ["Lamp"])
+  assert.match(labels(t)[0].className, /bg-info/)
   // No model of World.
   assert.deepEqual(t.three.log.loads, [])
   assert.equal(t.rootEl.listeners.keydown !== undefined, true)
@@ -465,7 +468,7 @@ test("the buttons: the 3D view, and the roof with the house under it", async () 
   click(t, null)
   click(t, t.buttons[1])
   assert.equal(t.hook.view, "3d")
-  assert.deepEqual(t.buttons.map((b) => b.attrs["aria-pressed"]), ["false", "true", "true", "false"])
+  assert.deepEqual(t.buttons.map((b) => b.attrs["aria-pressed"]), ["false", "true", "true", "false", "false"])
   assert.equal(controls.enabled, true)
   t.flush()
   assert.equal(t.three.log.renders.at(-1), eye)
@@ -473,7 +476,7 @@ test("the buttons: the 3D view, and the roof with the house under it", async () 
   assert.equal(labels(t).length, 0)
   click(t, t.buttons[3])
   assert.equal(t.hook.level, "roof")
-  assert.deepEqual(t.buttons.map((b) => b.attrs["aria-pressed"]), ["false", "true", "false", "true"])
+  assert.deepEqual(t.buttons.map((b) => b.attrs["aria-pressed"]), ["false", "true", "false", "true", "false"])
   // The roof shows all: no cut. The walls of floor 1 are whole.
   assert.equal(cut.constant, 1000)
   assert.deepEqual(t.hook.three.world.children.slice(2).map((g) => g.visible), [true, true, true])
@@ -545,6 +548,55 @@ test("a new scene builds again; the chosen item or room has a frame", async () =
   t.change("data-room", "top")
   t.flush()
   assert.equal(labels(t).filter((l) => /border-dashed/.test(l.className)).length, 0)
+})
+
+test("the button Names: the names of the rooms and the items, kept on the device", async () => {
+  const t = setup()
+  t.hook.mounted()
+  await t.hook.ready
+  t.flush()
+  // Off: only the chosen room has its name.
+  t.change("data-room", "kitchen")
+  t.flush()
+  assert.deepEqual(labels(t).filter((l) => !/border-dashed/.test(l.className)).map((l) => l.textContent), ["Kitchen", "Lamp"])
+  // On: all the rooms of the level, as wide as their rooms at most, and the
+  // items with an id and a name.
+  click(t, t.buttons.at(-1))
+  assert.equal(t.storage["diy:scene-names"], "on")
+  assert.equal(t.buttons.at(-1).attrs["aria-pressed"], "true")
+  t.flush()
+  const names = labels(t).filter((l) => !/border-dashed/.test(l.className))
+  assert.deepEqual(names.map((l) => l.textContent), ["Kitchen", "Yard", "Fridge", "Lamp"])
+  assert.equal(names[0].style.maxWidth, `${Math.abs(100 * INCH) * 18 - 4}px`)
+  assert.match(names[2].className, /text-\[10px\]/)
+  assert.equal(names[2].style.maxWidth, "90px")
+  // Off again.
+  click(t, t.buttons.at(-1))
+  assert.equal(t.storage["diy:scene-names"], "off")
+  // The device keeps the choice for the next page.
+  const t2 = setup(facts, {storage: {"diy:scene-names": "on"}})
+  t2.hook.mounted()
+  assert.equal(t2.hook.names, true)
+  assert.equal(t2.buttons.at(-1).attrs["aria-pressed"], "true")
+  // A browser that refuses the storage: the names start off, and a tap
+  // still works.
+  const t3 = setup(facts, {storage: null})
+  t3.hook.mounted()
+  assert.equal(t3.hook.names, false)
+  click(t3, t3.buttons.at(-1))
+  assert.equal(t3.hook.names, true)
+})
+
+test("a name that would cover a name already there does not show", async () => {
+  // Two items at the same place: only the first has its name.
+  const twins = {...facts, items: [...facts.items, {...facts.items[0], id: "i9", name: "Freezer"}]}
+  const t = setup(twins, {storage: {"diy:scene-names": "on"}})
+  t.hook.mounted()
+  await t.hook.ready
+  t.flush()
+  const names = labels(t).map((l) => l.textContent)
+  assert.ok(names.includes("Fridge"))
+  assert.ok(!names.includes("Freezer"))
 })
 
 test("the hub has its pill, and a device of Home Assistant its state", async () => {

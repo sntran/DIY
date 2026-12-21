@@ -44,6 +44,8 @@ defmodule DIYWeb.PlanLiveTest do
     # room.
     assert has_element?(view, "#house-scene button[data-view=top]", "From above")
     assert has_element?(view, "#house-scene button[data-level=ground]", "Floor 1")
+    # The names of the rooms and of the items are off at first (the hook).
+    assert has_element?(view, "#house-scene button[data-names][aria-pressed=false]", "Names")
     assert has_element?(view, "#house-plan > div.flex > #add-room")
     refute has_element?(view, "#house-scene #add-room")
 

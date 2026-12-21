@@ -18,6 +18,10 @@
 // and the walls of the level are cut (the cut of the level), so the view
 // from above shows the rooms as a plan. A level with no cut shows all.
 //
+// From above, the button Names (data-names) shows the names of the rooms
+// and of the items. It is off at first: only the chosen room has its name.
+// The device keeps the choice.
+//
 // From above, the names of the ghosts of the devices of Home Assistant,
 // the pill of the hub, and the state of each device (data-states: on, off
 // or unavailable) are over the scene. A tap on a ghost adds its item
@@ -47,6 +51,8 @@ export const ITEM_GRID = 3
 // for each 5 feet, as on a blueprint.
 export const FOOT = 12 * 0.0254
 export const BLUEPRINT = 0x2b4a6f
+// The key of the choice of the names on the device.
+export const NAMES = "diy:scene-names"
 
 // The colors of the materials of the models (the tops of the faces of
 // assets/css/app.css), for a light scene. A class of a face ("i-glass",
@@ -434,6 +440,8 @@ export function sceneHook(load) {
       this.text = this.el.getAttribute("data-scene")
       this.facts = JSON.parse(this.text)
       this.level = this.facts.level
+      this.names = this.store("get") === "on"
+      this.pressNames()
       this.watch = new this.win.MutationObserver(() => this.updated())
       this.watch.observe(this.el, {attributes: true, attributeFilter: ["data-scene", "data-item", "data-room", "data-states"]})
       this.el.addEventListener("click", (e) => this.button(e))
@@ -466,14 +474,38 @@ export function sceneHook(load) {
 
     // A button of the view (data-view) or of the level (data-level).
     button(e) {
-      const b = e.target.closest("button[data-view], button[data-level]")
+      const b = e.target.closest("button[data-view], button[data-level], button[data-names]")
       if (!b) return
+      if (b.hasAttribute("data-names")) return this.toggleNames()
       if (b.dataset.view) this.view = b.dataset.view
       if (b.dataset.level) this.level = b.dataset.level
       for (const x of this.el.querySelectorAll("button[data-view]")) x.setAttribute("aria-pressed", String(x.dataset.view === this.view))
       for (const x of this.el.querySelectorAll("button[data-level]")) x.setAttribute("aria-pressed", String(x.dataset.level === this.level))
       // A new level cuts its walls at a new height.
       if (this.three) b.dataset.level ? this.build() : this.show()
+    },
+
+    // The names of the rooms and of the items from above: off at first, so
+    // they do not hide the plan. The device keeps the choice.
+    toggleNames() {
+      this.names = !this.names
+      this.store("set", this.names ? "on" : "off")
+      this.pressNames()
+      if (this.three) this.draw()
+    },
+
+    pressNames() {
+      for (const x of this.el.querySelectorAll("button[data-names]")) x.setAttribute("aria-pressed", String(this.names))
+    },
+
+    // The storage of the device. A browser can refuse it (a private tab):
+    // the scene then forgets the choice.
+    store(how, value) {
+      try {
+        return how === "set" ? this.win.localStorage.setItem(NAMES, value) : this.win.localStorage.getItem(NAMES)
+      } catch {
+        return null
+      }
     },
 
     // The arrow keys on an item or a room of the list.
@@ -748,16 +780,27 @@ export function sceneHook(load) {
         el.dataset.ha = state
       }
       // A name is as wide as its room at most: a long name ends with "…".
-      const put = (text, point, ghost, room) => {
+      const looks = {
+        ghost: "absolute -translate-x-1/2 -translate-y-full rounded-full bg-info px-2 text-xs text-info-content",
+        room: "absolute -translate-x-1/2 -translate-y-1/2 truncate rounded bg-base-100/80 px-1 text-xs",
+        item: "absolute -translate-x-1/2 -translate-y-1/2 truncate rounded bg-base-100/70 px-0.5 text-[10px] leading-tight",
+      }
+      // A name of a room or of an item that would cover a name already
+      // there does not show: so the names never stack. The rooms go first.
+      const taken = []
+      const put = (text, point, kind, room) => {
         const [left, y] = screen(point)
+        const most = room ? Math.max(Math.abs(screen(room[1])[0] - screen(room[0])[0]) - 4, 0) : 90
+        const [w, h] = kind === "item" ? [Math.min(text.length * 5.5 + 4, most), 14] : [Math.min(text.length * 6.5 + 8, most), 18]
+        const box = [left - w / 2, y - h / 2, left + w / 2, y + h / 2]
+        if (kind !== "ghost" && taken.some((o) => box[0] < o[2] && o[0] < box[2] && box[1] < o[3] && o[1] < box[3])) return
+        taken.push(box)
         const el = this.win.document.createElement("span")
         el.textContent = text
-        el.className = ghost
-          ? "absolute -translate-x-1/2 -translate-y-full rounded-full bg-info px-2 text-xs text-info-content"
-          : "absolute -translate-x-1/2 -translate-y-1/2 truncate rounded bg-base-100/80 px-1 text-xs"
+        el.className = looks[kind]
         el.style.left = `${left}px`
         el.style.top = `${y}px`
-        if (room) el.style.maxWidth = `${Math.max(Math.abs(screen(room[1])[0] - screen(room[0])[0]) - 4, 0)}px`
+        if (kind !== "ghost") el.style.maxWidth = `${most}px`
         labels.appendChild(el)
       }
       // The frame of the chosen room or item: a line round it.
@@ -780,7 +823,9 @@ export function sceneHook(load) {
       for (const room of this.facts.rooms) {
         const p = room.plan
         const corners = [[p.x * INCH, p.y * INCH, room.z], [(p.x + p.w) * INCH, (p.y + p.d) * INCH, room.z]]
-        if (room.level === this.level && room.name) put(room.name, [(p.x + p.w / 2) * INCH, (p.y + p.d / 2) * INCH, room.z], false, corners)
+        // With the names off, only the chosen room has its name.
+        const named = this.names || room.id === this.el.getAttribute("data-room")
+        if (room.level === this.level && room.name && named) put(room.name, [(p.x + p.w / 2) * INCH, (p.y + p.d / 2) * INCH, room.z], "room", corners)
       }
       // A ghost has its name. The hub of Home Assistant has a pill with the
       // light of the link (the color of data-ha on the page). A device of
@@ -790,7 +835,8 @@ export function sceneHook(load) {
         if (item.level !== this.level) continue
         const [ew, ed] = extent(item)
         const middle = [(item.x + ew / 2) * INCH, (item.y + ed / 2) * INCH, item.base]
-        if (item.ghost) put(item.name, middle, true)
+        if (item.ghost) put(item.name, middle, "ghost")
+        else if (this.names && item.id && item.name && !item.hub) put(item.name, middle, "item")
         if (item.hub) hub(middle, item)
         if (item.id && states[item.id]) dot(middle, states[item.id])
       }
