@@ -30,10 +30,17 @@ defmodule DIYWeb.Stage do
   label on the back of a TV. A tap on the tag goes to the number in the
   panel.
 
-  A Home Assistant hub is the only item with its own screen. The LED screen
-  on its top asks for the address of Home Assistant (the slot `screen`). The
-  hook puts it on the top of the last frame (`region/1`). The model comes
-  near enough to read it.
+  A Home Assistant hub has its own screen. The LED screen on its top asks
+  for the address of Home Assistant (the slot `screen`). The hook puts it on
+  the top of the last frame (`region/1`). The model comes near enough to
+  read it.
+
+  A power station of a home hub (the F5000LFP) also has its own screen
+  (`zoom`): its touch screen, with its live numbers
+  (`DIYWeb.StationScreen`). The whole station shows first, with the screen
+  small on its front. A tap on the screen brings the model near, until the
+  screen is large enough to use. A tap next to the screen, the Escape key
+  and the key "Whole station" show the whole station again.
   """
   use DIYWeb, :html
 
@@ -49,12 +56,13 @@ defmodule DIYWeb.Stage do
   # The items with a screen: the place of the screen on the model, in
   # meters. A screen on the front is in the plane y, from x, z. A screen on
   # the top is in the plane z, from x, y. The tags of a TV are on its
-  # screen, and the LED screen of a hub is on its top.
+  # screen, and the LED screen of a hub is on its top. The screen of a power
+  # station (the F5000LFP) is the glass of its touch screen.
   @screens %{
     "tv" => {:front, {0.015, 0.137, 0.135}, {1.09, 0.57}},
     "computer" => {:front, {0.015, 0.107, 0.135}, {0.58, 0.358}},
     "microwave" => {:front, {0.03, 0.464, 0.04}, {0.42, 0.28}},
-    "power_station" => {:front, {0.045, 0.377, 0.262}, {0.461, 0.145}},
+    "power_station" => {:front, {0.152, 0.382, 0.336}, {0.082, 0.056}},
     "smart_meter" => {:front, {0.035, 0.15, 0.08}, {0.18, 0.18}},
     "cpap" => {:top, {0.04, 0.012, 0.111}, {0.12, 0.128}},
     "home_assistant" => {:top, {0.0078, 0.0078, 0.0256}, {0.086, 0.086}}
@@ -84,8 +92,10 @@ defmodule DIYWeb.Stage do
   @doc """
   The face of the model of a kind: its screen, or else the middle of its
   front (3/4 of its width, and all its height). The tags are on it. The
-  LED screen of a hub is on its face, on its top. The face of a model of
-  power station is its panel (`DIYWeb.Icon.StationShapes.screen/1`).
+  LED screen of a hub is on its face, on its top. The face of the F5000LFP
+  is the glass of its touch screen. The face of a model of power station
+  with a look of its own is its panel
+  (`DIYWeb.Icon.StationShapes.screen/1`).
   """
   def region({"power_station", model}), do: StationShapes.screen(model)
 
@@ -262,7 +272,11 @@ defmodule DIYWeb.Stage do
     doc:
       "the state of the device of the item in Home Assistant (`on`, `off` or `unavailable`), for its model"
 
-  slot :screen, doc: "the LED screen of a hub: on the top of its model"
+  attr :zoom, :boolean,
+    default: false,
+    doc: "the screen is small on the model, and a tap brings it near (a power station)"
+
+  slot :screen, doc: "the screen of the item: on the top of a hub, or on the front of a station"
   slot :inner_block, required: true, doc: "the panel"
 
   @doc """
@@ -291,7 +305,7 @@ defmodule DIYWeb.Stage do
         data-item={@item}
         data-start={numbers(@frames.start)}
         data-region={numbers(@frames.region)}
-        data-screen={@screen != [] && "true"}
+        data-screen={@screen != [] && if(@zoom, do: "tap", else: "true")}
         data-ha={@state}
         role="dialog"
         aria-modal="true"
@@ -351,12 +365,40 @@ defmodule DIYWeb.Stage do
           <span class="stage-spot-mark" aria-hidden="true">+</span>{spot.tag}
         </button>
         <div
-          :if={@screen != []}
+          :if={@screen != [] and not @zoom}
           id={"#{@id}-screen"}
           class="stage-screen"
           phx-mounted={JS.ignore_attributes(["style"])}
         >
           {render_slot(@screen)}
+        </div>
+        <%!-- The screen of a station: small on the model, and it does not
+          take a tap or the focus (inert) until it comes near. The hook
+          changes inert: a patch keeps it. --%>
+        <div
+          :if={@screen != [] and @zoom}
+          id={"#{@id}-screen"}
+          class="stage-screen stage-screen-tap"
+          phx-mounted={JS.ignore_attributes(["style"])}
+        >
+          <div
+            id={"#{@id}-screen-body"}
+            class="stage-screen-body"
+            inert
+            phx-mounted={JS.ignore_attributes(["inert"])}
+          >
+            {render_slot(@screen)}
+          </div>
+          <button
+            type="button"
+            id={"#{@id}-screen-open"}
+            class="stage-screen-open"
+            data-zoom-in
+            aria-label="Use the screen of the station"
+          ></button>
+          <button type="button" id={"#{@id}-screen-close"} class="stage-screen-close" data-zoom-out>
+            Whole station
+          </button>
         </div>
       </div>
     </div>

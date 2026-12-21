@@ -578,6 +578,10 @@ defmodule DIYWeb.Inside do
   attr :maker, :string, default: nil
   attr :text, :any, required: true, doc: "the words of the state of a switch"
 
+  attr :screen, :boolean,
+    default: false,
+    doc: "the station has its touch screen on the stage (`DIYWeb.StationScreen`)"
+
   attr :link_text, :any,
     default: nil,
     doc: "the words of the link of the station, or `nil` (`DIYWeb.HomeAssistant.link_text/1`)"
@@ -662,8 +666,27 @@ defmodule DIYWeb.Inside do
         </p>
       </div>
     </div>
-    <DIYWeb.StationControls.controls :if={@maker == "hub"} station={@station} item={@item} />
+    <%!-- A station with its touch screen has these screens on it. --%>
+    <DIYWeb.StationControls.controls
+      :if={@maker == "hub" and not @screen}
+      station={@station}
+      item={@item}
+    />
     """
+  end
+
+  # A station of a home hub with the look of the F5000LFP has its touch
+  # screen on the stage (DIYWeb.StationScreen): the glass of its model is
+  # the region of the stage (DIYWeb.Stage.region/1).
+  defp touch_screen?(%{type: "power_station"} = item, %{maker: "hub", found: true}),
+    do: Icon.Shapes.look(item) == "power_station"
+
+  defp touch_screen?(_item, _unit), do: false
+
+  # The energy of the battery of a station and its extra batteries, in kWh.
+  defp battery_kwh(%{params: params}) do
+    kwh = (params["kwh"] || 0) + (params["extra_kwh"] || 0)
+    if is_number(kwh) and kwh > 0, do: kwh
   end
 
   # A number of a power station, or "Not known".
@@ -1096,7 +1119,8 @@ defmodule DIYWeb.Inside do
         solar: solar,
         name: Catalog.name(assigns.item),
         device: device(assigns.build, assigns.item, assigns.ha_devices),
-        twin: twin(assigns.build, assigns.item)
+        twin: twin(assigns.build, assigns.item),
+        touch: touch_screen?(assigns.item, assigns.unit)
       )
 
     ~H"""
@@ -1112,9 +1136,13 @@ defmodule DIYWeb.Inside do
       }
       close={@close}
       state={@power && @power.state}
+      zoom={@touch}
     >
       <:screen :if={@item.type == "home_assistant"}>
         <HomeAssistant.screen ha={@ha} />
+      </:screen>
+      <:screen :if={@touch}>
+        <DIYWeb.StationScreen.screen station={@unit} item={@item.id} kwh={battery_kwh(@item)} />
       </:screen>
 
       <section
@@ -1340,9 +1368,13 @@ defmodule DIYWeb.Inside do
           the item has a unit: a part that comes or goes moves the key below
           it, and that key loses the focus. --%>
         <div :if={@unit} id="maker-station" class="contents">
+          <p :if={@touch} id="maker-screen-note" class="text-sm">
+            Tap the screen on the station to use it, as on the real one.
+          </p>
           <.station_parts
             :if={@unit.found}
             station={@unit}
+            screen={@touch}
             prefix={@unit.maker}
             item={@item.id}
             event="maker_switch"

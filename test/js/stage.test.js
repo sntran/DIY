@@ -4,7 +4,7 @@ import {test} from "node:test"
 import assert from "node:assert/strict"
 import fc from "fast-check"
 import {
-  OUT, BACK, PING, FRONT, SCREEN_W, SCREEN_MIN, screenAt, numbers, easeOut, easeIn, frameAt, rectOf, restPose, areaOf, placement, pointAt,
+  OUT, BACK, PING, ZOOM, FRONT, SCREEN_W, zoomPose, posedBox, tapScreenOf, SCREEN_MIN, screenAt, numbers, easeOut, easeIn, frameAt, rectOf, restPose, areaOf, placement, pointAt,
   screenOf, between, transformOf, fly, inside, cssString, browserParts, pageParts, stageHook,
 } from "../../assets/js/stage.js"
 
@@ -271,6 +271,8 @@ const classes = () => {
 // patch puts the other attributes back to those of the server. The title
 // takes the focus only when the panel shows. The page is narrow (the panel
 // at the bottom), or wide (the panel at the right). A hub has its screen.
+// A station has its touch screen (screen "tap"), with a body and a key to
+// bring it near.
 function page({reduce = false, plan = true, onPlan = true, start = "-5 -10 10 20", top = 0, rem = 16, screen = false} = {}) {
   const time = clock()
   const timers = []
@@ -317,16 +319,27 @@ function page({reduce = false, plan = true, onPlan = true, start = "-5 -10 10 20
     scrollIntoView(options) { this.scrolls.push(options) },
     querySelector: (selector) => (assert.equal(selector, "input:not([type=hidden]), select"), input),
   }
-  const hubScreen = screen && element({
-    classList: classes(), offsetWidth: 300,
-    querySelector: (selector) => (assert.equal(selector, "input:not([type=hidden])"), {focus: () => focus.push("address")}),
+  const key = {focus: () => focus.push("screen-key")}
+  const open = {focus: () => focus.push("open")}
+  const body = element({
+    querySelector: (selector) => (assert.equal(selector, "button:not([disabled]), select:not([disabled]), input:not([disabled])"), key),
   })
+  body.attrs.set("inert", "")
+  const hubScreen = screen === "tap"
+    ? element({
+      classList: classes(), offsetWidth: 300,
+      querySelector: (selector) => ({".stage-screen-body": body, "[data-zoom-in]": open})[selector],
+    })
+    : screen && element({
+      classList: classes(), offsetWidth: 300,
+      querySelector: (selector) => (assert.equal(selector, "input:not([type=hidden])"), {focus: () => focus.push("address")}),
+    })
   const closeLink = {getAttribute: (name) => (assert.equal(name, "href"), "/inside?room=r2")}
   let clicked = null
   const js = {patches: [], states: []}
   const el = {
     ownerDocument: doc,
-    dataset: {item: "i7", start, region: "-20 -10 20 -10 -20 10"},
+    dataset: {item: "i7", start, region: "-20 -10 20 -10 -20 10", ...(screen === "tap" && {screen: "tap"})},
     clientWidth: 390,
     clientHeight: 844,
     addEventListener: (type, f) => { clicked = f },
@@ -345,10 +358,15 @@ function page({reduce = false, plan = true, onPlan = true, start = "-5 -10 10 20
   const hook = Object.assign({el, js: () => ({
     patch: (href) => js.patches.push(href),
     setAttribute(node, name, value) {
-      assert.equal(node, el)
-      js.states.push(value)
+      if (node !== el) return node.attrs.set(name, value)
+      if (name === "data-stage") js.states.push(value)
       kept.set(name, value)
       attrs.set(name, value)
+    },
+    removeAttribute(node, name) {
+      if (node !== el) return node.attrs.delete(name)
+      kept.delete(name)
+      attrs.delete(name)
     },
   })}, stageHook(() => ({
     now: time.now, frame: time.frame, reduce: () => reduce, rem: () => rem, wait: (f, ms) => timers.push([f, ms]),
@@ -379,7 +397,7 @@ function page({reduce = false, plan = true, onPlan = true, start = "-5 -10 10 20
   const scale = () => Number(model.style.transform.match(/scale\((.*)\)/)[1])
   return {
     hook, time, timers, head, focus, frames, model, panel, js, attrs, patch, listeners, resize, press, click, closeLink,
-    visible, scale, el, spots, field, screen: hubScreen,
+    visible, scale, el, spots, field, screen: hubScreen, body,
   }
 }
 
@@ -630,4 +648,113 @@ test("the focus does not go back to an element that went away", () => {
   p.hook.previous = {isConnected: false, focus: () => p.focus.push("gone")}
   p.hook.destroyed()
   assert.notEqual(p.focus.at(-1), "gone")
+})
+
+test("the zoom to the touch screen of a station: its pose, its box, and the screen on the glass", () => {
+  const box = {left: 10, top: 20, k: 2}
+  const pose = zoomPose(box, {left: -100, top: -50, k: 10})
+  assert.deepEqual(pose, {x: -110, y: -70, s: 5})
+  assert.deepEqual(posedBox(box, pose), {left: -100, top: -50, k: 10})
+  assert.deepEqual(posedBox(box, FRONT), box)
+  // The glass is 40 by 20 units: 80 by 40 px at 2 px a unit. The screen is
+  // SCREEN_W px wide, and its matrix scales it to the glass.
+  const view = [-50, -50, 100, 100]
+  const region = [-20, -10, 20, -10, -20, 10]
+  const screen = tapScreenOf(box, view, region)
+  close(screen.width, SCREEN_W)
+  close(screen.height, SCREEN_W / 2)
+  close(screen.matrix[0], 80 / SCREEN_W)
+  close(screen.matrix[3], 40 / (SCREEN_W / 2))
+  close(screen.matrix[1], 0)
+  close(screen.matrix[2], 0)
+  close(screen.matrix[4], 10 + 30 * 2)
+  close(screen.matrix[5], 20 + 40 * 2)
+  // A large font: a larger screen, on the same glass.
+  const large = tapScreenOf(box, view, region, 20)
+  close(large.width, SCREEN_W * 1.25)
+  close(large.matrix[0] * large.width, 80)
+})
+
+test("a station: a tap on its touch screen brings it near, and Escape or a tap next to it shows the whole station", () => {
+  const p = page({screen: "tap"})
+  const scaleOf = () => Number(p.screen.style.transform.match(/^matrix\(([^,]+),/)[1])
+  // The whole model shows, with the screen small on its glass.
+  close(Number.parseFloat(p.model.style.width), 295.16)
+  assert.equal(p.screen.style.width, `${SCREEN_W}px`)
+  assert.ok(scaleOf() < 1)
+  p.time.tick(0)
+  p.time.tick(OUT)
+  assert.equal(p.body.attrs.has("inert"), true)
+
+  // A tap on the screen: the model comes near. A resize in the zoom does
+  // not stop it.
+  p.click({}, "[data-zoom-in]")
+  assert.equal(p.attrs.get("data-zoom"), "true")
+  assert.equal(p.body.attrs.has("inert"), false)
+  p.time.tick(ZOOM / 2)
+  p.resize.get("resize")()
+  p.time.tick(ZOOM)
+  // Near, the glass is SCREEN_W px wide: the screen has no scale.
+  close(scaleOf(), 1)
+  close(p.scale(), (SCREEN_W / 40) / 2.9516, 1e-3)
+  assert.equal(p.focus.at(-1), "screen-key")
+  // A second tap does nothing. A resize keeps the model near.
+  p.click({}, "[data-zoom-in]")
+  p.resize.get("resize")()
+  close(scaleOf(), 1)
+  // A tap on a key of the screen keeps it near.
+  p.click({dataset: {show: "nothing"}}, "[data-show]")
+  assert.equal(p.attrs.get("data-zoom"), "true")
+
+  // Escape: the whole station again. The stage stays.
+  assert.equal(p.press("Escape"), true)
+  p.time.tick(ZOOM)
+  assert.equal(p.attrs.has("data-zoom"), false)
+  assert.equal(p.body.attrs.has("inert"), true)
+  assert.equal(p.scale(), 1)
+  close(scaleOf(), (40 * 2.9516) / SCREEN_W, 1e-3)
+  assert.equal(p.focus.at(-1), "open")
+  assert.notEqual(p.js.states.at(-1), "closing")
+  // The key "Whole station" when the station is whole: no change.
+  p.click({}, "[data-zoom-out]")
+  assert.equal(p.attrs.has("data-zoom"), false)
+
+  // Near again: a tap next to the screen shows the whole station, and does
+  // not close the stage.
+  p.click({}, "[data-zoom-in]")
+  p.time.tick(ZOOM)
+  const scrim = {
+    target: {closest: (wanted) => (wanted === ".stage-scrim" || wanted === "[data-close]" ? p.closeLink : null)},
+    prevented: false, stopped: false,
+    preventDefault() { this.prevented = true },
+    stopPropagation() { this.stopped = true },
+  }
+  p.hook.click(scrim)
+  assert.equal(scrim.prevented && scrim.stopped, true)
+  p.time.tick(ZOOM)
+  assert.equal(p.attrs.has("data-zoom"), false)
+  assert.deepEqual(p.js.patches, [])
+
+  // Near, the key "Whole station" does the same. Then a close flies back
+  // from where the model is, and a tap on the screen does nothing.
+  p.click({}, "[data-zoom-in]")
+  p.time.tick(ZOOM)
+  p.click({}, "[data-zoom-out]")
+  p.time.tick(ZOOM / 2)
+  p.click(p.closeLink)
+  p.click({}, "[data-zoom-in]")
+  p.time.tick(BACK)
+  assert.deepEqual(p.js.patches, ["/inside?room=r2"])
+  assert.equal(p.attrs.has("data-zoom"), false)
+})
+
+test("a station with less motion: the zoom is at once", () => {
+  const p = page({screen: "tap", reduce: true})
+  p.time.tick(0)
+  p.click({}, "[data-zoom-in]")
+  close(p.scale(), (SCREEN_W / 40) / 2.9516, 1e-3)
+  assert.equal(p.focus.at(-1), "screen-key")
+  p.click({}, "[data-zoom-out]")
+  assert.equal(p.scale(), 1)
+  assert.equal(p.focus.at(-1), "open")
 })

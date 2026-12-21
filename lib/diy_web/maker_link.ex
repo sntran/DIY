@@ -96,7 +96,8 @@ defmodule DIYWeb.MakerLink do
            rule_adding: nil,
            rule_help: false,
            io_page: 1,
-           io_detail: nil
+           io_detail: nil,
+           screen_page: "home"
          }}
       )
 
@@ -205,6 +206,7 @@ defmodule DIYWeb.MakerLink do
         charge: charge(maker, device, parts, online, controls),
         rules: if(maker == "hub", do: HubRules.view(link, device)),
         io: if(maker == "hub", do: %{page: link.io_page, detail: link.io_detail}),
+        screen: if(maker == "hub", do: link.screen_page),
         details: details,
         unit: unit,
         maker: maker,
@@ -521,6 +523,23 @@ defmodule DIYWeb.MakerLink do
       end
 
     {:halt, assign(socket, makers: Map.put(socket.assigns.makers, "hub", link))}
+  end
+
+  # The page of the touch screen of a station of a hub
+  # (DIYWeb.StationScreen). A new page starts at its first state.
+  def handle_event("station_page", %{"page" => page}, socket) do
+    case socket.assigns.makers["hub"] do
+      %{} = link ->
+        link =
+          if page in DIYWeb.StationScreen.pages(),
+            do: %{link | screen_page: page, io_page: 1, io_detail: nil},
+            else: link
+
+        {:halt, assign(socket, makers: Map.put(socket.assigns.makers, "hub", link))}
+
+      nil ->
+        {:halt, socket}
+    end
   end
 
   def handle_event(_event, _params, socket), do: {:cont, socket}

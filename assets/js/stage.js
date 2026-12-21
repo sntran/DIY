@@ -14,6 +14,13 @@
 // tag goes to its number in the panel. "Show me where" in the panel shows
 // the tag. The LED screen of a hub goes on the top of its model.
 //
+// The touch screen of a power station (data-screen="tap") is small on the
+// front of the whole model first. A tap on it brings the model near (the
+// zoom), until the screen is SCREEN_W px wide: then the person uses it. A
+// tap next to the screen, the Escape key, and the key "Whole station" show
+// the whole model again. The screen keeps the size of its page (SCREEN_W
+// px), and a CSS matrix makes it as large as the glass of the model.
+//
 // With less motion (prefers-reduced-motion), the model is at once at its
 // place, and a close is at once. The stage is a modal dialog: the Tab key
 // keeps the focus in it (the hook Sheet).
@@ -23,6 +30,8 @@ import {sheetHook} from "./sheet.js"
 // The time of the flight out and of the flight back, in milliseconds.
 export const OUT = 900
 export const BACK = 650
+// The time of the zoom to the screen of a station, and back.
+export const ZOOM = 450
 // The time of the ring of "Show me where" (three rings of 0.7 s in the CSS).
 export const PING = 2100
 
@@ -137,6 +146,24 @@ export function screenAt(box, view, region, area, rem = 16) {
   return {width: area.width, height: area.height, matrix: [1, 0, 0, 1, area.left, area.top]}
 }
 
+// The pose that brings the model from its box to the box of the zoom: the
+// two boxes come from placement().
+export const zoomPose = (box, near) => ({x: near.left - box.left, y: near.top - box.top, s: near.k / box.k})
+
+// The box of the model in a pose: the pose moves and scales the box from
+// its top left.
+export const posedBox = (box, {x, y, s}) => ({left: box.left + x, top: box.top + y, k: box.k * s})
+
+// The touch screen of a station on the glass of the model: the screen has
+// the width of its page (SCREEN_W px for a font of 16 px), and the height
+// of the glass at that width. The matrix scales it to the glass.
+export function tapScreenOf(box, view, region, rem = 16) {
+  const {width, height, matrix: [a, b, c, d, e, f]} = screenOf(box, view, region)
+  const w = SCREEN_W * rem / 16
+  const h = w * height / width
+  return {width: w, height: h, matrix: [a * width / w, b * width / w, c * height / h, d * height / h, e, f]}
+}
+
 // A pose between two poses: a at 0, b at 1.
 export const between = (a, b, t) => ({x: a.x * (1 - t) + b.x * t, y: a.y * (1 - t) + b.y * t, s: a.s * (1 - t) + b.s * t})
 
@@ -190,6 +217,8 @@ export function stageHook(parts = pageParts) {
       this.model = this.el.querySelector(".stage-model")
       this.panel = this.el.querySelector(".stage-panel")
       this.screen = this.el.querySelector(".stage-screen")
+      this.tap = this.el.dataset.screen === "tap"
+      this.zoomed = false
       this.spots = [...this.el.querySelectorAll("[data-spot]")]
       this.frames = [...this.model.querySelectorAll(".stage-frame")]
       this.flight = 0
@@ -280,7 +309,12 @@ export function stageHook(parts = pageParts) {
       const region = numbers(this.el.dataset.region)
       const area = areaOf(page, panel)
       const rem = this.parts.rem()
-      const box = placement(view, region, area, {screen: Boolean(this.screen), rem})
+      const box = placement(view, region, area, {screen: Boolean(this.screen) && !this.tap, rem})
+      this.box = box
+      if (this.tap) {
+        this.near = zoomPose(box, placement(view, region, area, {screen: true, rem}))
+        if (this.zoomed && !this.zooming) this.show(this.index, this.near)
+      }
       Object.assign(this.model.style, {
         left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px`,
       })
@@ -288,7 +322,8 @@ export function stageHook(parts = pageParts) {
         const [x, y] = pointAt(box, view, numbers(spot.dataset.at))
         Object.assign(spot.style, {left: `${x}px`, top: `${y}px`})
       }
-      if (this.screen) {
+      if (this.tap) this.placeScreen(this.pose)
+      else if (this.screen) {
         const {width, height, matrix} = screenAt(box, view, region, area, rem)
         Object.assign(this.screen.style, {
           width: `${width}px`, height: `${height}px`, transform: `matrix(${matrix.join(", ")})`,
@@ -297,6 +332,54 @@ export function stageHook(parts = pageParts) {
       // The notch of a panel at the right points at the middle of the model.
       const middle = box.top + box.height / 2 - panel.top
       this.panel.style.setProperty("--notch", `${Math.max(24, Math.min(panel.height - 48, middle))}px`)
+    },
+
+    // The touch screen of a station on the glass of the model, in a pose.
+    placeScreen(pose) {
+      if (!this.tap) return
+      const view = numbers(this.model.dataset.view)
+      const region = numbers(this.el.dataset.region)
+      const {width, height, matrix} = tapScreenOf(posedBox(this.box, pose), view, region, this.parts.rem())
+      Object.assign(this.screen.style, {
+        width: `${width}px`, height: `${height}px`, transform: `matrix(${matrix.join(", ")})`,
+      })
+    },
+
+    // The zoom to the touch screen of a station (near), or back to the
+    // whole model. Near, the screen takes taps and the focus.
+    zoom(near) {
+      if (!this.tap || this.closing || near === this.zoomed) return
+      this.zoomed = near
+      const js = this.js()
+      const body = this.screen.querySelector(".stage-screen-body")
+      if (near) {
+        js.setAttribute(this.el, "data-zoom", "true")
+        js.removeAttribute(body, "inert")
+      } else {
+        js.removeAttribute(this.el, "data-zoom")
+        js.setAttribute(body, "inert", "")
+      }
+      const focus = () => {
+        const target = near
+          ? body.querySelector("button:not([disabled]), select:not([disabled]), input:not([disabled])")
+          : this.screen.querySelector("[data-zoom-in]")
+        target?.focus({preventScroll: true})
+      }
+      const to = near ? this.near : FRONT
+      if (this.parts.reduce()) {
+        this.show(this.index, to)
+        return focus()
+      }
+      const id = ++this.flight
+      this.zooming = true
+      const last = this.frames.length - 1
+      fly({
+        from: this.pose, to, first: last, last, count: this.frames.length,
+        time: ZOOM, ease: easeOut, now: this.parts.now, frame: this.parts.frame,
+        show: (i, pose) => this.show(i, pose),
+        done: () => { this.zooming = false; focus() },
+        alive: () => id === this.flight,
+      })
     },
 
     // A tap on a tag: its number in the panel, with the focus.
@@ -351,10 +434,14 @@ export function stageHook(parts = pageParts) {
       this.frames.forEach((svg, i) => svg.toggleAttribute("hidden", i !== index))
       this.model.style.transformOrigin = "0 0"
       this.model.style.transform = transformOf(pose)
+      this.placeScreen(pose)
     },
 
     key(event) {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && this.zoomed) {
+        event.preventDefault()
+        this.zoom(false)
+      } else if (event.key === "Escape") {
         event.preventDefault()
         this.back(this.el.querySelector("[data-close]").getAttribute("href"))
       } else if (event.key === "Tab") {
@@ -364,6 +451,15 @@ export function stageHook(parts = pageParts) {
 
     // A close link: the item flies back first. A tag, or a "Show me where".
     click(event) {
+      if (event.target.closest("[data-zoom-in]")) return this.zoom(true)
+      if (event.target.closest("[data-zoom-out]")) return this.zoom(false)
+      // Near the screen of a station, a tap next to it shows the whole
+      // station: it does not close the stage.
+      if (this.zoomed && event.target.closest(".stage-scrim")) {
+        event.preventDefault()
+        event.stopPropagation()
+        return this.zoom(false)
+      }
       const link = event.target.closest("[data-close]")
       if (link) {
         event.preventDefault()
