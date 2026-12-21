@@ -271,7 +271,7 @@ test("the cloud of a hub: the hub part of a state, and a command", async () => {
 
   calls.length = 0
   reply = () => new Response(JSON.stringify({queued: true}), {status: 202})
-  assert.deepEqual(await cloud.command({cmd: "sign_in", maker: "pecron", password: "secret"}), {ok: true})
+  assert.deepEqual(await cloud.command({cmd: "sign_in", maker: "pecron", password: "secret"}), {ok: true, id: "id1"})
   const [url, options] = calls[0]
   assert.equal(url, `/hub/${HOME_ID}/command`)
   assert.equal(options.method, "POST")

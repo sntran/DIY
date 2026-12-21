@@ -815,6 +815,8 @@ defmodule DIYWeb.MakerLinkLiveTest do
     assert_push_event(view, "maker:hub_command", %{cmd: "unlink", keys: ["AABBCCDDEE01"]})
     render_click(view, "maker_hub_unlink", %{})
 
+    render_hook(view, "maker:command_done", %{"maker" => "hub", "error" => "other"})
+
     # A new key of a station that gave no key, after a question of the
     # browser.
     assert has_element?(view, "#hub-new-key-help")
@@ -824,6 +826,7 @@ defmodule DIYWeb.MakerLinkLiveTest do
     view |> element("#hub-new-key-AABBCCDDEE02") |> render_click()
     assert_push_event(view, "maker:hub_command", %{cmd: "new_key", keys: ["AABBCCDDEE02"]})
     render_click(view, "maker_hub_new_key", %{})
+    render_hook(view, "maker:command_done", %{"maker" => "hub", "error" => "other"})
 
     # The hub tells what it did, or why it did not.
     hub_state(view, %{"setup" => %{"cmd" => "link", "state" => "done", "devices" => []}})
@@ -860,6 +863,43 @@ defmodule DIYWeb.MakerLinkLiveTest do
     render_hook(view, "maker:hub", %{"maker" => "hub", "hub" => "x"})
     render_hook(view, "maker:hub", %{"maker" => "pecron"})
     refute has_element?(view, "#hub-setup")
+    # A command with its id: the card shows that the hub works and the keys
+    # wait, until the hub tells the end of that command.
+    render_hook(view, "maker:command_start", %{"maker" => "hub", "cmd" => "sign_in"})
+    render_hook(view, "maker:command_start", %{"maker" => "pecron"})
+    assert has_element?(view, "#hub-command .loading")
+    assert has_element?(view, "#hub-command", "The app sends it to the hub.")
+    assert has_element?(view, "#hub-sign-in button[disabled]")
+
+    render_hook(view, "maker:command_done", %{
+      "maker" => "hub",
+      "cmd" => "sign_in",
+      "id" => "c10"
+    })
+
+    assert has_element?(view, "#hub-command", "The hub gets it in the next half minute.")
+    hub_state(view, %{"setup" => %{"id" => "c9", "cmd" => "link", "state" => "done"}})
+    assert has_element?(view, "#hub-command", "The hub gets it in the next half minute.")
+    refute has_element?(view, "#hub-setup")
+    hub_state(view, %{"setup" => %{"id" => "c10", "cmd" => "sign_in", "state" => "working"}})
+    assert has_element?(view, "#hub-command .loading")
+    assert has_element?(view, "#hub-command", "The hub signs in to your account.")
+    refute has_element?(view, "#hub-setup")
+
+    hub_state(view, %{
+      "setup" => %{
+        "id" => "c10",
+        "cmd" => "sign_in",
+        "state" => "done",
+        "devices" => [%{"key" => "AABBCCDDEE02", "ok" => false}]
+      }
+    })
+
+    refute has_element?(view, "#hub-command")
+    assert has_element?(view, "#hub-setup", "Select the ones to link")
+    refute has_element?(view, "#hub-sign-in button[disabled]")
+    assert has_element?(view, "#hub-new-key-AABBCCDDEE02:not([disabled])")
+
     # A disconnect forgets the hub.
     hub(view, "none")
     hub(view, "connected")

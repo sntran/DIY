@@ -75,7 +75,8 @@ defmodule DIYWeb.MakerLink do
            region: nil,
            update: nil,
            hub: nil,
-           command: nil
+           command: nil,
+           command_id: nil
          }}
       )
 
@@ -237,7 +238,8 @@ defmodule DIYWeb.MakerLink do
         region: region,
         update: if(fresh, do: nil, else: old_link.update),
         hub: if(fresh, do: nil, else: old_link.hub),
-        command: if(fresh, do: nil, else: old_link.command)
+        command: if(fresh, do: nil, else: old_link.command),
+        command_id: if(fresh, do: nil, else: old_link.command_id)
     }
 
     # The controls are only for a generation of the link: a new token or
@@ -398,8 +400,18 @@ defmodule DIYWeb.MakerLink do
 
   def handle_event("maker_hub_new_key", _params, socket), do: {:halt, socket}
 
-  # The end of a command: it went to the relay, or an error. The hub tells
-  # what it did in its next state.
+  # The start of a command of the hook (also a sign-in, which goes to the
+  # hook only): the card shows that it goes.
+  def handle_event("maker:command_start", %{"maker" => "hub"}, socket) do
+    link = socket.assigns.makers["hub"]
+    link = %{link | command: "pending", command_id: nil}
+    {:halt, assign(socket, makers: Map.put(socket.assigns.makers, "hub", link))}
+  end
+
+  def handle_event("maker:command_start", _params, socket), do: {:halt, socket}
+
+  # The end of a command: it went to the relay (with its id), or an error.
+  # The hub tells what it did in its next state, with the same id.
   def handle_event("maker:command_done", %{"maker" => "hub"} = params, socket) do
     command =
       case params["error"] do
@@ -408,10 +420,9 @@ defmodule DIYWeb.MakerLink do
         _error -> "failed"
       end
 
-    link = socket.assigns.makers["hub"]
-
-    {:halt,
-     assign(socket, makers: Map.put(socket.assigns.makers, "hub", %{link | command: command}))}
+    id = if key?(params["id"]), do: params["id"]
+    link = %{socket.assigns.makers["hub"] | command: command, command_id: id}
+    {:halt, assign(socket, makers: Map.put(socket.assigns.makers, "hub", link))}
   end
 
   def handle_event("maker:command_done", _params, socket), do: {:halt, socket}
@@ -424,7 +435,8 @@ defmodule DIYWeb.MakerLink do
 
     case socket.assigns.makers["hub"] do
       %{state: "connected"} = link when keys != [] ->
-        makers = Map.put(socket.assigns.makers, "hub", %{link | command: "pending"})
+        link = %{link | command: "pending", command_id: nil}
+        makers = Map.put(socket.assigns.makers, "hub", link)
 
         {:halt,
          socket
@@ -457,6 +469,7 @@ defmodule DIYWeb.MakerLink do
     devices = if is_list(setup["devices"]), do: setup["devices"], else: []
 
     %{
+      id: if(key?(setup["id"]), do: setup["id"]),
       cmd: if(setup["cmd"] in ~w(sign_in link unlink new_key), do: setup["cmd"]),
       state: if(setup["state"] in ~w(working done failed), do: setup["state"]),
       error: text(setup["error"]),
@@ -475,6 +488,20 @@ defmodule DIYWeb.MakerLink do
         )
     }
   end
+
+  @doc """
+  Tells if the last command of the page waits for the hub: it goes to the
+  relay, or the hub has not told its end (its state has no setup with the
+  id of the command, or the hub still works on it).
+  """
+  def waiting?(%{command: command} = link) when command in ~w(pending sent) do
+    case link.hub && link.hub.setup do
+      %{id: id, state: state} when id != nil and id == link.command_id -> state == "working"
+      _setup -> true
+    end
+  end
+
+  def waiting?(_link), do: false
 
   @doc "The text of the last command of a page to a hub."
   def command_text("pending"), do: "The app sends it to the hub."
@@ -755,7 +782,22 @@ defmodule DIYWeb.MakerLink do
   # the hook (JS.dispatch), never to the LiveView: the hook seals it for
   # the hub.
   defp hub_devices(assigns) do
-    assigns = assign(assigns, setup: assigns.link.hub && assigns.link.hub.setup)
+    link = assigns.link
+    setup = link.hub && link.hub.setup
+    waiting = waiting?(link)
+    # The setup of the command that waits, and a setup of a command before
+    # it, which the card does not show while it waits.
+    mine = setup && setup.id != nil && setup.id == link.command_id
+    # The end that the hub told, when the card waits for no command.
+    shown = not waiting and (mine || link.command not in ~w(pending sent))
+
+    assigns =
+      assign(assigns,
+        setup: setup,
+        waiting: waiting,
+        progress: if(waiting, do: (mine && setup_text(setup)) || command_text(link.command)),
+        result: if(setup && shown, do: setup_text(setup))
+      )
 
     ~H"""
     <div id="hub-devices" class="space-y-2 pt-2">
@@ -794,13 +836,24 @@ defmodule DIYWeb.MakerLink do
             class="input input-sm w-64 max-w-full block"
           />
         </label>
-        <button class="btn btn-sm">Find devices</button>
+        <button class="btn btn-sm" disabled={@waiting}>Find devices</button>
       </form>
-      <p :if={@link.command} id="hub-command" role="status" class="text-sm">
+      <%!-- While the hub works on a command, the card shows that it works,
+        and the keys wait. --%>
+      <p :if={@progress} id="hub-command" role="status" class="text-sm flex gap-2 items-center">
+        <span class="loading loading-spinner loading-xs" aria-hidden="true"></span>
+        {@progress}
+      </p>
+      <p
+        :if={@link.command && not @waiting && @link.command not in ~w(pending sent)}
+        id="hub-command"
+        role="status"
+        class="text-sm"
+      >
         {command_text(@link.command)}
       </p>
-      <p :if={@setup && setup_text(@setup)} id="hub-setup" role="status" class="text-sm">
-        {setup_text(@setup)}
+      <p :if={@result} id="hub-setup" role="status" class="text-sm">
+        {@result}
       </p>
       <form
         :if={@setup && @setup.devices != []}
@@ -833,6 +886,7 @@ defmodule DIYWeb.MakerLink do
             id={"hub-new-key-#{device.key}"}
             phx-click="maker_hub_new_key"
             phx-value-key={device.key}
+            disabled={@waiting}
             data-confirm="Pecron makes a new key for this station, and its old key stops. Make a new key?"
             class="btn btn-xs"
           >
@@ -849,7 +903,7 @@ defmodule DIYWeb.MakerLink do
             Unlink
           </button>
         </div>
-        <button class="btn btn-sm">Link to the hub</button>
+        <button class="btn btn-sm" disabled={@waiting}>Link to the hub</button>
       </form>
     </div>
     """

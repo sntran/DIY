@@ -1176,7 +1176,8 @@ test("a command to a home hub: its end, a poll after it, and the part about the 
   assert.deepEqual(last(page, "maker:hub"), {maker: "hub", hub: {version: "0.3.0", setup: null}})
   const polls = urls.filter((url) => !url.endsWith("/command")).length
   await hub.command({cmd: "link", keys: ["5037CD3A3B91"]})
-  assert.deepEqual(last(page, "maker:command_done"), {maker: "hub", cmd: "link", error: null})
+  assert.deepEqual(last(page, "maker:command_done"), {maker: "hub", cmd: "link", error: null, id: "c1"})
+  assert.deepEqual(last(page, "maker:command_start"), {maker: "hub", cmd: "link"})
   // A poll comes after the command.
   await until(() => urls.filter((url) => !url.endsWith("/command")).length > polls)
   status = 403
