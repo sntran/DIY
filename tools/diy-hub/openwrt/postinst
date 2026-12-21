@@ -4,5 +4,8 @@
 [ -n "${IPKG_INSTROOT:-}" ] && exit 0
 grep -qxF /etc/diy-hub.json /etc/sysupgrade.conf 2>/dev/null || echo /etc/diy-hub.json >> /etc/sysupgrade.conf
 /etc/init.d/diy-hub enable
-/etc/init.d/diy-hub restart
+# A stop before the start: an upgrade starts the new program. On a first
+# install, procd has no service to stop, so the stop says nothing.
+/etc/init.d/diy-hub stop >/dev/null 2>&1
+/etc/init.d/diy-hub start
 exit 0
