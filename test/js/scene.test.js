@@ -4,10 +4,10 @@
 import {test} from "node:test"
 import assert from "node:assert/strict"
 import {
-  INCH, SCRIPTS, COLORS, OTHER, FLOORS, WALL, GROUND, CAP, GLASS, PATTERNS,
+  INCH, SCRIPTS, COLORS, OTHER, FLOORS, WALL, GROUND, CAP, GLASS, PATTERNS, FOOT, BLUEPRINT,
   color, lift, bounds, triangles, placement, rotate, toScene, planMove, fromScene, shown, roomAt,
   extent, center, snap, topView, arrows, arrow, reach, eyeAt, boxPoints, wallParts, wallHeight, pattern, shade,
-  roofPoints, loader, sceneHook,
+  roofPoints, loader, sceneHook, gridLines,
 } from "../../assets/js/scene.js"
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`)
@@ -121,6 +121,17 @@ test("the extent and the center of an item that moves, and the grid of a room", 
   assert.equal(snap(8), 6)
   assert.equal(snap(-2), 0)
   assert.ok(Object.is(snap(-2), 0))
+  assert.equal(snap(8, 3), 9)
+})
+
+test("the lines of the grid: one for each foot, and a darker one for each 5 feet", () => {
+  const lines = gridLines({x0: -0.1, y0: 0, x1: 6 * FOOT + 0.1, y1: FOOT}, 0.5)
+  // Across: 7 lines at 0 to 6 feet, the lines at 0 and 5 feet darker. Along:
+  // the lines at 0 and 1 foot.
+  assert.equal(lines.major.length / 6, 2 + 1)
+  assert.equal(lines.minor.length / 6, 5 + 1)
+  assert.deepEqual(lines.major.slice(0, 6), [0, 0, 0.5, 0, FOOT, 0.5])
+  assert.ok(lines.minor.every((v, i) => i % 3 !== 2 || v === 0.5))
 })
 
 test("the view from above: the back or the front at the top, and a van on a wide canvas", () => {
@@ -270,6 +281,8 @@ function fakeThree() {
       constructor() { super(); this.target = new Obj(); this.shadow = {camera: {}, mapSize: {set(w, h) { Object.assign(this, {w, h}) }}} }
     },
     Mesh: class extends Obj { constructor(geometry, material) { super(); Object.assign(this, {geometry, material}) } },
+    LineSegments: class extends Obj { constructor(geometry, material) { super(); Object.assign(this, {geometry, material}) } },
+    LineBasicMaterial: class { constructor(o) { Object.assign(this, o) } },
     BufferGeometry: class { setAttribute(n, a) { this[n] = a } computeVertexNormals() {} dispose() { log.disposedGeometry = (log.disposedGeometry || 0) + 1 } },
     Float32BufferAttribute: class { constructor(a, n) { Object.assign(this, {a, n}) } },
     Color: class { constructor(hex) { this.hex = hex } convertSRGBToLinear() { return this } },
@@ -355,8 +368,13 @@ test("the hook draws the house from above at the next frame: floors, walls, roof
   // joints of its tiles, and its walls with the glass and the sill of a
   // window and their dark tops. The yard has its floor (of an other
   // material: wood), and the roof its slopes.
-  assert.equal(world.children.length, 4)
-  const [, kitchen, yard, roof] = world.children
+  // The grid from above comes after the ground.
+  assert.equal(world.children.length, 5)
+  const [, grid, kitchen, yard, roof] = world.children
+  assert.equal(grid.visible, true)
+  assert.deepEqual(grid.children.map((l) => [l.material.opacity, l.material.color.hex, l.renderOrder]), [[0.2, BLUEPRINT, 1], [0.45, BLUEPRINT, 1]])
+  // From above, the floors have no patterns: the grid is in their place.
+  assert.equal(kitchen.children[1].visible, false)
   assert.deepEqual(kitchen.children.map((m) => m.material.color.hex), [FLOORS.tile, shade(FLOORS.tile, 0.86), WALL, GLASS, 0xfbfbfc, CAP])
   // The glass is pale. A floor takes shadows and casts none; a wall casts.
   assert.equal(kitchen.children[3].material.transparent, true)
@@ -370,7 +388,7 @@ test("the hook draws the house from above at the next frame: floors, walls, roof
   assert.equal(world.children[0].material.color.hex, GROUND)
   assert.equal(roof.children.length, 1)
   // The roof hides on floor 1, and its item too.
-  assert.deepEqual(world.children.slice(1).map((g) => g.visible), [true, true, false])
+  assert.deepEqual(world.children.slice(2).map((g) => g.visible), [true, true, false])
   assert.deepEqual(group.children.map((g) => g.visible), [true, false, true, true])
   // A planned item and a ghost are pale. The same color shares its material.
   assert.equal(part(t, "i2").material.opacity, 0.45)
@@ -404,7 +422,7 @@ test("the model of World of a van loads, and a van has no ground", async () => {
   await t.hook.ready
   assert.equal(t.hook.root, t.el)
   assert.equal(t.status.textContent, "Loading the 3D model…")
-  assert.equal(t.hook.three.world.children.length, 3)
+  assert.equal(t.hook.three.world.children.length, 4)
   const [{url, ok, no}] = t.three.log.loads
   assert.equal(url, "/van.gltf")
   const model = new t.three.Obj()
@@ -458,11 +476,14 @@ test("the buttons: the 3D view, and the roof with the house under it", async () 
   assert.deepEqual(t.buttons.map((b) => b.attrs["aria-pressed"]), ["false", "true", "false", "true"])
   // The roof shows all: no cut. The walls of floor 1 are whole.
   assert.equal(cut.constant, 1000)
-  assert.deepEqual(t.hook.three.world.children.slice(1).map((g) => g.visible), [true, true, true])
-  const ys = t.hook.three.world.children[1].children[2].geometry.position.a.filter((_, i) => i % 3 === 1)
+  assert.deepEqual(t.hook.three.world.children.slice(2).map((g) => g.visible), [true, true, true])
+  // In 3D, no grid, and the floors have their patterns.
+  assert.equal(t.hook.three.world.children[1].visible, false)
+  assert.equal(t.hook.three.world.children[2].children[1].visible, true)
+  const ys = t.hook.three.world.children[2].children[2].geometry.position.a.filter((_, i) => i % 3 === 1)
   near(Math.max(...ys), 2.7)
   // With whole walls, no dark tops.
-  assert.ok(!t.hook.three.world.children[1].children.some((m) => m.material.color.hex === CAP))
+  assert.ok(!t.hook.three.world.children[2].children.some((m) => m.material.color.hex === CAP))
   assert.ok(world !== undefined)
   // A turn of the 3D view draws, and the eye stays where the person put it.
   controls.listeners.start()
@@ -514,7 +535,7 @@ test("a new scene builds again; the chosen item or room has a frame", async () =
   t.change("data-item", null)
   t.change("data-room", "kitchen")
   t.flush()
-  assert.equal(highlight.on, t.hook.three.world.children[1])
+  assert.equal(highlight.on, t.hook.three.world.children[2])
   click(t, t.buttons[0])
   t.flush()
   const room = labels(t).find((l) => /border-dashed/.test(l.className))
@@ -593,15 +614,18 @@ test("from above: a drag of an item sends its new center and its room; a drop ou
   assert.equal(t.hook.three.group.children[0].position.x, 0)
   t.three.setFloor({x: 10 * INCH, z: 20 * INCH})
   pointer(t, "pointermove", 40, 10)
-  assert.equal(t.hook.three.group.children[0].position.x, 10 * INCH)
+  // Its back corner goes on the grid of 3 inches: from 10, 10 to 21, 30.
+  near(t.hook.three.group.children[0].position.x, 11 * INCH)
+  near(t.hook.three.group.children[0].position.z, 20 * INCH)
   // A move with no floor under the pointer changes nothing.
   t.three.setFloor(null)
   pointer(t, "pointermove", 50, 10)
-  assert.equal(t.hook.three.group.children[0].position.x, 10 * INCH)
+  near(t.hook.three.group.children[0].position.x, 11 * INCH)
   pointer(t, "pointerup", 40, 10)
   // The fridge is 30 by 20 after its turn: its center was at 25, 20.
-  assert.deepEqual(t.pushed, [["place_item", {id: "i1", room: "kitchen", x: 35, y: 40}]])
-  // Out of the rooms: the room of the item stays.
+  assert.deepEqual(t.pushed, [["place_item", {id: "i1", room: "kitchen", x: 36, y: 40}]])
+  // Out of the rooms: the room of the item stays. Its corner goes on the
+  // grid: 10 in gives 9 in.
   t.pushed.length = 0
   t.three.setHit(part(t, "i1"))
   t.three.setFloor({x: 0, z: 0})
@@ -609,7 +633,7 @@ test("from above: a drag of an item sends its new center and its room; a drop ou
   t.three.setFloor({x: 1000 * INCH, z: 0})
   pointer(t, "pointermove", 90, 10)
   pointer(t, "pointerup", 90, 10)
-  assert.deepEqual(t.pushed, [["place_item", {id: "i1", room: "kitchen", x: 1025, y: 20}]])
+  assert.deepEqual(t.pushed, [["place_item", {id: "i1", room: "kitchen", x: 1026, y: 19}]])
   // A pick looks only at the items that show and have an id: the fridge
   // and the ghost. Not at the furniture, and not at the item of the roof.
   assert.equal(t.three.log.picked.length, 2)
@@ -626,9 +650,10 @@ test("from above: a drag of the chosen room moves it on the grid, with its items
   pointer(t, "pointerdown", 10, 10)
   t.three.setFloor({x: -1.5 + 20 * INCH, z: -1.5 + 4 * INCH})
   pointer(t, "pointermove", 40, 20)
-  // The walls and the items of the kitchen move together.
-  assert.equal(t.hook.three.world.children[1].position.x, 20 * INCH)
-  assert.equal(t.hook.three.group.children[0].position.x, 20 * INCH)
+  // The walls and the items of the kitchen move together, on the grid of
+  // 6 inches: 20 in gives 18 in.
+  near(t.hook.three.world.children[2].position.x, 18 * INCH)
+  near(t.hook.three.group.children[0].position.x, 18 * INCH)
   pointer(t, "pointerup", 40, 20)
   assert.deepEqual(t.pushed, [["move_room", {id: "kitchen", dx: 18, dy: 6}]])
   // The yard does not move: a drag there is a tap that goes too far.

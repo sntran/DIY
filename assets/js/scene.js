@@ -2,7 +2,9 @@
 // three.js (DIYWeb.HouseScene and DIYWeb.VanScene give the facts of the
 // scene in data-scene). It has two views of the same scene:
 //
-//   - From above: the person places the items. A drag moves an item, and
+//   - From above: the person places the items on a grid, as on a
+//     blueprint: a line for each foot, and a darker line for each 5 feet.
+//     A drag moves an item on 3 inches (a room on 6 inches), and
 //     the drop sends "place_item" (the center of the item and its room).
 //     A tap on an item opens it ("open_item"). A tap on the floor chooses
 //     the room under it ("select_room"). A drag on the chosen room moves
@@ -38,8 +40,13 @@ export const INCH = 0.0254
 export const SCRIPTS = ["/scene/three/three.min.js", "/scene/three/GLTFLoader.js", "/scene/three/OrbitControls.js"]
 // A move of the pointer up to this far (pixels) is a tap, not a drag.
 export const TAP = 5
-// A room moves on a grid of 6 inches.
+// A room moves on a grid of 6 inches, and an item on a grid of 3 inches.
 export const GRID = 6
+export const ITEM_GRID = 3
+// The lines of the grid from above: one for each foot, and a darker one
+// for each 5 feet, as on a blueprint.
+export const FOOT = 12 * 0.0254
+export const BLUEPRINT = 0x2b4a6f
 
 // The colors of the materials of the models (the tops of the faces of
 // assets/css/app.css), for a light scene. A class of a face ("i-glass",
@@ -244,8 +251,20 @@ export function center(item, dx, dy) {
   return {x: Math.round(item.x + ew / 2 + dx), y: Math.round(item.y + ed / 2 + dy)}
 }
 
-// A move of a room, on the grid.
-export const snap = (v) => Math.round(v / GRID) * GRID + 0
+// A move of a room, on the grid. A value on a grid of a size.
+export const snap = (v, size = GRID) => Math.round(v / size) * size + 0
+
+// The lines of the grid on a box of the plan (meters): the points of the
+// lines of each foot (`minor`) and of each 5 feet (`major`), at a height.
+// The lines are at the feet of the plan: so they meet the walls of the
+// rooms, which are on a grid of 6 inches.
+export function gridLines({x0, y0, x1, y1}, z) {
+  const out = {minor: [], major: []}
+  const line = (n, a, b) => (n % 5 === 0 ? out.major : out.minor).push(...a, ...b)
+  for (let n = Math.ceil(x0 / FOOT) + 0; n * FOOT <= x1; n++) line(n, [n * FOOT, y0, z], [n * FOOT, y1, z])
+  for (let n = Math.ceil(y0 / FOOT) + 0; n * FOOT <= y1; n++) line(n, [x0, n * FOOT, z], [x1, n * FOOT, z])
+  return out
+}
 
 // The view from above for a canvas: its half sizes (meters), its middle in
 // the scene, and the way up on the screen. The box of the facts (meters on
@@ -479,10 +498,10 @@ export function sceneHook(load) {
       renderer.domElement.style.display = "block"
       box.appendChild(renderer.domElement)
       const scene = new T.Scene()
-      scene.add(new T.HemisphereLight(0xffffff, 0x3a4048, 0.6))
+      scene.add(new T.HemisphereLight(0xffffff, 0x3a4048, 0.75))
       // The sun is at the back on the left, high: so the shadows fall to the
       // front on the right. Its shadows cover the box of the scene.
-      const sun = new T.DirectionalLight(0xffffff, 0.7)
+      const sun = new T.DirectionalLight(0xffffff, 0.6)
       const {x0, y0, x1, y1} = this.facts.box
       const span = Math.max(x1 - x0, y1 - y0)
       sun.position.set(-0.4 * span, 1.2 * span, -0.5 * span)
@@ -581,6 +600,20 @@ export function sceneHook(load) {
         const {x0, y0, x1, y1} = facts.ground
         world.add(Object.assign(this.mesh(boxPoints([x0, y0, -0.02], [x1 - x0, y1 - y0, 0.02]), GROUND), {castShadow: false}))
       }
+      // The grid from above, over the floors of the level and under its items.
+      const {colors} = this.three
+      const lines = gridLines(facts.box, facts.levels.find((l) => l.id === this.level).floor + 0.03)
+      const grid = new T.Group()
+      grid.userData = {grid: true}
+      for (const [k, opacity] of [["minor", 0.2], ["major", 0.45]]) {
+        const geometry = new T.BufferGeometry()
+        const points = []
+        for (let i = 0; i < lines[k].length; i += 3) points.push(...toScene(facts.frame, lines[k].slice(i, i + 3)))
+        geometry.setAttribute("position", new T.Float32BufferAttribute(points, 3))
+        colors[k] = colors[k] || new T.LineBasicMaterial({color: new T.Color(BLUEPRINT), transparent: true, opacity})
+        grid.add(Object.assign(new T.LineSegments(geometry, colors[k]), {renderOrder: 1}))
+      }
+      world.add(grid)
       for (const room of facts.rooms) {
         const g = new T.Group()
         g.userData = {room}
@@ -592,7 +625,7 @@ export function sceneHook(load) {
           // of its own shadow on it.
           g.add(Object.assign(this.mesh(boxPoints([x, y, room.z - room.slab], [w, d, room.slab]), hex), {castShadow: false}))
           const lines = pattern(room.floor, [x, y, w, d]).flatMap(([px, py, pw, pd]) => boxPoints([px, py, room.z], [pw, pd, 0.002]))
-          if (lines.length) g.add(Object.assign(this.mesh(lines, shade(hex, PATTERNS[room.floor].shade)), {castShadow: false}))
+          if (lines.length) g.add(Object.assign(this.mesh(lines, shade(hex, PATTERNS[room.floor].shade)), {castShadow: false, userData: {pattern: true}}))
         }
         // The walls: the parts of all of them in one mesh for each color.
         const high = wallHeight(room, this.facts, this.level)
@@ -626,6 +659,12 @@ export function sceneHook(load) {
       const level = this.facts.levels.find((l) => l.id === this.level)
       cut.constant = level.cut === null ? 1000 : level.cut
       for (const g of world.children) if (g.userData.room) g.visible = levels.has(g.userData.room.level)
+      // From above, the grid shows, as on a blueprint. In 3D, the patterns of
+      // the floors show in its place.
+      for (const g of world.children) {
+        if (g.userData.grid) g.visible = this.view === "top"
+        for (const m of g.children) if (m.userData.pattern) m.visible = this.view === "3d"
+      }
       for (const g of group.children) g.visible = levels.has(g.userData.item.level)
       controls.enabled = this.view === "3d"
       this.size()
@@ -819,7 +858,12 @@ export function sceneHook(load) {
       drag.moved = true
       const {floor} = this.pick(e)
       if (!floor) return
-      for (const g of drag.movers.groups) g.position.set(floor.x - drag.floor.x, 0, floor.z - drag.floor.z)
+      // The move goes on the grid: the back corner of an item on 3 inches,
+      // and a room by 6 inches.
+      const {x, y} = planMove(floor.x - drag.floor.x, floor.z - drag.floor.z)
+      const item = drag.movers.item && drag.movers.item.userData.item
+      const [dx, dy] = item ? [snap(item.x + x, ITEM_GRID) - item.x, snap(item.y + y, ITEM_GRID) - item.y] : [snap(x), snap(y)]
+      for (const g of drag.movers.groups) g.position.set(dx * INCH, 0, dy * INCH)
       this.draw()
     },
 

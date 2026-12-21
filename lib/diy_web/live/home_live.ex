@@ -718,6 +718,8 @@ defmodule DIYWeb.HomeLive do
 
   # An item that the person drops on the plan. x and y are its center on
   # the plan, in inches. The room is the room of that center (the hook).
+  # Its back corner goes on the grid of 3 inches of the plan, as the hook
+  # shows it. Then a snap to an item or a wall can move it (`DIY.Stack`).
   def handle_event("place_item", %{"id" => id, "room" => room, "x" => x, "y" => y}, socket)
       when is_number(x) and is_number(y) do
     build = socket.assigns.build
@@ -725,7 +727,7 @@ defmodule DIYWeb.HomeLive do
     with {:ok, item} <- Build.item(build, id),
          {:ok, %{plan: %{} = plan}} <- Build.room(build, room) do
       {w, d} = Layout.extent(item)
-      at = %{x: round(x - w / 2) - plan.x, y: round(y - d / 2) - plan.y}
+      at = %{x: grid(x - w / 2) - plan.x, y: grid(y - d / 2) - plan.y}
       # A drop snaps (`DIY.Stack`).
       plan_result(socket, Build.place_item(build, id, room, at, true), nil)
     else
@@ -1435,6 +1437,9 @@ defmodule DIYWeb.HomeLive do
 
   # A move in inches on a grid of 6 inches.
   defp step(inches), do: round(inches / 6) * 6
+
+  # A place on the grid of 3 inches of the items.
+  defp grid(inches), do: round(inches / 3) * 3
 
   # The plan of a room after a move of one of its walls.
   defp wall(plan, "x0", dx, _dy), do: {:ok, %{plan | x: plan.x + dx, w: plan.w - dx}}

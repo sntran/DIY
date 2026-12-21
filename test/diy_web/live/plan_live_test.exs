@@ -141,7 +141,9 @@ defmodule DIYWeb.PlanLiveTest do
       "y" => 50
     })
 
-    assert %{room: room, at: %{x: 90, y: 34}} = item_id(view, fridge.id)
+    # The back corner goes on the grid of 3 inches: 233.5 and 33.5 give 234
+    # and 33.
+    assert %{room: room, at: %{x: 90, y: 33}} = item_id(view, fridge.id)
     assert room == living.id
 
     # A fridge does not go on the roof.

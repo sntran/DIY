@@ -1492,6 +1492,13 @@ the levels, the rooms (or the zones), the items and their looks.
   as the move buttons have it. A drag moves an item. A tap on a floor
   chooses the room, and a drag on the chosen room moves it, with its
   items, on the grid of 6 in. The names of the rooms are on the plan.
+- From above is a blueprint: a grid with a line for each foot and a darker
+  line for each 5 feet, in the house and in the van. The lines are at the
+  feet of the plan, so they meet the walls. A drag puts the back corner of
+  an item on a grid of 3 in, and the server puts it there too. Then a snap
+  to an item or a wall near it can move it (`DIY.Stack`). From above, the
+  floors have their colors and no patterns, so the grid is easy to read.
+  The patterns show in 3D.
 - The furniture of the rooms (`DIYWeb.Decor`) is in the scene, and a tap
   goes through it. A ghost of a device of Home Assistant is pale, with its
   name, and a tap adds its item. A planned item is pale. The hub has its
