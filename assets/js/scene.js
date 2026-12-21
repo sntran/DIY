@@ -49,6 +49,10 @@ export const INCH = 0.0254
 export const SCRIPTS = ["/scene/three/three.min.js", "/scene/three/GLTFLoader.js", "/scene/three/OrbitControls.js"]
 // A move of the pointer up to this far (pixels) is a tap, not a drag.
 export const TAP = 5
+// A tap this near (CSS pixels) to the center of an item takes the item, when
+// the tap hits no item: a small item, such as a power station, is hard to
+// hit with a finger.
+export const NEAR = 24
 // A room moves on a grid of 6 inches, and an item on a grid of 3 inches.
 export const GRID = 6
 export const ITEM_GRID = 3
@@ -883,6 +887,25 @@ export function sceneHook(load) {
       return {item: g || null, floor: floor && {x: point.x, z: point.z}}
     },
 
+    // The item nearest to a tap that hits no item: the center of each item
+    // that shows, on the screen, NEAR pixels from the tap at most.
+    near(e) {
+      const {T, renderer, group} = this.three
+      const r = renderer.domElement.getBoundingClientRect()
+      const {cx, cy} = this.facts.frame
+      let best = null
+      let reach = NEAR
+      for (const g of group.children) {
+        const item = g.userData.item
+        if (!g.visible || !g.userData.id) continue
+        const {x, y} = center(item, 0, 0)
+        const p = new T.Vector3(x * INCH - cx, item.base + (item.h * INCH) / 2, y * INCH - cy).project(this.camera())
+        const far = Math.hypot(r.left + ((p.x + 1) / 2) * r.width - e.clientX, r.top + ((1 - p.y) / 2) * r.height - e.clientY)
+        if (far <= reach) [best, reach] = [g, far]
+      }
+      return best
+    },
+
     // The groups that move with a drag: the item, or the chosen room with
     // its items. Null when nothing moves.
     movers(item, floor) {
@@ -927,7 +950,8 @@ export function sceneHook(load) {
       if (!drag) return
       if (drag.moved) return this.drop(drag.movers)
       if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > TAP) return
-      const tapped = drag.item && drag.item.userData.item
+      const hit = drag.item || this.near(e)
+      const tapped = hit && hit.userData.item
       if (this.readonly) return this.choose(tapped, drag.floor)
       if (tapped && tapped.ghost) return this.pushEvent("ha_add_device", {id: tapped.ghost})
       if (tapped) return this.pushEvent("open_item", {id: tapped.id})

@@ -678,7 +678,10 @@ defmodule DIYWeb.MakerLinkLiveTest do
         "battery" => 44,
         "input" => 401,
         "output" => 354,
-        "solar" => 401
+        "solar" => 401,
+        "ac_out" => 354,
+        "volts" => 51.23,
+        "dc_out" => "x"
       },
       fields
     )
@@ -921,6 +924,12 @@ defmodule DIYWeb.MakerLinkLiveTest do
     assert has_element?(view, "#hub-battery", "44%")
     assert has_element?(view, "#hub-input", "401 W")
     assert has_element?(view, "#hub-output", "354 W")
+    # The other numbers of the hub: each input and output, and the voltage.
+    assert has_element?(view, "#hub-solar", "401 W")
+    assert has_element?(view, "#hub-ac_out", "354 W")
+    assert has_element?(view, "#hub-volts", "51.2 V")
+    refute has_element?(view, "#hub-grid")
+    refute has_element?(view, "#hub-dc_out")
     refute has_element?(view, "#hub-switch-ac")
     assert MakerLink.station(:sys.get_state(view.pid).socket.assigns, id).switches == []
   end

@@ -659,6 +659,29 @@ test("the arrow keys move an item or a room of the list, as the view from above"
   assert.deepEqual(t.pushed, [["nudge_item", {id: "i1", dx: 6, dy: 0}], ["nudge_room", {id: "kitchen", dx: 0, dy: -24}]])
 })
 
+// A tap that hits no item takes the item with its center nearest to the
+// tap, NEAR pixels at most. In the fake, the center of the fridge (25, 20
+// in, after its turn) is at 43, 85 on the screen, and the lamp of Home
+// Assistant (75, 45 in) at 49.5, 91.4.
+test("a tap near a small item takes the item", async () => {
+  const t = setup()
+  t.hook.mounted()
+  await t.hook.ready
+  t.three.setHit(null)
+  t.three.setFloor(null)
+  const tap = (x, y) => { pointer(t, "pointerdown", x, y); pointer(t, "pointerup", x, y) }
+  tap(45, 85)
+  assert.deepEqual(t.pushed, [["open_item", {id: "i1"}]])
+  // Two items near the tap: the nearest.
+  t.pushed.length = 0
+  tap(50, 92)
+  assert.deepEqual(t.pushed, [["ha_add_device", {id: "d1"}]])
+  // Far from each item: nothing.
+  t.pushed.length = 0
+  tap(95, 10)
+  assert.deepEqual(t.pushed, [])
+})
+
 // The screen point of a point of the plan (inches) in the fake: the canvas
 // of the renderer is 100 by 200, and the floor is under it.
 test("from above: a drag of an item sends its new center and its room; a drop out of the rooms keeps its room", async () => {

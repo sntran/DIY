@@ -598,6 +598,11 @@ defmodule DIYWeb.Inside do
         <dd id={"#{@prefix}-input"}>{watts(@station.input)}</dd>
         <dt>Power out</dt>
         <dd id={"#{@prefix}-output"}>{watts(@station.output)}</dd>
+        <%!-- The other numbers that the maker gives, as a home hub does. --%>
+        <div :for={detail <- Map.get(@station, :details, [])} class="contents">
+          <dt>{detail.label}</dt>
+          <dd id={"#{@prefix}-#{detail.part}"}>{detail.text}</dd>
+        </div>
       </dl>
       <p
         :if={@station.known && @link_text && @link_text.(@station)}
