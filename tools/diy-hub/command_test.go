@@ -187,3 +187,96 @@ func TestPushCommands(t *testing.T) {
 		t.Fatalf("%v", got)
 	}
 }
+
+// A station that gave no key: the person asks for a new key in DIY, and
+// the hub can link the station after it.
+func TestNewKey(t *testing.T) {
+	fc := &fakeCloud{}
+	cloud := httptest.NewServer(fc.handler(t))
+	defer cloud.Close()
+	a, _, path := newTestApp(t, cloud)
+	cfg, _ := a.current()
+	k, _ := KeysOf(cfg.Code)
+	run := func(c map[string]any) Setup {
+		a.commands(k, []string{sealed(t, k, c)})
+		return setupOf(t, a)
+	}
+
+	// No sign-in yet: no new key.
+	if s := run(map[string]any{"cmd": "new_key", "id": "n0", "keys": []string{"AABBCCDDEE02"}}); s.State != "failed" || !strings.Contains(s.Error, "Sign in again") {
+		t.Fatalf("%+v", s)
+	}
+	run(map[string]any{"cmd": "sign_in", "id": "n1", "maker": "pecron", "region": "na", "email": "me@example.com", "password": "secret"})
+
+	// Only a station with no key gets a new key: not the F5000, which gave
+	// its key.
+	if s := run(map[string]any{"cmd": "new_key", "id": "n2", "keys": []string{"5037CD3A3B91"}}); s.State != "failed" || len(s.Devices) != 3 {
+		t.Fatalf("%+v", s)
+	}
+	// The cloud refuses: the station still has no key.
+	fc.noNewKey = true
+	s := run(map[string]any{"cmd": "new_key", "id": "n3", "keys": []string{"AABBCCDDEE02"}})
+	if s.State != "failed" || s.Devices[2].OK || !strings.Contains(s.Devices[2].Note, "no new key") || !strings.Contains(s.Error, "5000") {
+		t.Fatalf("%+v", s)
+	}
+	fc.noNewKey = false
+	s = run(map[string]any{"cmd": "new_key", "id": "n4", "keys": []string{"AABBCCDDEE02"}})
+	if s.State != "done" || s.Cmd != "new_key" || !s.Devices[2].OK || !strings.Contains(s.Devices[2].Note, "new key") {
+		t.Fatalf("%+v", s)
+	}
+	fc.mu.Lock()
+	asks := 0
+	for _, p := range fc.paths {
+		if strings.HasSuffix(p, "regenerateAuthKey") {
+			asks++
+		}
+	}
+	fc.mu.Unlock()
+	if asks != 2 {
+		t.Fatalf("%d asks for a new key", asks)
+	}
+	// One new key is enough: the station is not without a key now.
+	if s := run(map[string]any{"cmd": "new_key", "id": "n5", "keys": []string{"AABBCCDDEE02"}}); s.State != "failed" {
+		t.Fatalf("%+v", s)
+	}
+
+	// The station links with its new key.
+	run(map[string]any{"cmd": "link", "id": "n6", "keys": []string{"AABBCCDDEE02"}})
+	saved, _ := loadConfig(path)
+	if len(saved.Devices) != 1 || !strings.HasSuffix(saved.Devices[0].AuthKey, "AABBCCDDEE02") {
+		t.Fatalf("%+v", saved.Devices)
+	}
+
+	// After the time of the sign-in, no new key.
+	defer func(d time.Duration) { candidatesFor = d }(candidatesFor)
+	run(map[string]any{"cmd": "sign_in", "id": "n7", "maker": "pecron", "region": "na", "email": "me@example.com", "password": "secret"})
+	candidatesFor = 0
+	if s := run(map[string]any{"cmd": "new_key", "id": "n8", "keys": []string{"AABBCCDDEE02"}}); s.State != "failed" {
+		t.Fatalf("%+v", s)
+	}
+}
+
+// The cloud has no getAuthKey (404), as for some accounts: the sign-in
+// gives no key, and the person can still ask for a new key of a station.
+func TestNewKeyWithNoKeys(t *testing.T) {
+	fc := &fakeCloud{noKeys: true}
+	cloud := httptest.NewServer(fc.handler(t))
+	defer cloud.Close()
+	a, _, _ := newTestApp(t, cloud)
+	cfg, _ := a.current()
+	k, _ := KeysOf(cfg.Code)
+	a.commands(k, []string{sealed(t, k, map[string]any{"cmd": "sign_in", "id": "w1", "maker": "pecron",
+		"region": "na", "email": "me@example.com", "password": "secret"})})
+	s := setupOf(t, a)
+	if s.State != "failed" || !strings.Contains(s.Error, "no station gave a key") || len(s.Devices) != 3 || s.Devices[0].OK {
+		t.Fatalf("%+v", s)
+	}
+	a.commands(k, []string{sealed(t, k, map[string]any{"cmd": "new_key", "id": "w2", "keys": []string{"5037CD3A3B91"}})})
+	if s = setupOf(t, a); s.State != "done" || !s.Devices[0].OK || s.Devices[1].OK {
+		t.Fatalf("%+v", s)
+	}
+	a.commands(k, []string{sealed(t, k, map[string]any{"cmd": "link", "id": "w3", "keys": []string{"5037CD3A3B91"}})})
+	if cfg, _ := a.current(); len(cfg.Devices) != 1 || cfg.Devices[0].Names == nil {
+		t.Fatalf("%+v", cfg.Devices)
+	}
+}

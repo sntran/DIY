@@ -9,7 +9,12 @@ package main
 //   - sign_in: the hub signs in to the account of a maker (Pecron today)
 //     with the email and the password of the command, one time. It finds
 //     the devices of the account and their keys, and keeps them in its
-//     memory as candidates. It keeps no password and no token.
+//     memory as candidates. It keeps no password. It keeps the sign-in
+//     (its token) in its memory for 15 minutes, for new_key.
+//   - new_key: the hub asks the cloud for a new key of the stations with
+//     these device keys (regenerateAuthKey), for the stations that gave no
+//     key at the sign-in. The old key of a station stops. Only a person
+//     asks for it, one station at a time (the card "Home hub" of DIY).
 //   - link: the hub keeps the candidates with these device keys in its
 //     config, and reads them.
 //   - unlink: the hub stops reading the devices with these keys.
@@ -129,6 +134,8 @@ func (a *app) run(c command) {
 	switch c.Cmd {
 	case "sign_in":
 		a.signIn(c)
+	case "new_key":
+		a.newKey(c)
 	case "link", "unlink":
 		a.link(c)
 	default:
@@ -151,7 +158,7 @@ func (a *app) signIn(c command) {
 	}
 	a.report(&Setup{ID: c.ID, Cmd: c.Cmd, State: "working"})
 	cfg, _ := a.current()
-	found, results, err := fetchConfig(region, strings.TrimSpace(c.Email), c.Password, a.client, cfg)
+	found, results, sess, err := fetchConfig(region, strings.TrimSpace(c.Email), c.Password, a.client, cfg)
 	c.Password = ""
 	s := &Setup{ID: c.ID, Cmd: c.Cmd, State: "done"}
 	for _, r := range results {
@@ -162,10 +169,69 @@ func (a *app) signIn(c command) {
 	}
 	a.mu.Lock()
 	a.setup = s
+	a.candidates, a.candidatesAt, a.session = nil, time.Now(), sess
 	if found != nil {
-		a.candidates, a.candidatesAt = found.Devices, time.Now()
+		a.candidates = found.Devices
 	}
 	a.mu.Unlock()
+}
+
+// newKey asks the cloud for a new key of the stations of the command that
+// gave no key at the last sign-in. A station with a new key becomes a
+// candidate, as a station that gave its key.
+func (a *app) newKey(c command) {
+	a.mu.Lock()
+	sess := a.session
+	if time.Since(a.candidatesAt) > candidatesFor {
+		sess = nil
+	}
+	devices := a.setupDevices()
+	var asked []CloudDevice
+	if sess != nil {
+		for _, d := range sess.missing {
+			if slices.Contains(c.Keys, d.DeviceKey) {
+				asked = append(asked, d)
+			}
+		}
+	}
+	a.mu.Unlock()
+	if len(asked) == 0 {
+		a.report(&Setup{ID: c.ID, Cmd: c.Cmd, State: "failed", Devices: devices,
+			Error: "The hub cannot ask for a key of these devices now. Sign in again."})
+		return
+	}
+	a.report(&Setup{ID: c.ID, Cmd: c.Cmd, State: "working", Devices: devices})
+	var made []DeviceConfig
+	failed := ""
+	for _, d := range asked {
+		note := "new key"
+		key, err := sess.cloud.NewAuthKey(d.ProductKey, d.DeviceKey)
+		if err == nil {
+			dc, n := sess.station(d, key)
+			made = append(made, dc)
+			if n != "" {
+				note += "; " + n
+			}
+		} else {
+			note, failed = "no new key: "+err.Error(), err.Error()
+		}
+		for i := range devices {
+			if devices[i].Key == d.DeviceKey {
+				devices[i].OK, devices[i].Note = err == nil, note
+			}
+		}
+	}
+	a.mu.Lock()
+	sess.missing = slices.DeleteFunc(sess.missing, func(d CloudDevice) bool {
+		return slices.ContainsFunc(made, func(m DeviceConfig) bool { return m.DeviceKey == d.DeviceKey })
+	})
+	a.candidates = append(a.candidates, made...)
+	a.mu.Unlock()
+	s := &Setup{ID: c.ID, Cmd: c.Cmd, State: "done", Devices: devices}
+	if len(made) == 0 {
+		s.State, s.Error = "failed", failed
+	}
+	a.report(s)
 }
 
 // link keeps the candidates with the keys in the config (link), or takes

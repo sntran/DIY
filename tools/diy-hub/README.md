@@ -35,9 +35,15 @@ The page of the hub shows all the fields that each station sends, under
    the local link of each station (`getAuthKey`) and the names of its
    fields (the data model of the product), and DIY shows the stations. The
    stations that I select in DIY go to `/etc/diy-hub.json` (mode 0600).
-   The hub keeps no password and no token. It never asks for a new key of
-   a station (`regenerateAuthKey`), because a new key can stop the link
-   of the Pecron app. `diy-hub setup` does the sign-in in a terminal.
+   The hub keeps no password. It keeps the token of the sign-in in its
+   memory for 15 minutes, and no token in its config. `diy-hub setup`
+   does the sign-in in a terminal.
+
+   Some accounts do not have `getAuthKey` (the cloud answers 404), so no
+   station gives its key. For such a station, DIY shows **Make a new
+   key**: the hub asks the cloud for a new key (`regenerateAuthKey`) in
+   the 15 minutes after the sign-in. The old key of the station stops.
+   The hub asks only when I tap the key, one station at a time.
 2. `diy-hub serve` finds the address of each station in the DHCP leases
    of the router: the device key of a station is its MAC address. It
    opens a TCP session to port 6607, logs in with the key, and asks for
@@ -71,6 +77,7 @@ its service. On a GL.iNet router:
 5. In DIY, in Settings, the card "Home hub": under **Add devices from an
    account**, type the email and the password of the Pecron account, tap
    **Find devices**, select the stations, and tap **Link to the hub**.
+   For a station with no key, tap **Make a new key** first.
 
 The package starts the service, and starts it again at each boot. The
 firmware of the router must use opkg (OpenWrt 24.10 and before, and the
