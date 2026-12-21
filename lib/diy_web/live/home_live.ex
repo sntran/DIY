@@ -484,6 +484,21 @@ defmodule DIYWeb.HomeLive do
     end
   end
 
+  # The speed of the AC charge of a station of a home hub: only a speed of
+  # DIYWeb.StationControls.speeds/0, while the link works and no change of
+  # it waits.
+  def handle_event("maker_charge", %{"item" => item, "value" => value}, socket)
+      when is_binary(value) do
+    with {speed, ""} <- Integer.parse(value),
+         true <- speed in DIYWeb.StationControls.speeds(),
+         %{maker: "hub", device: device, charge: %{pending: nil, link: true}} <-
+           DIYWeb.MakerLink.station(socket.assigns, item) do
+      {:noreply, DIYWeb.MakerLink.control_charge(socket, device, speed)}
+    else
+      _station -> {:noreply, socket}
+    end
+  end
+
   # A new model of a van or of a station gets a status: what changed.
   def handle_event("item", %{"item_id" => id, "item" => values}, socket) when is_map(values) do
     with {:ok, before} <- Build.item(socket.assigns.build, id),

@@ -30,7 +30,8 @@ var (
 
 // station is a station as the page of the app reads it: the same parts
 // as the relay of Pecron (DIY.Pecron), and more parts that the app can use
-// later. A hub only reads, so a station has no switches.
+// later. The switches are "on" or "off", as the relay of Pecron gives
+// them, and the speed of the AC charge is in % (control.go).
 type station struct {
 	ID      string   `json:"id"`
 	Name    string   `json:"name"`
@@ -44,6 +45,9 @@ type station struct {
 	ACOut   *float64 `json:"ac_out,omitempty"`
 	DCOut   *float64 `json:"dc_out,omitempty"`
 	Volts   *float64 `json:"volts,omitempty"`
+	AC      *string  `json:"ac,omitempty"`
+	DC      *string  `json:"dc,omitempty"`
+	Charge  *float64 `json:"charge,omitempty"`
 	Updated int64    `json:"updated,omitempty"`
 }
 
@@ -68,6 +72,9 @@ func (h *Hub) stations(now time.Time) []station {
 			ACOut:   number(f, "ac_data_output_hm.ac_output_power"),
 			DCOut:   number(f, "dc_data_output_hm.dc_output_power"),
 			Volts:   number(f, "host_packet_data_jdb.host_packet_voltage"),
+			AC:      onOff(f["ac_switch_hm"]),
+			DC:      onOff(f["dc_switch_hm"]),
+			Charge:  number(f, "ac_charging_power_ios"),
 			Updated: s.Updated,
 		})
 	}
@@ -163,4 +170,23 @@ func push(client *http.Client, site string, k *Keys, h *Hub, every time.Duration
 		case <-time.After(wait):
 		}
 	}
+}
+
+// onOff gives the state of a switch, or nil: a station tells a switch as
+// a bool, or as a number (0 or 1).
+func onOff(v any) *string {
+	var on bool
+	switch v := v.(type) {
+	case bool:
+		on = v
+	case float64:
+		on = v != 0
+	default:
+		return nil
+	}
+	s := "off"
+	if on {
+		s = "on"
+	}
+	return &s
 }

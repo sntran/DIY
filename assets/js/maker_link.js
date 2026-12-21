@@ -42,6 +42,12 @@ export const APPLY_WAIT = 3_000
 // The wait between two reads of a home hub: the hub sends its state each
 // few seconds (docs/design.md, "The home hub").
 export const HUB_POLL_WAIT = 5_000
+// The longest wait for a home hub to tell the end of a change: the hub
+// gets the command at its next send, and then reads the station again.
+export const HUB_CONTROL_WAIT = 90_000
+// The errors of a change that a hub tells (tools/diy-hub/control.go), as
+// the errors of the page.
+const HUB_ERRORS = {refused: "refused", unchanged: "unchanged", unknown: "unknown", offline: "station", busy: "station"}
 // The makers. Pecron: the path of the relay, and the start of a token of
 // its portal ("phk_"). EcoFlow: its cloud for the page (ecoflow.js), with
 // the region and the two keys of the person, and the wait for a station.
@@ -113,6 +119,8 @@ export class MakerLink {
     // The calls that wait for an answer, and the region of the last keys.
     this.calls = new Set()
     this.region = null
+    // The changes that a home hub has to tell the end of: id -> {end, at}.
+    this.hubWaits = new Map()
   }
 
   // Reads the token of the store, and starts the link.
@@ -149,6 +157,7 @@ export class MakerLink {
     this.again = false
     this.waiting = false
     this.ends = []
+    this.hubWaits = new Map()
     this.clearTimer(this.timer)
     this.timer = null
     this.stations = null
@@ -230,6 +239,7 @@ export class MakerLink {
       this.status(answer.error === "token" ? "refused" : "offline", answer.error ?? "failed")
     }
     ends.forEach((end) => this.push("maker:control_done", end))
+    this.hubEnds(answer.ok ? answer.body?.hub?.controls : null)
     this.busy = false
     if (this.again) {
       this.again = false
@@ -238,6 +248,22 @@ export class MakerLink {
     // A refused token, and a page that cannot sign ("crypto"), stop the
     // polls: a new try cannot work.
     if (this.state !== "refused" && this.error !== "crypto") this.timer = this.setTimer(() => this.tick(), this.pollWait)
+  }
+
+  // The changes that a home hub tells the end of (hubOf of hub.js) go to
+  // the LiveView, after the stations of the same poll. A change with no
+  // end after HUB_CONTROL_WAIT ends with "timeout".
+  hubEnds(controls) {
+    for (const [id, wait] of this.hubWaits) {
+      const control = Array.isArray(controls) ? controls.find((one) => one.id === id) : null
+      let error
+      if (control?.state === "done") error = null
+      else if (control?.state === "failed") error = HUB_ERRORS[control.error] ?? "failed"
+      else if (this.now() - wait.at > HUB_CONTROL_WAIT) error = "timeout"
+      else continue
+      this.hubWaits.delete(id)
+      this.push("maker:control_done", {...wait.end, error})
+    }
   }
 
   // The timer: a poll when the page shows. Else the poll waits for the
@@ -260,7 +286,9 @@ export class MakerLink {
   // control ("denied"), and the token can still read. On the portal of
   // Pecron, the person can turn off the controls (the option "Allow HA to
   // send control commands"). So the poll tells if the maker refuses the
-  // token.
+  // token. A home hub tells the end of a change in a later state: the end
+  // waits for it (hubEnds). For a hub, on can be the speed of the AC charge
+  // (the part "charge").
   async control(device, part, on) {
     const generation = this.generation
     if (!this.token) return this.push("maker:control_done", {maker: this.maker, device, part, error: "failed"})
@@ -273,6 +301,9 @@ export class MakerLink {
     const end = {maker: this.maker, device, part, error}
     if (error) {
       this.push("maker:control_done", end)
+      this.after(null)
+    } else if (answer.id) {
+      this.hubWaits.set(answer.id, {end, at: this.now()})
       this.after(null)
     } else if (this.settle) {
       this.setTimer(() => { if (generation === this.generation) this.after(end) }, this.settle)
@@ -442,8 +473,22 @@ export function makerLinkHook(deps) {
           link("hub").command({cmd, keys: keys.filter((key) => typeof key === "string")})
         }
       })
-      this.handleEvent("maker:control", ({maker, device, part, on}) => {
-        if (["ac", "dc"].includes(part) && typeof device === "string") link(maker)?.control(device, part, on === true)
+      // The rules of the person for a hub: the LiveView checks them, and the
+      // hub checks them again (tools/diy-hub/rules.go).
+      // A rule with no time zone gets the time zone of the browser, for its
+      // conditions of time.
+      this.handleEvent("maker:hub_rules", ({rules}) => {
+        if (!Array.isArray(rules)) return
+        const tz = parts.timeZone?.() ?? null
+        link("hub").command({cmd: "rules", rules: rules.map((rule) => rule?.tz ? rule : {...rule, tz})})
+      })
+      this.handleEvent("maker:control", ({maker, device, part, on, value}) => {
+        if (typeof device !== "string") return
+        if (["ac", "dc"].includes(part)) link(maker)?.control(device, part, on === true)
+        // The speed of the AC charge: only a home hub changes it.
+        else if (part === "charge" && maker === "hub" && Number.isInteger(value) && value >= 0 && value <= 100 && value % 10 === 0) {
+          link(maker).control(device, part, value)
+        }
       })
       this.unlisten = parts.listen({
         connect: (maker, token) => link(maker)?.connect(token),
@@ -487,6 +532,8 @@ export function makerParts(window) {
     // The id of a command to a hub: 12 random bytes in hex.
     id: () => Array.from(window.crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join(""),
     now: () => Date.now(),
+    // The time zone of the browser (IANA), for the rules of a hub.
+    timeZone: () => window.Intl?.DateTimeFormat().resolvedOptions().timeZone ?? null,
     // The pairing code of a hub in the address (#hub=…), once: the address
     // then goes back to the page with no code.
     pairing: () => {

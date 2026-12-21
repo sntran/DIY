@@ -26,6 +26,8 @@ const (
 	cmdRead        = 0x0011 // ask for the state
 	cmdReadAck     = 0x0012 // the station received the ask
 	cmdReadData    = 0x0014 // a part of the state (encrypted)
+	cmdWrite       = 0x0013 // set a field (encrypted)
+	cmdWriteResult = 0x7036 // the result of a write
 	cmdRandom      = 0x7032 // ask for the random text of the session
 	cmdRandomReply = 0x7033
 	cmdLogin       = 0x7034
@@ -224,4 +226,55 @@ func bytesField(id int, data []byte) []byte {
 	binary.BigEndian.PutUint16(out[0:2], uint16(id<<3)&0xFFF8|3)
 	binary.BigEndian.PutUint16(out[2:4], uint16(len(data)))
 	return append(out, data...)
+}
+
+// tagOf makes the tag of a field: the id and the type.
+func tagOf(id, typ int) []byte {
+	out := make([]byte, 2)
+	binary.BigEndian.PutUint16(out, uint16(id<<3)&0xFFF8|uint16(typ&7))
+	return out
+}
+
+// writePayload makes the plain payload of a write of one field: a bool
+// (the type is the value) or a whole number (type 2), as pecron-monitor
+// sends it (local_transport.py, _send_control_packet).
+func writePayload(id int, v any) ([]byte, error) {
+	switch v := v.(type) {
+	case bool:
+		t := 0
+		if v {
+			t = 1
+		}
+		return tagOf(id, t), nil
+	case int:
+		return append(tagOf(id, 2), encodeNumber(v)...), nil
+	}
+	return nil, fmt.Errorf("a write takes a bool or a whole number, not %T", v)
+}
+
+// encodeNumber gives the value of a number field with no decimals: the
+// meta byte (sign, decimals, length - 1) and the size, big-endian.
+func encodeNumber(v int) []byte {
+	var neg byte
+	if v < 0 {
+		neg, v = 1, -v
+	}
+	var mag []byte
+	for x := uint64(v); x > 0; x >>= 8 {
+		mag = append([]byte{byte(x)}, mag...)
+	}
+	if len(mag) == 0 {
+		mag = []byte{0}
+	}
+	return append([]byte{neg<<7 | byte(len(mag)-1)}, mag...)
+}
+
+// writeResultOK tells if the payload of a write result is only "field 1
+// is 0" (pecron-monitor, protocol.py: _ttlv_write_result_ok).
+func writeResultOK(p []byte) bool {
+	if len(p) < 4 || len(p) != 3+int(p[2]&0x07)+1 {
+		return false
+	}
+	f := parseFields(p)
+	return len(f) == 1 && f[0].id == 1 && f[0].kind == kindNumber && f[0].num == 0
 }

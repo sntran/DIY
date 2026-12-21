@@ -10,8 +10,9 @@ Today the hub reads Pecron power stations. I use it for my F5000LFP and my
 two E3600LFPs. It runs on my router, a GL.iNet Flint 2 (OpenWrt, ARM64),
 but it runs on any Linux computer of the home network.
 
-The hub only reads. It sends no command that changes a setting of a
-device.
+The hub changes a device only when I ask in DIY: the AC outlets, the DC
+outlets and the speed of the AC charge of a station (`control.go`), or by
+a rule that I set in DIY (`rules.go`). It writes no other setting.
 
 ## What each model gives
 

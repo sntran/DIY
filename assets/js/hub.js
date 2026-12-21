@@ -88,14 +88,35 @@ export async function sealCommand(subtle, k, command, nonce = crypto.getRandomVa
   return new Uint8Array([1, ...nonce, ...cipher])
 }
 
-// The part of a state about the hub: its version, and the state of the
-// last command of a page (setup). Only the parts that the page shows.
+// The most states of changes of the parts of stations that the page reads
+// (tools/diy-hub/command.go).
+export const MAX_CONTROLS = 16
+// The most rules of a hub (tools/diy-hub/rules.go).
+export const MAX_RULES = 24
+
+// The part of a state about the hub: its version, the state of the last
+// command of a page (setup), the states of the last changes of the parts
+// of stations (controls), and the rules of the person with their states
+// (rules, rule_states). Only the parts that the page uses. The LiveView
+// checks each rule (DIYWeb.MakerLink.read_hub/1).
 export function hubOf(state) {
   const hub = state?.hub
   if (!hub || typeof hub !== "object") return null
   const setup = hub.setup && typeof hub.setup === "object" ? hub.setup : null
+  const controls = (Array.isArray(hub.controls) ? hub.controls : []).slice(-MAX_CONTROLS)
+    .filter((control) => control !== null && typeof control === "object")
+    .map((control) => ({
+      id: String(control.id ?? ""),
+      state: String(control.state ?? ""),
+      error: typeof control.error === "string" ? control.error : null,
+    }))
+  const objects = (list) => (Array.isArray(list) ? list : []).slice(0, MAX_RULES)
+    .filter((one) => one !== null && typeof one === "object")
   return {
     version: typeof hub.version === "string" ? hub.version : null,
+    controls,
+    rules: objects(hub.rules),
+    rule_states: objects(hub.rule_states),
     setup: setup && {
       id: String(setup.id ?? ""),
       cmd: String(setup.cmd ?? ""),
@@ -125,8 +146,11 @@ export function stationsOf(state, now) {
 }
 
 // The cloud of a hub, for the link to a maker (maker_link.js): the same
-// answers as a call of the relay of Pecron. A hub only reads: it has no
-// controls. update() asks the hub, through the relay, to update itself:
+// answers as a call of the relay of Pecron. control() asks the hub to
+// change a part of a station: the AC or DC outlets (on is true or false),
+// or the speed of the AC charge (on is the speed in %). Its answer has the
+// id of the command: the state of the hub tells the end of the change
+// with the same id (hubOf). update() asks the hub, through the relay, to update itself:
 // the hub takes only a release of the app (tools/diy-hub/update.go).
 // command() sends a command, for example the devices of an account to
 // link (tools/diy-hub/command.go).
@@ -148,8 +172,9 @@ export function hubCloud(deps, code) {
       const stations = stationsOf(state, deps.now())
       return stations ? {ok: true, body: {stations, hub: hubOf(state)}} : {ok: false, error: "failed"}
     },
-    async control() {
-      return {ok: false, error: "failed"}
+    control(device, _name, part, on, signal) {
+      const value = part === "charge" ? {value: on} : {on}
+      return this.command({cmd: "control", keys: [device], part, ...value}, signal)
     },
     // Sends a command to the hub, sealed, through the relay. A command
     // has an id and the time of the page: the hub runs each id one time,

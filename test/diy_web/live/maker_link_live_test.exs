@@ -509,6 +509,7 @@ defmodule DIYWeb.MakerLinkLiveTest do
              "The app got no answer in 20 seconds. Look at the network, and try again later."
 
     assert MakerLink.message("offline", "pecron") =~ "Look at the network"
+    assert MakerLink.message("station", "pecron") == "Pecron cannot reach the station now."
 
     # A page with no links has no choices.
     assert DIYWeb.Inside.unit_choices(%{makers: %{}}, "x") == []
@@ -684,7 +685,7 @@ defmodule DIYWeb.MakerLinkLiveTest do
     )
   end
 
-  test "a home hub: the card takes a pairing code, and its stations have no switches", %{
+  test "a home hub: the card takes a pairing code, and gives the hub its devices", %{
     conn: conn
   } do
     view = open(conn, ~p"/settings", preset())
@@ -921,8 +922,523 @@ defmodule DIYWeb.MakerLinkLiveTest do
     assert has_element?(view, "#hub-battery", "44%")
     assert has_element?(view, "#hub-input", "401 W")
     assert has_element?(view, "#hub-output", "354 W")
+    # A station that tells no switch: the rows have no switch.
     refute has_element?(view, "#hub-switch-ac")
-    assert MakerLink.station(:sys.get_state(view.pid).socket.assigns, id).switches == []
+    refute has_element?(view, "#hub-charge")
+
+    assert Enum.map(
+             MakerLink.station(:sys.get_state(view.pid).socket.assigns, id).switches,
+             & &1.state
+           ) ==
+             ["none", "none"]
+  end
+
+  test "a home hub: the switches, and the screen Input and Output Settings", %{conn: conn} do
+    {view, id} = station_page(conn)
+    hub(view, "connected")
+    hub_stations(view, [f5000(%{"ac" => "on", "dc" => "off", "charge" => 30})])
+    view |> element("#maker-choice-0") |> render_click()
+    assert has_element?(view, "#hub-switch-ac[aria-checked=true]")
+    assert has_element?(view, "#hub-switch-dc[aria-checked=false]")
+    # Each change asks first.
+    assert has_element?(view, ~s(#hub-switch-ac[data-confirm="Turn the AC outlets off?"]))
+    assert has_element?(view, ~s(#hub-switch-dc[data-confirm="Turn the DC outlets on?"]))
+
+    # A switch: the hook asks the hub. The hub tells the end.
+    view |> element("#hub-switch-dc") |> render_click()
+
+    assert_push_event(view, "maker:control", %{
+      maker: "hub",
+      device: "5037CD3A3B91",
+      part: "dc",
+      on: true
+    })
+
+    assert has_element?(view, "#hub-dc-state", "Home hub turns it on.")
+
+    render_hook(view, "maker:control_done", %{
+      "maker" => "hub",
+      "device" => "5037CD3A3B91",
+      "part" => "dc",
+      "error" => "unchanged"
+    })
+
+    assert has_element?(view, "#hub-dc-state", "The station did not change.")
+
+    for {error, text} <- [
+          {"refused", "The station did not take the change."},
+          {"unknown", "The station did not tell its new state."},
+          {"station", "The home hub cannot reach the station now."}
+        ] do
+      view |> element("#hub-switch-ac") |> render_click()
+
+      render_hook(view, "maker:control_done", %{
+        "maker" => "hub",
+        "device" => "5037CD3A3B91",
+        "part" => "ac",
+        "error" => error
+      })
+
+      assert has_element?(view, "#hub-ac-state", text)
+    end
+
+    # The screen Input and Output Settings: page 1 of 2, as on the station.
+    assert has_element?(view, "#hub-io-page", "1/2")
+    assert has_element?(view, "#hub-io-up[disabled]")
+    assert has_element?(view, "#hub-io-charge", "AC Charging Speed")
+    assert has_element?(view, "#hub-io-charge", "30 %")
+    assert has_element?(view, "#hub-io-list", "DC output voltage and power")
+    assert has_element?(view, "#hub-io-list", "AC input cutoff power")
+    # In the panel, the screen has no key Back.
+    refute has_element?(view, "#hub-io-back")
+    view |> element("#hub-io-down") |> render_click()
+    assert has_element?(view, "#hub-io-page", "2/2")
+    assert has_element?(view, "#hub-io-list", "AC charging reservation")
+    refute has_element?(view, "#hub-io-charge")
+    view |> element("#hub-io-up") |> render_click()
+    render_click(view, "hub_io", %{"page" => "3"})
+    assert has_element?(view, "#hub-io-page", "1/2")
+
+    # The page of the AC Charging Speed: only a speed in steps of 10 %.
+    view |> element("#hub-io-charge") |> render_click()
+    assert has_element?(view, "#hub-charge option[value='30'][selected]")
+    assert has_element?(view, "#hub-charge-state", "It is 30%.")
+    assert has_element?(view, "#hub-charge-set[data-confirm]")
+    render_submit(view, "maker_charge", %{"item" => id, "value" => "25"})
+    render_submit(view, "maker_charge", %{"item" => id, "value" => "x"})
+    render_submit(view, "maker_charge", %{"item" => "other", "value" => "20"})
+    refute_push_event(view, "maker:control", %{part: "charge"})
+    view |> element("#hub-charge-form") |> render_submit(%{"value" => "20"})
+
+    assert_push_event(view, "maker:control", %{
+      maker: "hub",
+      device: "5037CD3A3B91",
+      part: "charge",
+      value: 20
+    })
+
+    assert has_element?(view, "#hub-charge[disabled]")
+    assert has_element?(view, "#hub-charge option[value='20'][selected]")
+    assert has_element?(view, "#hub-charge-state", "The home hub sets it to 20%.")
+    # While the change waits, a new speed does nothing.
+    render_submit(view, "maker_charge", %{"item" => id, "value" => "10"})
+    refute_push_event(view, "maker:control", %{part: "charge", value: 10})
+
+    render_hook(view, "maker:control_done", %{
+      "maker" => "hub",
+      "device" => "5037CD3A3B91",
+      "part" => "charge",
+      "error" => "unchanged"
+    })
+
+    assert has_element?(view, "#hub-charge-state", "The station did not change.")
+    assert has_element?(view, "#hub-charge-state", "It is 30%.")
+
+    render_hook(view, "maker:control_done", %{
+      "maker" => "hub",
+      "device" => "5037CD3A3B91",
+      "part" => "charge"
+    })
+
+    view |> element("#hub-charge-form") |> render_submit(%{"value" => "20"})
+
+    render_hook(view, "maker:control_done", %{
+      "maker" => "hub",
+      "device" => "5037CD3A3B91",
+      "part" => "charge"
+    })
+
+    hub_stations(view, [f5000(%{"ac" => "on", "dc" => "on", "charge" => 21.5})])
+    assert has_element?(view, "#hub-charge option[value='20'][selected]")
+    assert has_element?(view, "#hub-charge-state", "It is 22%.")
+
+    # A station that the hub cannot reach: no change.
+    hub_stations(view, [f5000(%{"online" => false, "charge" => 20, "ac" => "on"})])
+    assert has_element?(view, "#hub-charge[disabled]")
+    assert has_element?(view, "#hub-charge-state", "The home hub cannot reach the station now.")
+    # Back to the list.
+    view |> element("#hub-charge-back") |> render_click()
+    assert has_element?(view, "#hub-io-list")
+    # A speed out of range is no speed: its row changes on the station.
+    hub_stations(view, [f5000(%{"charge" => 120})])
+    refute has_element?(view, "#hub-io-charge")
+    assert has_element?(view, "#hub-io-list", "AC Charging Speed")
+  end
+
+  test "a home hub: the screen Automation of a station", %{conn: conn} do
+    {view, _id} = station_page(conn)
+    hub(view, "connected")
+    hub_stations(view, [f5000(%{"ac" => "on", "charge" => 30})])
+    view |> element("#maker-choice-0") |> render_click()
+    assert has_element?(view, "#hub-rules-wait")
+    refute has_element?(view, "#hub-rule-new-1")
+    # Before the page knows the rules, no rule goes.
+    render_click(view, "hub_rule_toggle", %{"id" => "r1"})
+    render_click(view, "hub_rule_new", %{"key" => "5037CD3A3B91"})
+    refute_push_event(view, "maker:hub_rules", %{})
+    refute has_element?(view, "#hub-rule-editor")
+
+    c = fn number, min, max -> %{"when" => number, "min" => min, "max" => max} end
+
+    rules = [
+      rule("r1", true, [c.("output", nil, 1300)], [%{"part" => "charge", "value" => 30}], 30),
+      rule("r2", true, [c.("output", 1300, 2000)], [%{"part" => "charge", "value" => 20}]),
+      rule(
+        "r3",
+        false,
+        [c.("battery", 90, nil), %{"when" => "time", "at" => "21:00", "days" => [1, 5]}],
+        [%{"part" => "ac", "value" => 0}, %{"part" => "dc", "value" => 1}]
+      ),
+      %{
+        rule("r4", true, [c.("grid", 10, nil)], [%{"part" => "dc", "value" => 1}])
+        | "key" => "AABBCCDDEE01"
+      },
+      rule("bad1", true, [c.("output", nil, nil)], [%{"part" => "ac", "value" => 1}]),
+      rule("bad2", true, [c.("output", 5, 1)], [%{"part" => "ac", "value" => 1}]),
+      rule("bad3", true, [c.("x", 5, nil)], [%{"part" => "ac", "value" => 1}]),
+      rule("bad4", true, [c.("output", 5, nil)], [%{"part" => "ups", "value" => 1}]),
+      rule("bad5", true, [c.("output", 5, nil)], [%{"part" => "ac", "value" => 1}], 9999),
+      rule("bad6", true, [], [%{"part" => "ac", "value" => 1}]),
+      rule("bad7", true, [%{"when" => "time", "at" => "25:00"}], [%{"part" => "ac", "value" => 1}]),
+      rule("bad8", true, [c.("output", 5, nil)], [
+        %{"part" => "ac", "value" => 1},
+        %{"part" => "ac", "value" => 0}
+      ]),
+      rule("bad9", true, ["x"], ["y"]),
+      %{"id" => "bad10", "key" => "5037CD3A3B91"},
+      "x"
+    ]
+
+    states = [
+      %{"id" => "r1", "active" => true},
+      %{"id" => "r2", "changed" => 1_797_800_000_000, "error" => "unchanged"},
+      %{"id" => "r3"},
+      %{"id" => "bad id!"},
+      5
+    ]
+
+    hub_state(view, %{"rules" => rules, "rule_states" => states})
+    assert has_element?(view, ~s(#hub-rule-list[aria-label="Rules, 2 on"]))
+    assert has_element?(view, "#hub-rule-r1", "1#")
+    assert has_element?(view, "#hub-rule-r1", "If Power out < 1,300 W")
+    assert has_element?(view, "#hub-rule-r1", "AC charging speed 30%")
+    assert has_element?(view, "#hub-rule-state-r1", "It sets its tasks now.")
+    assert has_element?(view, "#hub-rule-r2", "If Power out 1,300 W to 2,000 W")
+
+    assert has_element?(
+             view,
+             "#hub-rule-state-r2",
+             "Its last change did not work: The station did not change."
+           )
+
+    assert has_element?(view, "#hub-rule-r3", "3#")
+    assert has_element?(view, "#hub-rule-r3", "If Battery level ≥ 90% AND 21:00 Mon Fri")
+    assert has_element?(view, "#hub-rule-r3", "AC off AND DC on")
+    assert has_element?(view, "#hub-rule-state-r3", "Off.")
+    assert has_element?(view, "#hub-rule-toggle-r3[aria-checked=false]")
+    refute has_element?(view, "#hub-rule-r4")
+    refute has_element?(view, "[id^=hub-rule-bad]")
+    # One empty place of 4: the key +.
+    assert has_element?(view, "#hub-rule-new-4")
+    refute has_element?(view, "#hub-rule-new-3")
+
+    # The help, and back.
+    view |> element("#hub-rules-help") |> render_click()
+    assert has_element?(view, "#hub-rules-help-text", "at most 4 rules")
+    view |> element("#hub-rules-help-back") |> render_click()
+    assert has_element?(view, "#hub-rule-list")
+
+    # A rule goes off: the page sends all the rules of the hub.
+    view |> element("#hub-rule-toggle-r1") |> render_click()
+    assert_push_event(view, "maker:hub_rules", %{rules: sent})
+
+    assert Enum.map(sent, &{&1.id, &1.on}) == [
+             {"r1", false},
+             {"r2", true},
+             {"r3", false},
+             {"r4", true}
+           ]
+
+    assert %{
+             if: [%{when: "output", min: nil, max: 1300}],
+             then: [%{part: "charge", value: 30}],
+             for: 30
+           } = hd(sent)
+
+    assert %{if: [_battery, %{when: "time", at: "21:00", days: [1, 5]}]} = Enum.at(sent, 2)
+    assert has_element?(view, "#hub-rules-status", "The app sends it to the hub.")
+    assert has_element?(view, "#hub-rule-toggle-r1[disabled]")
+    # While the rules wait, no new list goes, and no rule opens.
+    render_click(view, "hub_rule_toggle", %{"id" => "r2"})
+    render_click(view, "hub_rule_edit", %{"id" => "r2"})
+    refute_push_event(view, "maker:hub_rules", %{})
+    refute has_element?(view, "#hub-rule-editor")
+    render_hook(view, "maker:command_done", %{"maker" => "hub", "cmd" => "rules", "id" => "c20"})
+    assert has_element?(view, "#hub-rules-status", "The hub gets it in the next half minute.")
+
+    done = fn id ->
+      hub_state(view, %{
+        "rules" => rules,
+        "setup" => %{"id" => id, "cmd" => "rules", "state" => "done"}
+      })
+    end
+
+    done.("c20")
+    assert has_element?(view, "#hub-rules-status", "The hub runs the new rules.")
+    # A different command later: no status of the rules.
+    render_hook(view, "maker:command_done", %{"maker" => "hub", "cmd" => "link", "id" => "c21"})
+
+    hub_state(view, %{
+      "rules" => rules,
+      "setup" => %{"id" => "c21", "cmd" => "link", "state" => "done"}
+    })
+
+    refute has_element?(view, "#hub-rules-status")
+    render_click(view, "hub_rule_toggle", %{"id" => "gone"})
+    refute_push_event(view, "maker:hub_rules", %{})
+
+    # The page of a rule: If and Then, as on the station.
+    view |> element("#hub-rule-edit-r3") |> render_click()
+    assert has_element?(view, "#hub-rule-if", "Battery level ≥ 90%")
+    assert has_element?(view, "#hub-rule-if", "21:00 Mon Fri")
+    assert has_element?(view, "#hub-rule-if", "AND")
+    assert has_element?(view, "#hub-rule-then", "AC off")
+    assert has_element?(view, "#hub-rule-delete")
+    # The key Back closes it with no change.
+    view |> element("#hub-rule-cancel") |> render_click()
+    refute has_element?(view, "#hub-rule-editor")
+
+    # A new rule: a condition and a task, then the key ✓.
+    view |> element("#hub-rule-new-4") |> render_click()
+    assert has_element?(view, "#hub-rule-save[disabled]")
+    refute has_element?(view, "#hub-rule-delete")
+    view |> element("#hub-rule-if-add") |> render_click()
+    assert has_element?(view, "#hub-condition-form")
+
+    for {params, error} <- [
+          {%{"when" => "output", "min" => "", "max" => ""},
+           "Give a lowest number, a highest number, or both."},
+          {%{"when" => "output", "min" => "20", "max" => "10"},
+           "The lowest number must be less than the highest."},
+          {%{"when" => "output", "min" => "x"},
+           "A number of the condition is not a number from 0 to 1,000,000."},
+          {%{"when" => "output", "min" => "1", "for" => "5000"},
+           "The wait is a whole number of seconds from 0 to 3,600."},
+          {%{"when" => "output", "min" => "1", "for" => "x"},
+           "The wait is a whole number of seconds from 0 to 3,600."},
+          {%{"when" => "time", "at" => "25:00"}, "Give the time of the day, as 21:00."},
+          {%{"when" => "other", "min" => "1"}, "The condition is not complete."}
+        ] do
+      render_submit(view, "hub_rule_condition", params)
+      assert has_element?(view, "#hub-rule-error", error)
+    end
+
+    # A form sends text. A number that is not text is not complete.
+    for params <- [
+          %{"when" => "output", "min" => 1},
+          %{"when" => "output", "min" => "1", "for" => 1}
+        ] do
+      render_hook(view, "hub_rule_condition", params)
+      assert has_element?(view, "#hub-rule-error", "The condition is not complete.")
+    end
+
+    view
+    |> element("#hub-condition-form")
+    |> render_submit(%{"when" => "output", "min" => "2800", "max" => "", "for" => "15"})
+
+    refute has_element?(view, "#hub-condition-form")
+    assert has_element?(view, "#hub-rule-if", "Power out ≥ 2,800 W")
+    assert has_element?(view, "#hub-rule-for", "15 seconds")
+    view |> element("#hub-rule-if-add") |> render_click()
+
+    view
+    |> element("#hub-condition-form")
+    |> render_submit(%{"when" => "time", "at" => "06:30", "days" => ["6", "0", "x", "9"]})
+
+    assert has_element?(view, "#hub-rule-if", "06:30 Sun Sat")
+    # A condition goes, and comes again.
+    view |> element("#hub-rule-if-drop-1") |> render_click()
+    refute has_element?(view, "#hub-rule-if", "06:30")
+    render_click(view, "hub_rule_drop", %{"kind" => "condition", "index" => "x"})
+    render_click(view, "hub_rule_drop", %{})
+    view |> element("#hub-rule-if-add") |> render_click()
+    view |> element("#hub-condition-form") |> render_submit(%{"when" => "time", "at" => "06:30"})
+    assert has_element?(view, "#hub-rule-if", "06:30 every day")
+    # Cancel closes the form.
+    view |> element("#hub-rule-then-add") |> render_click()
+    view |> element("#hub-task-cancel") |> render_click()
+    refute has_element?(view, "#hub-task-form")
+    view |> element("#hub-rule-then-add") |> render_click()
+    view |> element("#hub-task-form") |> render_submit(%{"then" => "charge:0"})
+    assert has_element?(view, "#hub-rule-then", "AC charging speed 0%")
+    view |> element("#hub-rule-then-add") |> render_click()
+    render_submit(view, "hub_rule_task", %{"then" => "charge:20"})
+    assert has_element?(view, "#hub-rule-error", "The rule has a task for that part.")
+
+    for then <- ["ac:2", "charge:x", "ups:1", "x"],
+        do: render_submit(view, "hub_rule_task", %{"then" => then})
+
+    assert has_element?(view, "#hub-rule-error", "The task is not complete.")
+    render_click(view, "hub_rule_adding", %{"kind" => "other"})
+    view |> element("#hub-rule-save") |> render_click()
+    assert_push_event(view, "maker:hub_rules", %{rules: sent})
+    new = List.last(sent)
+    assert %{key: "5037CD3A3B91", on: true, for: 15, tz: nil} = new
+
+    assert new.if == [
+             %{when: "output", min: 2800.0, max: nil},
+             %{when: "time", at: "06:30", days: []}
+           ]
+
+    assert new.then == [%{part: "charge", value: 0}]
+    assert new.id =~ ~r/\Ar[0-9a-f]{12}\z/
+    refute has_element?(view, "#hub-rule-editor")
+    render_hook(view, "maker:command_done", %{"maker" => "hub", "cmd" => "rules", "id" => "c23"})
+    done.("c23")
+
+    # A rule that changes: the same id, in its place. Reset empties it.
+    view |> element("#hub-rule-edit-r2") |> render_click()
+    view |> element("#hub-rule-reset") |> render_click()
+    refute has_element?(view, "#hub-rule-if", "Power out")
+    assert has_element?(view, "#hub-rule-save[disabled]")
+    render_click(view, "hub_rule_save", %{})
+    assert has_element?(view, "#hub-rule-error", "A rule needs a condition and a task.")
+    view |> element("#hub-rule-if-add") |> render_click()
+    view |> element("#hub-condition-form") |> render_submit(%{"when" => "battery", "max" => "15"})
+    view |> element("#hub-rule-then-add") |> render_click()
+    view |> element("#hub-task-form") |> render_submit(%{"then" => "ac:0"})
+    view |> element("#hub-rule-then-drop-0") |> render_click()
+    view |> element("#hub-rule-then-add") |> render_click()
+    view |> element("#hub-task-form") |> render_submit(%{"then" => "ac:0"})
+    view |> element("#hub-rule-save") |> render_click()
+    assert_push_event(view, "maker:hub_rules", %{rules: sent})
+    assert Enum.map(sent, & &1.id) == ["r1", "r2", "r3", "r4"]
+
+    assert %{if: [%{when: "battery", max: 15.0}], then: [%{part: "ac", value: 0}]} =
+             Enum.at(sent, 1)
+
+    render_hook(view, "maker:command_done", %{"maker" => "hub", "cmd" => "rules", "id" => "c24"})
+
+    hub_state(view, %{
+      "rules" => rules,
+      "setup" => %{"id" => "c24", "cmd" => "rules", "state" => "failed", "error" => "Not taken."}
+    })
+
+    assert has_element?(view, "#hub-rules-status", "Not taken.")
+
+    # A rule goes.
+    view |> element("#hub-rule-edit-r2") |> render_click()
+    view |> element("#hub-rule-delete") |> render_click()
+    assert_push_event(view, "maker:hub_rules", %{rules: sent})
+    assert Enum.map(sent, & &1.id) == ["r1", "r3", "r4"]
+    # While the rules wait, a rule that opens cannot go or be saved.
+    render_hook(view, "maker:command_done", %{"maker" => "hub", "cmd" => "rules", "id" => "c25"})
+    done.("c25")
+    view |> element("#hub-rule-edit-r2") |> render_click()
+    render_hook(view, "maker:command_start", %{"maker" => "hub", "cmd" => "link"})
+    render_click(view, "hub_rule_delete", %{})
+    render_click(view, "hub_rule_save", %{})
+    refute_push_event(view, "maker:hub_rules", %{})
+    render_hook(view, "maker:command_done", %{"maker" => "hub", "cmd" => "link", "id" => "c26"})
+    done.("c26")
+    render_click(view, "hub_rule_cancel", %{})
+
+    # With no rule that opens, the events of a rule do nothing.
+    for event <- ~w(hub_rule_reset hub_rule_save hub_rule_delete hub_rule_task),
+        do: render_click(view, event, %{})
+
+    render_click(view, "hub_rule_edit", %{"id" => "gone"})
+    render_click(view, "hub_rule_other", %{})
+    refute has_element?(view, "#hub-rule-editor")
+
+    # At most 4 conditions and 4 tasks.
+    view |> element("#hub-rule-new-4") |> render_click()
+
+    for n <- 1..4,
+        do: render_submit(view, "hub_rule_condition", %{"when" => "battery", "min" => "#{n}"})
+
+    for then <- ~w(ac:1 dc:1 charge:10),
+        do: render_submit(view, "hub_rule_task", %{"then" => then})
+
+    assert has_element?(view, "#hub-rule-if-add[disabled]")
+    assert has_element?(view, "#hub-rule-then-add[disabled]")
+    render_submit(view, "hub_rule_condition", %{"when" => "battery", "min" => "9"})
+    assert has_element?(view, "#hub-rule-error", "A rule has at most 4 conditions.")
+    render_submit(view, "hub_rule_task", %{"then" => "dc:0"})
+    assert has_element?(view, "#hub-rule-error", "The rule has a task for that part.")
+    render_click(view, "hub_rule_cancel", %{})
+
+    # A station with 4 rules has no key +. A station that the hub does not
+    # read gets no rule.
+    four =
+      for n <- 1..4,
+          do: rule("m#{n}", true, [c.("output", n, nil)], [%{"part" => "dc", "value" => 1}])
+
+    hub_state(view, %{
+      "rules" => four,
+      "setup" => %{"id" => "c26", "cmd" => "rules", "state" => "done"}
+    })
+
+    refute has_element?(view, "#hub-rule-new-4")
+    render_click(view, "hub_rule_new", %{"key" => "5037CD3A3B91"})
+    render_click(view, "hub_rule_new", %{"key" => "AABBCCDDEE09"})
+    refute has_element?(view, "#hub-rule-editor")
+
+    # A rule state with other errors, and a rule that made a change. The
+    # hub tells its last command in each state.
+    last = %{"id" => "c26", "cmd" => "rules", "state" => "done"}
+
+    hub_state(view, %{
+      "setup" => last,
+      "rules" => Enum.take(rules, 3),
+      "rule_states" => [
+        %{"id" => "r1", "error" => "busy"},
+        %{"id" => "r2", "changed" => 5},
+        %{"id" => "r3", "error" => "nopart"}
+      ]
+    })
+
+    assert has_element?(view, "#hub-rule-state-r1", "The home hub cannot reach the station now.")
+    assert has_element?(view, "#hub-rule-state-r2", "It made a change before. It waits now.")
+
+    hub_state(view, %{
+      "setup" => last,
+      "rules" => [%{Enum.at(rules, 2) | "on" => true}],
+      "rule_states" => [%{"id" => "r3", "error" => "nopart"}]
+    })
+
+    assert has_element?(view, "#hub-rule-state-r3", "Home hub did not do it.")
+
+    hub_state(view, %{
+      "setup" => last,
+      "rules" => [%{Enum.at(rules, 2) | "on" => true}],
+      "rule_states" => "x"
+    })
+
+    assert has_element?(view, "#hub-rule-state-r3", "It waits.")
+    hub_state(view, %{"setup" => last, "rules" => "x"})
+    assert has_element?(view, "#hub-rule-list")
+    refute has_element?(view, "[id^=hub-rule-r]")
+
+    # A rule that opens, then a disconnect: the page forgets it.
+    view |> element("#hub-rule-new-1") |> render_click()
+    hub(view, "none")
+    hub(view, "connected")
+    hub_stations(view, [f5000(%{"ac" => "on"})])
+    refute has_element?(view, "#hub-rule-editor")
+    refute has_element?(view, "#hub-rule-error")
+  end
+
+  # A rule of a hub for the F5000LFP of f5000/1.
+  defp rule(id, on, conditions, tasks, wait \\ 0) do
+    %{
+      "id" => id,
+      "key" => "5037CD3A3B91",
+      "on" => on,
+      "if" => conditions,
+      "then" => tasks,
+      "for" => wait
+    }
   end
 
   test "EcoFlow: the card has the region and the two keys, and they do not go to the LiveView",

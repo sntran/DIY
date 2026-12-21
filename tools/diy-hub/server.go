@@ -36,7 +36,8 @@ type app struct {
 	cfg     *Config
 	hub     *Hub
 	stop    chan struct{}
-	lastAsk time.Time // the last update that a page of DIY asked for
+	lastAsk time.Time      // the last update that a page of DIY asked for
+	readers sync.WaitGroup // the watchers of the stations
 
 	// The commands of the pages (command.go): the state of the last one,
 	// the ids of the last commands, and the devices of the last sign-in.
@@ -44,7 +45,8 @@ type app struct {
 	seen         []string
 	candidates   []DeviceConfig
 	candidatesAt time.Time
-	session      *session // the last sign-in, for a new key (command.go)
+	session      *session  // the last sign-in, for a new key (command.go)
+	controls     []Control // the last changes of parts of stations
 }
 
 // The shortest time between two updates that pages of DIY ask for.
@@ -132,8 +134,13 @@ func (a *app) start(cfg *Config) error {
 		a.hub.end()
 	}
 	a.cfg, a.hub, a.stop = cfg, newHub(cfg.Devices), make(chan struct{})
+	a.hub.setRules(cfg.Rules)
 	for _, d := range cfg.Devices {
-		go watch(cfg, d, a.hub, a.dial, a.stop)
+		a.readers.Add(1)
+		go func(d DeviceConfig, hub *Hub, stop chan struct{}) {
+			defer a.readers.Done()
+			watch(cfg, d, hub, a.dial, stop)
+		}(d, a.hub, a.stop)
 	}
 	// The hub sends its state as soon as it has a code: the pages of the
 	// app give it its devices (command.go).
@@ -148,6 +155,8 @@ func (a *app) start(cfg *Config) error {
 	return nil
 }
 
+// close stops the watchers and the push. It does not wait for them: a
+// watcher stops at the end of its read.
 func (a *app) close() {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -155,6 +164,13 @@ func (a *app) close() {
 		close(a.stop)
 		a.stop = nil
 	}
+}
+
+// closeAndWait stops the watchers and the push, and waits for the
+// watchers.
+func (a *app) closeAndWait() {
+	a.close()
+	a.readers.Wait()
 }
 
 func (a *app) current() (*Config, *Hub) {

@@ -644,6 +644,7 @@ defmodule DIYWeb.Inside do
                 switch.state not in ~w(on off) or switch.pending != nil or switch.link == false
               )
             }
+            data-confirm={@maker == "hub" && DIYWeb.StationControls.confirm_text(switch)}
             phx-click={@event}
             phx-value-item={@item}
             phx-value-maker={@maker}
@@ -656,6 +657,7 @@ defmodule DIYWeb.Inside do
         </p>
       </div>
     </div>
+    <DIYWeb.StationControls.controls :if={@maker == "hub"} station={@station} item={@item} />
     """
   end
 

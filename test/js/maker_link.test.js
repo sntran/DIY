@@ -5,7 +5,7 @@ import assert from "node:assert/strict"
 import fc from "fast-check"
 import {IDBFactory} from "fake-indexeddb"
 import {
-  MAKERS, POLL_WAIT, ANSWER_WAIT, APPLY_WAIT, HUB_POLL_WAIT, DB, STORE, CHANNEL, MAX_TOKEN, validToken, MakerLink,
+  MAKERS, POLL_WAIT, ANSWER_WAIT, APPLY_WAIT, HUB_POLL_WAIT, HUB_CONTROL_WAIT, DB, STORE, CHANNEL, MAX_TOKEN, validToken, MakerLink,
   tokenStore, makerLinkHook, makerParts,
 } from "../../assets/js/maker_link.js"
 import {clean as cleanHub, hubCloud, validCode, keys as hubKeys} from "../../assets/js/hub.js"
@@ -1066,6 +1066,14 @@ test("the hook: the links, the events of the LiveView and of the page", async ()
   handlers["maker:control"]({maker: "pecron", device: "s1", part: "battery", on: true})
   handlers["maker:control"]({maker: "pecron", device: 5, part: "ac", on: true})
   handlers["maker:control"]({maker: "other", device: "s1", part: "ac", on: true})
+  // The speed of the AC charge: only a hub, and only 0 to 100 in steps of 10.
+  for (const value of [15, -10, 110, "20", 20.5]) handlers["maker:control"]({maker: "hub", device: "s1", part: "charge", value})
+  handlers["maker:control"]({maker: "pecron", device: "s1", part: "charge", value: 20})
+  assert.equal(pushes.filter(([event]) => event === "maker:control_done").length, 0)
+  await handlers["maker:control"]({maker: "hub", device: "s1", part: "charge", value: 20})
+  await settle()
+  assert.deepEqual(pushes.findLast(([event]) => event === "maker:control_done")[1],
+    {maker: "hub", device: "s1", part: "charge", error: "failed"})
   assert.equal(fake.calls.length, 0)
   handlers["maker:control"]({maker: "pecron", device: "s1", part: "ac", on: "yes"})
   await settle()
@@ -1095,6 +1103,19 @@ test("the hook: the links, the events of the LiveView and of the page", async ()
   handlers["maker:hub_command"]({cmd: "link", keys: "x"})
   await handlers["maker:hub_command"]({cmd: "link", keys: ["5037CD3A3B91", 5]})
   assert.deepEqual(pushes.findLast(([event]) => event === "maker:command_done")[1], {maker: "hub", cmd: "link", error: "failed"})
+  // The rules for a hub: only a list. A rule with no time zone gets the
+  // time zone of the browser.
+  handlers["maker:hub_rules"]({rules: "x"})
+  await handlers["maker:hub_rules"]({rules: [{id: "r1"}]})
+  assert.deepEqual(pushes.findLast(([event]) => event === "maker:command_done")[1], {maker: "hub", cmd: "rules", error: "failed"})
+  const sentRules = []
+  const command = self.links.hub.command
+  self.links.hub.command = (c) => sentRules.push(c)
+  self.parts.timeZone = () => "America/Chicago"
+  handlers["maker:hub_rules"]({rules: [{id: "r1"}, {id: "r2", tz: "Asia/Ho_Chi_Minh"}, null]})
+  assert.deepEqual(sentRules[0], {cmd: "rules", rules: [{id: "r1", tz: "America/Chicago"},
+    {id: "r2", tz: "Asia/Ho_Chi_Minh"}, {tz: "America/Chicago"}]})
+  self.links.hub.command = command
   await handlers["maker:hub_command"]({cmd: "new_key", keys: ["5037CD3A3B91"]})
   assert.deepEqual(pushes.findLast(([event]) => event === "maker:command_done")[1], {maker: "hub", cmd: "new_key", error: "failed"})
   await listeners.signIn({maker: "pecron", region: "na", email: "a", password: "b"})
@@ -1173,7 +1194,7 @@ test("a command to a home hub: its end, a poll after it, and the part about the 
   assert.deepEqual(last(page, "maker:command_done"), {maker: "hub", cmd: "link", error: "failed"})
   await hub.connect(code)
   await until(() => last(page, "maker:hub"))
-  assert.deepEqual(last(page, "maker:hub"), {maker: "hub", hub: {version: "0.3.0", setup: null}})
+  assert.deepEqual(last(page, "maker:hub"), {maker: "hub", hub: {version: "0.3.0", controls: [], rules: [], rule_states: [], setup: null}})
   const polls = urls.filter((url) => !url.endsWith("/command")).length
   await hub.command({cmd: "link", keys: ["5037CD3A3B91"]})
   assert.deepEqual(last(page, "maker:command_done"), {maker: "hub", cmd: "link", error: null, id: "c1"})
@@ -1197,6 +1218,58 @@ test("a command to a home hub: its end, a poll after it, and the part about the 
   assert.deepEqual(last(page, "maker:command_done"), {maker: "pecron", cmd: "link", error: "failed"})
   hub.stop()
   pecron.stop()
+})
+
+test("a change by a home hub: its end comes with the state of the hub that tells it", async () => {
+  const code = `dh1_${"A".repeat(43)}`
+  const subtle = globalThis.crypto.subtle
+  const k = await hubKeys(subtle, code)
+  const encoder = new TextEncoder()
+  let controls = []
+  const sealState = async () => {
+    const iv = new Uint8Array(12)
+    const state = {v: 1, t: 0, stations: [{id: "5037CD3A3B91", online: true, ac: "on"}], hub: {version: "0.4.0", controls}}
+    const cipher = new Uint8Array(await subtle.encrypt({name: "AES-GCM", iv, additionalData: encoder.encode(k.home)},
+      k.seal, encoder.encode(JSON.stringify(state))))
+    return new Uint8Array([1, ...iv, ...cipher])
+  }
+  let ids = 0
+  let now = 0
+  const fetch = async (url) => url.endsWith("/command") ? new Response(null, {status: 202}) : new Response(await sealState())
+  const page = parts({fetch})
+  const hub = new MakerLink({...page.deps, maker: "hub", subtle, now: () => now, id: () => `x${++ids}`})
+  await hub.connect(code)
+  await until(() => last(page, "maker:hub"))
+  const ends = () => page.pushes.filter(([event]) => event === "maker:control_done").map(([, end]) => end)
+
+  // The hub has not told the end: no end yet, also after a poll.
+  await hub.control("5037CD3A3B91", "ac", false)
+  await hub.control("5037CD3A3B91", "charge", 20)
+  await hub.control("5037CD3A3B91", "dc", true)
+  await hub.control("5037CD3A3B91", "dc", false)
+  await hub.control("5037CD3A3B91", "dc", true)
+  await hub.poll()
+  assert.deepEqual(ends(), [])
+  // The hub tells the ends: done, and failed with its errors.
+  controls = [{id: "x1", state: "done"}, {id: "x2", state: "failed", error: "unchanged"},
+    {id: "x3", state: "failed", error: "busy"}, {id: "x4", state: "failed", error: "value"}, {id: "x5", state: "working"}]
+  await until(() => ends().length === 4)
+  assert.deepEqual(ends(), [
+    {maker: "hub", device: "5037CD3A3B91", part: "ac", error: null},
+    {maker: "hub", device: "5037CD3A3B91", part: "charge", error: "unchanged"},
+    {maker: "hub", device: "5037CD3A3B91", part: "dc", error: "station"},
+    {maker: "hub", device: "5037CD3A3B91", part: "dc", error: "failed"},
+  ])
+  // A poll that fails tells no end.
+  hub.hubEnds(null)
+  assert.equal(ends().length, 4)
+  // A change that the hub never ends: "timeout" after HUB_CONTROL_WAIT.
+  now = HUB_CONTROL_WAIT + 1
+  await hub.poll()
+  await until(() => ends().length === 5)
+  assert.deepEqual(ends().at(-1), {maker: "hub", device: "5037CD3A3B91", part: "dc", error: "timeout"})
+  assert.equal(ends().length, 5)
+  hub.stop()
 })
 
 test("the hook: the pairing code of a hub in the address", async () => {
@@ -1299,6 +1372,9 @@ test("the parts of the browser", async () => {
   assert.equal(secure.nonce(), "100005")
   assert.match(secure.id(), /^[0-9a-f]{24}$/)
   assert.equal(typeof secure.now(), "number")
+  // The time zone of the browser, or none.
+  assert.equal(makerParts({...window, Intl}).timeZone(), Intl.DateTimeFormat().resolvedOptions().timeZone)
+  assert.equal(secure.timeZone(), null)
 
   // The pairing code of a hub in the address: once, then the address goes
   // back to the page with no code.

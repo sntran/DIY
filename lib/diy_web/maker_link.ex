@@ -36,23 +36,27 @@ defmodule DIYWeb.MakerLink do
   use DIYWeb, :html
 
   alias DIY.{Build, HomeAssistant, Pecron}
-  alias DIYWeb.Format
+  alias DIYWeb.{Format, HubRules}
   alias Phoenix.LiveView
 
   @makers ~w(pecron ecoflow hub)
   @names %{"pecron" => "Pecron", "ecoflow" => "EcoFlow", "hub" => "Home hub"}
   @states ~w(none connecting connected offline refused)
-  @errors ~w(format storage token denied unreachable offline timeout failed crypto)
+  # The last four come from a home hub, for a change of a part of a
+  # station (tools/diy-hub/control.go).
+  @errors ~w(format storage token denied unreachable offline timeout failed crypto refused unchanged unknown station)
   @numbers ~w(battery input output)
   # The switches of a station of each maker, with their names. The DC part
   # of EcoFlow is its 12 V outlets only, as in DIYWeb.HomeAssistant.
   @switches %{
     "pecron" => [{"ac", "AC outlets"}, {"dc", "DC outlets"}],
     "ecoflow" => [{"ac", "AC outlets"}, {"dc", "12 V outlets"}],
-    # A home hub only reads: it has no switches.
-    "hub" => []
+    # A home hub changes the outlets on the home network
+    # (tools/diy-hub/control.go).
+    "hub" => [{"ac", "AC outlets"}, {"dc", "DC outlets"}]
   }
   @switch_parts ~w(ac dc)
+
   # The regions of EcoFlow, as HOSTS of assets/js/ecoflow.js.
   @regions [{"americas", "Americas"}, {"europe", "Europe"}]
 
@@ -76,7 +80,14 @@ defmodule DIYWeb.MakerLink do
            update: nil,
            hub: nil,
            command: nil,
-           command_id: nil
+           command_id: nil,
+           rules_sent: false,
+           rule_error: nil,
+           rule_draft: nil,
+           rule_adding: nil,
+           rule_help: false,
+           io_page: 1,
+           io_detail: nil
          }}
       )
 
@@ -105,6 +116,25 @@ defmodule DIYWeb.MakerLink do
       Map.put(socket.assigns.maker_control, {maker, device, part}, {:pending, on})
     )
     |> LiveView.push_event("maker:control", %{maker: maker, device: device, part: part, on: on})
+  end
+
+  @doc """
+  Asks the hook to set the speed of the AC charge of a station of a home
+  hub, in % (`maker:control`, the part `charge`). The control waits for
+  its end (`maker:control_done`), as a switch.
+  """
+  def control_charge(socket, device, value) when value in 0..100//10 do
+    socket
+    |> assign(
+      :maker_control,
+      Map.put(socket.assigns.maker_control, {"hub", device, "charge"}, {:pending, value})
+    )
+    |> LiveView.push_event("maker:control", %{
+      maker: "hub",
+      device: device,
+      part: "charge",
+      value: value
+    })
   end
 
   @doc """
@@ -158,6 +188,9 @@ defmodule DIYWeb.MakerLink do
       numbers = Map.new(@numbers, &{String.to_atom(&1), parts && parts[&1]})
 
       Map.merge(numbers, %{
+        charge: charge(maker, device, parts, online, controls),
+        rules: if(maker == "hub", do: HubRules.view(link, device)),
+        io: if(maker == "hub", do: %{page: link.io_page, detail: link.io_detail}),
         unit: unit,
         maker: maker,
         device: device,
@@ -186,6 +219,23 @@ defmodule DIYWeb.MakerLink do
       true -> parts[part]
     end
   end
+
+  # The speed of the AC charge of a station of a home hub, or `nil`: the
+  # station tells it. `value` is in %, and `pending` is the speed that a
+  # control asks for.
+  defp charge("hub", device, %{"charge" => value} = parts, online, controls)
+       when is_number(value) do
+    {pending, error} = pending(controls[{"hub", device, "charge"}])
+
+    %{
+      value: value,
+      pending: pending,
+      error: error,
+      link: online and parts["online"] == true
+    }
+  end
+
+  defp charge(_maker, _device, _parts, _online, _controls), do: nil
 
   defp pending({:pending, on}), do: {on, nil}
   defp pending({:error, error}), do: {nil, error}
@@ -239,7 +289,11 @@ defmodule DIYWeb.MakerLink do
         update: if(fresh, do: nil, else: old_link.update),
         hub: if(fresh, do: nil, else: old_link.hub),
         command: if(fresh, do: nil, else: old_link.command),
-        command_id: if(fresh, do: nil, else: old_link.command_id)
+        command_id: if(fresh, do: nil, else: old_link.command_id),
+        rules_sent: if(fresh, do: false, else: old_link.rules_sent),
+        rule_error: if(fresh, do: nil, else: old_link.rule_error),
+        rule_draft: if(fresh, do: nil, else: old_link.rule_draft),
+        rule_adding: if(fresh, do: nil, else: old_link.rule_adding)
     }
 
     # The controls are only for a generation of the link: a new token or
@@ -426,6 +480,34 @@ defmodule DIYWeb.MakerLink do
   end
 
   def handle_event("maker:command_done", _params, socket), do: {:halt, socket}
+
+  # The rules of a station of a hub, on the screen Automation
+  # (DIYWeb.HubRules).
+  def handle_event("hub_rule_toggle", %{"id" => id}, socket), do: HubRules.toggle(socket, id)
+
+  def handle_event("hub_rule_" <> _rest = event, params, socket),
+    do: HubRules.handle_event(event, params, socket)
+
+  # The screen Input and Output Settings: its page (1 or 2), and the page
+  # of the AC charging speed.
+  def handle_event("hub_io", params, socket) do
+    link = socket.assigns.makers["hub"]
+
+    link =
+      case params do
+        %{"page" => page} when page in ~w(1 2) ->
+          %{link | io_page: String.to_integer(page), io_detail: nil}
+
+        %{"detail" => "charge"} ->
+          %{link | io_detail: "charge"}
+
+        _params ->
+          %{link | io_detail: nil}
+      end
+
+    {:halt, assign(socket, makers: Map.put(socket.assigns.makers, "hub", link))}
+  end
+
   def handle_event(_event, _params, socket), do: {:cont, socket}
 
   # A command of a page to the hub: only with keys of devices, and only
@@ -459,7 +541,9 @@ defmodule DIYWeb.MakerLink do
 
     %{
       version: text(hub["version"]),
-      setup: if(is_map(setup), do: read_setup(setup))
+      setup: if(is_map(setup), do: read_setup(setup)),
+      rules: HubRules.read(hub["rules"]),
+      rule_states: HubRules.read_states(hub["rule_states"])
     }
   end
 
@@ -470,7 +554,7 @@ defmodule DIYWeb.MakerLink do
 
     %{
       id: if(key?(setup["id"]), do: setup["id"]),
-      cmd: if(setup["cmd"] in ~w(sign_in link unlink new_key), do: setup["cmd"]),
+      cmd: if(setup["cmd"] in ~w(sign_in link unlink new_key rules), do: setup["cmd"]),
       state: if(setup["state"] in ~w(working done failed), do: setup["state"]),
       error: text(setup["error"]),
       devices:
@@ -517,6 +601,8 @@ defmodule DIYWeb.MakerLink do
 
   def setup_text(%{state: "working"}), do: "The hub does it now."
   def setup_text(%{state: "failed", error: error}), do: error || "The hub did not do it."
+  def setup_text(%{state: "done", cmd: "rules"}), do: "The hub runs the new rules."
+
   def setup_text(%{state: "done", cmd: "sign_in", devices: []}), do: "The account has no devices."
 
   def setup_text(%{state: "done", cmd: "sign_in"}),
@@ -569,10 +655,13 @@ defmodule DIYWeb.MakerLink do
   defp read_station(%{"id" => id} = station) do
     numbers = Map.new(@numbers, &{&1, number(&1, station[&1])})
     switches = Map.new(@switch_parts, &{&1, if(station[&1] in ~w(on off), do: station[&1])})
+    charge = station["charge"]
+    charge = if is_number(charge) and charge >= 0 and charge <= 100, do: charge
 
     if Pecron.id?(id) do
       numbers
       |> Map.merge(switches)
+      |> Map.put("charge", charge)
       |> Map.merge(%{
         "id" => id,
         "name" => text(station["name"]),
@@ -656,6 +745,20 @@ defmodule DIYWeb.MakerLink do
   def message("crypto", "hub"),
     do:
       "This browser cannot open the state of the home hub. Open the app with an address that starts with https."
+
+  def message("refused", _maker), do: "The station did not take the change."
+
+  def message("unchanged", _maker),
+    do:
+      "The station did not change. It may not take changes over the home Wi-Fi: change it in the app of Pecron."
+
+  def message("unknown", _maker),
+    do: "The station did not tell its new state. Look at the station."
+
+  def message("station", "hub"),
+    do: "The home hub cannot reach the station now. Is it on the home Wi-Fi?"
+
+  def message("station", maker), do: "#{name(maker)} cannot reach the station now."
 
   def message("crypto", maker),
     do:
