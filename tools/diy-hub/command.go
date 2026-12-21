@@ -18,6 +18,9 @@ package main
 //   - link: the hub keeps the candidates with these device keys in its
 //     config, and reads them.
 //   - unlink: the hub stops reading the devices with these keys.
+//   - control: the hub changes a part of one station (control.go): the
+//     AC outlets or the DC outlets (on), or the speed of the AC charge
+//     (value). Only a person asks for it, with a switch of DIY.
 //
 // The hub tells the state of the last command in its sealed state
 // ("hub": {"setup": ...}).
@@ -49,7 +52,24 @@ type command struct {
 	Email    string   `json:"email,omitempty"`
 	Password string   `json:"password,omitempty"`
 	Keys     []string `json:"keys,omitempty"`
+	Part     string   `json:"part,omitempty"`
+	On       *bool    `json:"on,omitempty"`
+	Value    *float64 `json:"value,omitempty"`
 }
+
+// Control is the state of a change of a part of a station, for the app.
+// Error is a code: nopart, value, offline, busy, refused, unchanged or
+// unknown.
+type Control struct {
+	ID    string `json:"id"`
+	Key   string `json:"key"`
+	Part  string `json:"part"`
+	State string `json:"state"` // working, done, failed
+	Error string `json:"error,omitempty"`
+}
+
+// The most states of changes that the hub tells.
+const maxControls = 16
 
 // Setup is the state of the last command, for the app.
 type Setup struct {
@@ -83,6 +103,9 @@ func (a *app) info() map[string]any {
 			s.Devices[i].Linked = a.cfg.has(s.Devices[i].Key)
 		}
 		out["setup"] = s
+	}
+	if len(a.controls) > 0 {
+		out["controls"] = slices.Clone(a.controls)
 	}
 	return out
 }
@@ -138,6 +161,8 @@ func (a *app) run(c command) {
 		a.newKey(c)
 	case "link", "unlink":
 		a.link(c)
+	case "control":
+		a.change(c)
 	default:
 		a.report(&Setup{ID: c.ID, Cmd: c.Cmd, State: "failed", Error: "The hub does not know this command. Update the hub."})
 	}
@@ -282,4 +307,47 @@ func (a *app) setupDevices() []SetupDevice {
 		return nil
 	}
 	return slices.Clone(a.setup.Devices)
+}
+
+// change does a change of a part of one station. It runs on its own: the
+// change waits for the session of the station.
+func (a *app) change(c command) {
+	ctl := Control{ID: c.ID, Part: c.Part, State: "working"}
+	if len(c.Keys) == 1 {
+		ctl.Key = c.Keys[0]
+	}
+	value, err := controlValue(c.Part, c.On, c.Value)
+	if err == nil && ctl.Key == "" {
+		err = errNoPart
+	}
+	if err != nil {
+		ctl.State, ctl.Error = "failed", err.Error()
+		a.control(ctl)
+		return
+	}
+	a.control(ctl)
+	a.mu.Lock()
+	hub := a.hub
+	a.mu.Unlock()
+	go func() {
+		err := hub.control(ctl.Key, ctl.Part, value)
+		ctl.State = "done"
+		if err != nil {
+			ctl.State, ctl.Error = "failed", err.Error()
+		}
+		log.Printf("change %s of %s: %s %s", ctl.Part, ctl.Key, ctl.State, ctl.Error)
+		a.control(ctl)
+	}()
+}
+
+// control keeps the state of a change, in place of the state with the
+// same id.
+func (a *app) control(ctl Control) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.controls = slices.DeleteFunc(a.controls, func(c Control) bool { return c.ID == ctl.ID })
+	a.controls = append(a.controls, ctl)
+	if len(a.controls) > maxControls {
+		a.controls = a.controls[len(a.controls)-maxControls:]
+	}
 }

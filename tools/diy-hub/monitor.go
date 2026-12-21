@@ -156,11 +156,14 @@ type Hub struct {
 	states map[string]*State
 	order  []string
 	subs   map[chan []byte]bool
+	// The changes that wait for the session of each station (control.go).
+	jobs map[string]chan job
 }
 
 func newHub(devices []DeviceConfig) *Hub {
-	h := &Hub{states: map[string]*State{}, subs: map[chan []byte]bool{}}
+	h := &Hub{states: map[string]*State{}, subs: map[chan []byte]bool{}, jobs: map[string]chan job{}}
 	for _, d := range devices {
+		h.jobs[d.DeviceKey] = make(chan job, 4)
 		h.states[d.DeviceKey] = &State{Key: d.DeviceKey, Name: d.Name, Model: d.Model, History: []Point{}}
 		h.order = append(h.order, d.DeviceKey)
 	}
@@ -350,6 +353,12 @@ func readSession(d DeviceConfig, ip string, every time.Duration, hub *Hub, dial 
 		select {
 		case <-stop:
 			return got
+		case j := <-hub.jobs[d.DeviceKey]:
+			// A change goes on this session, between two reads: a
+			// station can take only one session.
+			if !hub.apply(d, r, j) {
+				return got
+			}
 		case <-time.After(every):
 		}
 	}

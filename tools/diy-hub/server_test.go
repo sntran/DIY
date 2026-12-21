@@ -30,7 +30,7 @@ func newTestApp(t *testing.T, cloud *httptest.Server) (*app, *httptest.Server, s
 	if err := a.start(cfg); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(a.close)
+	t.Cleanup(a.closeAndWait)
 	srv := httptest.NewServer(a.handler())
 	t.Cleanup(srv.Close)
 	return a, srv, path

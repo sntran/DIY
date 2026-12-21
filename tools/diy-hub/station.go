@@ -4,8 +4,9 @@ package main
 // the key of the device (its authKey), and reads of the state. The steps
 // come from pecron-monitor (local_transport.py).
 //
-// The program only reads. It never sends a command that writes a setting
-// (0x0013): this file has no code for one.
+// A write (0x0013) sets one field, for example the AC outlets. The hub
+// writes only on a command of a person (command.go) or a rule that the
+// person set (rules.go).
 
 import (
 	"bufio"
@@ -170,6 +171,68 @@ func (s *Session) Read(timeout time.Duration) (map[string]any, error) {
 		return map[string]any{}, nil
 	}
 	return decode(fields, s.names), nil
+}
+
+// errRefused: the station answered a write with an error.
+var errRefused = errors.New("the station refused the change")
+
+// errNoResult: the station gave no result for a write.
+var errNoResult = errors.New("the station gave no result for the change")
+
+// Write sets one field (its id in the data model) to a bool or a whole
+// number, and waits for the result of the station (0x7036). A station
+// can answer with the result encrypted or plain (pecron-monitor, issue
+// 125). A result of 0 tells only that the station took the frame: the
+// caller reads the field again to know that it changed.
+func (s *Session) Write(id int, v any, timeout time.Duration) error {
+	plain, err := writePayload(id, v)
+	if err != nil {
+		return err
+	}
+	sealed, err := s.encrypt(plain)
+	if err != nil {
+		return err
+	}
+	if err := s.send(cmdWrite, sealed); err != nil {
+		return err
+	}
+	deadline := time.Now().Add(timeout)
+	defer s.conn.SetReadDeadline(time.Time{})
+	for n := 0; n < 20; n++ {
+		s.conn.SetReadDeadline(deadline)
+		f, err := readFrame(s.r)
+		if err != nil {
+			var ne net.Error
+			if errors.As(err, &ne) && ne.Timeout() {
+				return errNoResult
+			}
+			return err
+		}
+		if f.cmd != cmdWriteResult {
+			continue // for example a part of a state
+		}
+		if len(f.payload) > 0 && len(f.payload)%aes.BlockSize == 0 {
+			if p, err := s.decrypt(f.payload); err == nil && writeResultOK(p) {
+				return nil
+			}
+		}
+		if writeResultOK(f.payload) {
+			return nil
+		}
+		return errRefused
+	}
+	return errNoResult
+}
+
+func (s *Session) encrypt(plain []byte) ([]byte, error) {
+	block, err := aes.NewCipher(s.key)
+	if err != nil {
+		return nil, err
+	}
+	p := pad(plain)
+	out := make([]byte, len(p))
+	cipher.NewCBCEncrypter(block, s.iv).CryptBlocks(out, p)
+	return out, nil
 }
 
 func (s *Session) decrypt(data []byte) ([]byte, error) {

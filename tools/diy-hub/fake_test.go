@@ -27,6 +27,13 @@ type fakeStation struct {
 	writes   int // frames with a command that writes (0x0013)
 	emptyAt  int // the read (from 1) that gets no data; 0 for none
 	badLogin bool
+	// The answer to a write: "apply" (the field changes), "ignore" (the
+	// station takes it, and the field does not change), "refuse", or
+	// "silent" (no result).
+	onWrite  string
+	plainRes bool           // the result of a write is not encrypted
+	changed  map[int][]byte // the fields that writes changed
+	written  []byte         // the plain payload of the last write
 }
 
 func newFakeStation(t *testing.T, parts ...[]byte) *fakeStation {
@@ -96,13 +103,46 @@ func (f *fakeStation) handle(c net.Conn) {
 			if empty {
 				continue
 			}
-			for _, p := range f.parts {
+			f.mu.Lock()
+			parts := append([][]byte{}, f.parts...)
+			for _, b := range f.changed {
+				parts[0] = append(append([]byte{}, parts[0]...), b...)
+			}
+			f.mu.Unlock()
+			for _, p := range parts {
 				c.Write(buildFrame(cmdReadData, encrypt(f.key, iv, p), fr.id))
 			}
-		case 0x0013:
+		case cmdWrite:
+			block, _ := aes.NewCipher(f.key)
+			plain := make([]byte, len(fr.payload))
+			cipher.NewCBCDecrypter(block, iv).CryptBlocks(plain, fr.payload)
+			plain, _ = unpad(plain)
 			f.mu.Lock()
 			f.writes++
+			f.written = plain
+			mode := f.onWrite
+			if mode == "" || mode == "apply" {
+				if f.changed == nil {
+					f.changed = map[int][]byte{}
+				}
+				fl := parseFields(plain)
+				if len(fl) == 1 {
+					f.changed[fl[0].id] = plain
+				}
+			}
+			plainRes := f.plainRes
 			f.mu.Unlock()
+			res := numberField(1, 0, 0)
+			if mode == "refuse" {
+				res = numberField(1, 1, 0)
+			}
+			switch {
+			case mode == "silent":
+			case plainRes:
+				c.Write(buildFrame(cmdWriteResult, res, fr.id))
+			default:
+				c.Write(buildFrame(cmdWriteResult, encrypt(f.key, iv, res), fr.id))
+			}
 		}
 	}
 }
