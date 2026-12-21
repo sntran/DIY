@@ -1252,6 +1252,21 @@ defmodule DIYWeb.Inside do
         <HomeAssistant.card ha={@ha} title={false} form={false} />
       </section>
 
+      <%!-- A home hub (tools/diy-hub) runs on this router: its panel has
+        the card of the link to the hub, as in Settings. --%>
+      <section
+        :if={@item.type == "home_hub" and Map.has_key?(@makers, "hub")}
+        id="part-hub"
+        class="stage-sec"
+        aria-labelledby="part-hub-title"
+      >
+        <h3 id="part-hub-title" class="stage-sec-title">Home hub</h3>
+        <p class="text-sm">
+          The hub runs on this router. On your home network, its page is at the address of the router and the port 8787, for example http://192.168.8.1:8787. That page does the setup, and gives the link that pairs this app with the hub.
+        </p>
+        <MakerLink.card makers={@makers} maker="hub" title={false} />
+      </section>
+
       <section
         :if={@device && @item.type != "home_assistant"}
         id="part-link"

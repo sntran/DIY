@@ -514,6 +514,7 @@ defmodule DIYWeb.MakerLink do
 
   attr :makers, :map, required: true
   attr :maker, :string, required: true
+  attr :title, :boolean, default: true, doc: "the name of the maker on the card"
 
   @doc """
   The card of the direct link to a maker, in Settings. It has the state of
@@ -526,7 +527,7 @@ defmodule DIYWeb.MakerLink do
 
     ~H"""
     <div id={"#{@maker}-card"} lang="en" class="space-y-2">
-      <h2 class="text-lg font-bold">{@name}</h2>
+      <h2 :if={@title} class="text-lg font-bold">{@name}</h2>
       <.intro maker={@maker} name={@name} />
       <%!-- The status takes the focus after Connect and Disconnect: the
         form or the key goes. --%>

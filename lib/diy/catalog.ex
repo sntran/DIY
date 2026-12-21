@@ -725,6 +725,28 @@ defmodule DIY.Catalog do
         )
       ]
     },
+    # The home hub of the app (tools/diy-hub): a program on the router
+    # that reads the stations on the home network and sends their state to
+    # the app. The item is the router, on all the time.
+    %{
+      type: "home_hub",
+      name: "Home hub",
+      places: [:indoor],
+      features: [:estimate],
+      params: [
+        # No source: a Wi-Fi router of the size of a GL.iNet Flint 2 takes
+        # near 10 W. Its adapter gives 36 W at most (12 V, 3 A).
+        int(
+          "watts",
+          "Power all the time",
+          "W",
+          10,
+          1,
+          100,
+          "The router that runs the hub, on all the time. A Wi-Fi router uses near 10 W. A smart plug can measure it."
+        )
+      ]
+    },
     # A pool is an item of a room inside or outside: a spa is a pool in a
     # room inside. It is the water and a coping around it. It uses no
     # electricity. Its pump, its heater and a hot tub are items next to
@@ -1681,6 +1703,9 @@ defmodule DIY.Catalog do
     "always_on" => {18, 6, 3},
     # Home Assistant Green: 112 by 112 by 32 mm (its datasheet).
     "home_assistant" => {4, 4, 1},
+    # GL.iNet Flint 2: near 245 by 161 by 46 mm, and its antennas up to
+    # near 200 mm in all (photos of GL.iNet).
+    "home_hub" => {10, 6, 8},
     # Hayward SP2610X15: 25 1/8 by 7 7/8 by 10 7/8 in (Pool360).
     "pool_pump" => {25, 8, 11},
     # No source: a heat pump of a pool, near 3 ft on each side.
@@ -1972,6 +1997,7 @@ defmodule DIY.Catalog do
     "range" => ~w(stove oven cooktop),
     "computer" => ~w(pc laptop desk),
     "always_on" => ~w(router modem standby),
+    "home_hub" => ~w(hub router openwrt flint monitor pecron),
     "solar_panels" => ~w(solar pv),
     "power_station" => ~w(battery backup ecoflow pecron generator),
     "van_battery" => ~w(lifepo4 lithium diy pack),

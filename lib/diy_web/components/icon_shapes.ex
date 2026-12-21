@@ -1297,6 +1297,18 @@ defmodule DIYWeb.Icon.Shapes do
       ]
   end
 
+  # A home hub on a router (a GL.iNet Flint 2, about 245 by 161 by 46 mm):
+  # a white box with round corners, four antennas that stand at its back,
+  # and a row of lights on its front. The hub is a program on the router
+  # (tools/diy-hub).
+  def model("home_hub") do
+    {w, d, h} = {0.245, 0.161, 0.046}
+
+    rbox({0, 0, 0}, {w, d, h}, 0.02, "white") ++
+      Enum.flat_map(0..3, &box({0.03 + &1 * 0.058, 0.012, h}, {0.014, 0.01, 0.15}, "dark")) ++
+      Enum.map(0..3, &front({0.08 + &1 * 0.022, d, 0.02}, {0.01, 0.004}, "i-blue-t", 0.0005))
+  end
+
   # A pool pump: the motor lies along x, with the cap of its fan at its
   # back end. The pump and its strainer are at the front end. The strainer
   # has a clear lid, and the pipe goes up from the pump.
