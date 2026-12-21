@@ -3,20 +3,27 @@ package main
 import (
 	"encoding/json"
 	"os"
+	"slices"
 	"testing"
 	"time"
 )
 
 func num(v float64) *float64 { return &v }
 
-// The rules of the charge by the power out, as the rules of the app of
-// Pecron of the person (four ranges).
+// rule makes a rule with one condition of a number and one task.
+func rule(id, key string, on bool, when string, min, max *float64, wait int, part string, value float64) Rule {
+	return Rule{ID: id, Key: key, On: on, If: []Cond{{When: when, Min: min, Max: max}},
+		Then: []Task{{Part: part, Value: value}}, For: wait}
+}
+
+// The rules of the charge by the power out, as the rules of the station of
+// the person (four ranges).
 func chargeRules(key string) []Rule {
 	return []Rule{
-		{ID: "r1", Key: key, On: true, When: "output", Max: num(1300), For: 30, Part: "charge", Value: 30},
-		{ID: "r2", Key: key, On: true, When: "output", Min: num(1300), Max: num(2000), For: 30, Part: "charge", Value: 20},
-		{ID: "r3", Key: key, On: true, When: "output", Min: num(2000), Max: num(2800), For: 30, Part: "charge", Value: 10},
-		{ID: "r4", Key: key, On: true, When: "output", Min: num(2800), Part: "charge", Value: 0},
+		rule("r1", key, true, "output", nil, num(1300), 30, "charge", 30),
+		rule("r2", key, true, "output", num(1300), num(2000), 30, "charge", 20),
+		rule("r3", key, true, "output", num(2000), num(2800), 30, "charge", 10),
+		rule("r4", key, true, "output", num(2800), nil, 0, "charge", 0),
 	}
 }
 
@@ -25,16 +32,30 @@ func TestCheckRules(t *testing.T) {
 	if checkRules(chargeRules("K"), keys) != nil {
 		t.Fatal("good rules")
 	}
-	good := Rule{ID: "a", Key: "K", When: "battery", Max: num(10), Part: "ac", Value: 0}
+	good := Rule{ID: "a", Key: "K", TZ: "America/Chicago",
+		If:   []Cond{{When: "battery", Max: num(10)}, {When: "time", At: "21:00", Days: []int{0, 6}}},
+		Then: []Task{{Part: "ac", Value: 0}, {Part: "charge", Value: 30}}}
 	if checkRules([]Rule{good}, keys) != nil {
 		t.Fatal("good rule")
 	}
-	bad := func(change func(*Rule)) Rule { r := good; change(&r); return r }
+	bad := func(change func(*Rule)) Rule {
+		r := good
+		r.If = slices.Clone(good.If)
+		r.Then = slices.Clone(good.Then)
+		change(&r)
+		return r
+	}
 	for i, r := range []Rule{
-		bad(func(r *Rule) { r.ID = "" }), bad(func(r *Rule) { r.Key = "X" }), bad(func(r *Rule) { r.When = "x" }),
-		bad(func(r *Rule) { r.Max = nil }), bad(func(r *Rule) { r.Min = num(20) }), bad(func(r *Rule) { r.For = -1 }),
-		bad(func(r *Rule) { r.For = maxFor + 1 }), bad(func(r *Rule) { r.Value = 2 }),
-		bad(func(r *Rule) { r.Part = "charge"; r.Value = 15 }), bad(func(r *Rule) { r.Part = "ups" }),
+		bad(func(r *Rule) { r.ID = "" }), bad(func(r *Rule) { r.Key = "X" }), bad(func(r *Rule) { r.If[0].When = "x" }),
+		bad(func(r *Rule) { r.If[0].Max = nil }), bad(func(r *Rule) { r.If[0].Min = num(20) }),
+		bad(func(r *Rule) { r.If[0].At = "21:00" }), bad(func(r *Rule) { r.For = -1 }),
+		bad(func(r *Rule) { r.For = maxFor + 1 }), bad(func(r *Rule) { r.Then[0].Value = 2 }),
+		bad(func(r *Rule) { r.Then[1].Value = 15 }), bad(func(r *Rule) { r.Then[0].Part = "ups" }),
+		bad(func(r *Rule) { r.Then[1].Part = "ac" }), bad(func(r *Rule) { r.If = nil }), bad(func(r *Rule) { r.Then = nil }),
+		bad(func(r *Rule) { r.If = append(r.If, r.If...); r.If = append(r.If, r.If[0]) }),
+		bad(func(r *Rule) { r.If[1].At = "25:00" }), bad(func(r *Rule) { r.If[1].Days = []int{7} }),
+		bad(func(r *Rule) { r.If[1].Days = []int{0, 1, 2, 3, 4, 5, 6, 0} }), bad(func(r *Rule) { r.If[1].Min = num(1) }),
+		bad(func(r *Rule) { r.TZ = "Mars/Base" }),
 		bad(func(r *Rule) { r.ID = "123456789012345678901234567890123" }),
 	} {
 		if checkRules([]Rule{r}, keys) == nil {
@@ -57,9 +78,9 @@ func TestDue(t *testing.T) {
 		t.Fatal("no rules")
 	}
 	rules := append(chargeRules("K"),
-		Rule{ID: "low", Key: "K", On: true, When: "battery", Max: num(10), Part: "ac", Value: 0},
-		Rule{ID: "off", Key: "K", On: false, When: "battery", Max: num(100), Part: "dc", Value: 1},
-		Rule{ID: "dc", Key: "K", On: true, When: "solar", Min: num(100), Part: "dc", Value: 1})
+		rule("low", "K", true, "battery", nil, num(10), 0, "ac", 0),
+		rule("off", "K", false, "battery", nil, num(100), 0, "dc", 1),
+		rule("dc", "K", true, "solar", num(100), nil, 0, "dc", 1))
 	h.setRules(rules)
 	at := time.Unix(1000, 0)
 	set := func(f map[string]any) {
@@ -135,8 +156,8 @@ func TestRulesCommand(t *testing.T) {
 	a, k := controlApp(t, fake, nil)
 	// The fake tells 354 W out: the first rule sets 30 % (it is 30 %), so
 	// a rule of 0 % under 1000 W changes it.
-	rules := []map[string]any{{"id": "x", "key": "5037CD3A3B91", "on": true, "when": "output", "max": 1000,
-		"part": "charge", "value": 0}}
+	rules := []map[string]any{{"id": "x", "key": "5037CD3A3B91", "on": true,
+		"if": []map[string]any{{"when": "output", "max": 1000}}, "then": []map[string]any{{"part": "charge", "value": 0}}}}
 	a.commands(k, []string{sealed(t, k, map[string]any{"cmd": "rules", "id": "r1", "rules": rules})})
 	if s := setupOf(t, a); s.State != "done" {
 		t.Fatalf("%+v", s)
@@ -151,12 +172,12 @@ func TestRulesCommand(t *testing.T) {
 	data, _ := os.ReadFile(a.path)
 	var cfg Config
 	json.Unmarshal(data, &cfg)
-	if len(cfg.Rules) != 1 || cfg.Rules[0].Value != 0 {
+	if len(cfg.Rules) != 1 || cfg.Rules[0].Then[0].Value != 0 {
 		t.Fatalf("%s", data)
 	}
 	// A rule that is not complete: the hub keeps its rules.
 	a.commands(k, []string{sealed(t, k, map[string]any{"cmd": "rules", "id": "r2",
-		"rules": []map[string]any{{"id": "y", "key": "5037CD3A3B91", "when": "output", "part": "charge"}}})})
+		"rules": []map[string]any{{"id": "y", "key": "5037CD3A3B91", "if": []map[string]any{{"when": "output"}}}}})})
 	if s := setupOf(t, a); s.State != "failed" || len(a.info()["rules"].([]Rule)) != 1 {
 		t.Fatalf("%+v", s)
 	}
@@ -172,12 +193,46 @@ func TestRulesCommand(t *testing.T) {
 
 func TestRunRulesBreak(t *testing.T) {
 	h := newHub([]DeviceConfig{{DeviceKey: "K"}})
-	h.setRules([]Rule{{ID: "a", Key: "K", On: true, When: "battery", Max: num(10), Part: "ac", Value: 0}})
+	h.setRules([]Rule{rule("a", "K", true, "battery", nil, num(10), 0, "ac", 0)})
 	h.states["K"].Fields = map[string]any{"battery_percentage": 5.0, "ac_switch_hm": true}
 	if h.runRules(DeviceConfig{DeviceKey: "K"}, brokenWriter{writeErr: errOffline}) {
 		t.Fatal("a broken link goes on")
 	}
 	if st := h.ruleStates(); st[0].Error != "offline" {
 		t.Fatalf("%+v", st)
+	}
+}
+
+func TestTimeRules(t *testing.T) {
+	h := newHub([]DeviceConfig{{DeviceKey: "K"}})
+	// At 21:00 on weekdays in Chicago, the charge goes to 40 % and the DC
+	// goes off; the battery must be under 80 %.
+	h.setRules([]Rule{{ID: "night", Key: "K", On: true, TZ: "America/Chicago",
+		If:   []Cond{{When: "time", At: "21:00", Days: []int{1, 2, 3, 4, 5}}, {When: "battery", Max: num(80)}},
+		Then: []Task{{Part: "charge", Value: 40}, {Part: "dc", Value: 0}}}})
+	h.states["K"].Fields = map[string]any{"battery_percentage": 50.0, "ac_charging_power_ios": 10.0, "dc_switch_hm": true}
+	monday := time.Date(2026, 12, 21, 21, 0, 30, 0, time.FixedZone("CST", -6*3600))
+	c := h.due("K", monday)
+	if len(c) != 2 || c[0].part != "charge" || c[0].value != 40 || c[1].part != "dc" || c[1].value != false {
+		t.Fatalf("%+v", c)
+	}
+	// Another minute, a Sunday, and a full battery: no match.
+	for _, at := range []time.Time{monday.Add(time.Minute), monday.AddDate(0, 0, 6)} {
+		if c := h.due("K", at.Add(time.Hour)); len(c) != 0 {
+			t.Fatalf("%v: %+v", at, c)
+		}
+	}
+	h.states["K"].Fields["battery_percentage"] = 90.0
+	if c := h.due("K", monday.AddDate(0, 0, 1)); len(c) != 0 {
+		t.Fatalf("%+v", c)
+	}
+	// Each day when there are no days, and a time zone that is not known.
+	r := Rule{TZ: "", If: []Cond{{When: "time", At: "03:00"}}}
+	if !r.matches(nil, time.Date(2026, 12, 25, 3, 0, 0, 0, time.UTC)) {
+		t.Fatal("each day")
+	}
+	r.TZ = "Mars/Base"
+	if r.matches(nil, time.Date(2026, 12, 25, 3, 0, 0, 0, time.UTC)) {
+		t.Fatal("bad zone")
 	}
 }
