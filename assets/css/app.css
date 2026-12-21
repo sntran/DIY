@@ -944,6 +944,11 @@ button.stage-switch { padding: 0; border: 0 }
 .stage-led-state { font-size: 1rem; text-shadow: 0 0 6px rgb(141 255 168 / 0.5) }
 .stage-led-input[aria-invalid=true] { border: 2px solid #ffb199 }
 .stage-led-error { color: #ffb199; font-size: 0.95rem }
+/* A copy of the page while the link to the server is down (assets/js/
+   top.js): it covers the page "load" until the build comes back. */
+.page-cover { position: fixed; inset: 0; z-index: 60; overflow: hidden; pointer-events: none; background: var(--color-base-100) }
+.page-cover > * { position: absolute; left: 0; right: 0 }
+
 /* The touch screen of a power station (DIYWeb.StationScreen): small on the
    glass of the model, and near after a tap. The screen is SCREEN_W px wide,
    and its matrix scales it to the glass. A key under it shows the whole
