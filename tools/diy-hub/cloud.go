@@ -67,6 +67,20 @@ type answer struct {
 	Code int             `json:"code"`
 	Msg  string          `json:"msg"`
 	Data json.RawMessage `json:"data"`
+	// The HTTP status and the start of the body, for an error that the
+	// person can send to the developer.
+	status int
+	raw    string
+}
+
+// detail tells what the cloud answered, with no token and no key: the
+// HTTP status and the start of the body.
+func (a answer) detail() string {
+	raw := a.raw
+	if len(raw) > 160 {
+		raw = raw[:160] + "…"
+	}
+	return fmt.Sprintf("HTTP %d: %s", a.status, strings.TrimSpace(raw))
 }
 
 // SignIn signs in to the cloud with the email and the password of the
@@ -185,6 +199,7 @@ func (c *Cloud) call(method, path string, form url.Values) (answer, error) {
 	if err := json.Unmarshal(data, &a); err != nil {
 		return answer{}, fmt.Errorf("the cloud sent an answer that is not JSON (HTTP %d)", resp.StatusCode)
 	}
+	a.status, a.raw = resp.StatusCode, string(data)
 	return a, nil
 }
 
@@ -246,16 +261,14 @@ func (c *Cloud) AuthKey(pk, dk string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if a.Code != 200 {
-		return "", fmt.Errorf("the cloud gave no key (code %d): %s", a.Code, a.Msg)
-	}
+	// Some answers have the key with no code of 200: the key decides.
 	var data struct {
 		AuthKey string `json:"authKey"`
 	}
-	if err := json.Unmarshal(a.Data, &data); err != nil || data.AuthKey == "" {
-		return "", errors.New("the cloud gave no key")
+	if json.Unmarshal(a.Data, &data) == nil && data.AuthKey != "" {
+		return data.AuthKey, nil
 	}
-	return data.AuthKey, nil
+	return "", fmt.Errorf("the cloud gave no key (%s)", a.detail())
 }
 
 // Names gives the names of the fields of a product, from its data model

@@ -149,3 +149,29 @@ func TestSignInErrors(t *testing.T) {
 		t.Fatal("no error")
 	}
 }
+
+// The answer of the cloud to a key: the key decides, and an error tells
+// the HTTP status and the start of the body.
+func TestAuthKeyAnswers(t *testing.T) {
+	var status int
+	var body string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(status)
+		fmt.Fprint(w, body)
+	}))
+	defer srv.Close()
+	c := &Cloud{base: srv.URL, token: "tok", http: srv.Client()}
+
+	status, body = 200, `{"data":{"authKey":"a2V5"}}`
+	if key, err := c.AuthKey("p", "d"); err != nil || key != "a2V5" {
+		t.Fatalf("%q %v", key, err)
+	}
+	status, body = 404, `{"timestamp":1,"status":404,"error":"Not Found","path":"/v2/binding/enduserapi/getAuthKey"}`
+	if _, err := c.AuthKey("p", "d"); err == nil || !strings.Contains(err.Error(), "HTTP 404") || !strings.Contains(err.Error(), "Not Found") {
+		t.Fatalf("%v", err)
+	}
+	status, body = 200, `{"code":5000,"msg":"`+strings.Repeat("x", 300)+`"}`
+	if _, err := c.AuthKey("p", "d"); err == nil || !strings.Contains(err.Error(), "…") {
+		t.Fatalf("%v", err)
+	}
+}
