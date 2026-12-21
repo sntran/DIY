@@ -660,6 +660,9 @@ defmodule DIYWeb.MakerLinkLiveTest do
   defp hub(view, state, error \\ nil),
     do: render_hook(view, "maker:status", %{"maker" => "hub", "state" => state, "error" => error})
 
+  defp hub_state(view, hub),
+    do: render_hook(view, "maker:hub", %{"maker" => "hub", "hub" => hub})
+
   defp hub_stations(view, stations),
     do: render_hook(view, "maker:stations", %{"maker" => "hub", "stations" => stations})
 
@@ -739,6 +742,109 @@ defmodule DIYWeb.MakerLinkLiveTest do
     hub(view, "none")
     hub(view, "connected")
     refute has_element?(view, "#hub-update-status")
+
+    # The app gives the hub its devices: the sign-in form goes to the hook,
+    # with the password, not to the LiveView.
+    assert has_element?(view, ~s(#hub-sign-in[phx-submit*="maker:hub_sign_in"]))
+    assert has_element?(view, "#hub-sign-in input[name=maker][value=pecron]")
+    assert has_element?(view, "#hub-sign-in input[name=password][type=password]")
+    assert has_element?(view, "#hub-sign-in select[name=region] option[value=eu]", "Europe")
+    refute has_element?(view, "#hub-link")
+
+    hub_state(view, %{
+      "version" => "0.3.0",
+      "setup" => %{"cmd" => "sign_in", "state" => "working"}
+    })
+
+    assert has_element?(view, "#hub-version", "The hub runs version 0.3.0.")
+    assert has_element?(view, "#hub-setup", "The hub signs in to your account.")
+
+    hub_state(view, %{
+      "setup" => %{
+        "cmd" => "sign_in",
+        "state" => "done",
+        "devices" => [
+          %{"key" => "5037CD3A3B91", "name" => "Home F5000", "model" => "F5000LFP", "ok" => true},
+          %{
+            "key" => "AABBCCDDEE01",
+            "name" => "",
+            "model" => "E3600",
+            "ok" => true,
+            "linked" => true
+          },
+          %{"key" => "AABBCCDDEE02", "name" => "E3600_BE48", "ok" => false, "note" => "no key"},
+          %{"key" => "AABBCCDDEE03", "ok" => false},
+          %{"key" => "bad key!", "ok" => true},
+          "x"
+        ]
+      }
+    })
+
+    refute has_element?(view, "#hub-version")
+    assert has_element?(view, "#hub-setup", "Select the ones to link")
+    assert has_element?(view, "#hub-link input[value=5037CD3A3B91]:not([disabled])")
+    assert has_element?(view, "#hub-link input[value=AABBCCDDEE01][disabled][checked]")
+    assert has_element?(view, "#hub-link", "AABBCCDDEE01 (E3600): linked to the hub")
+    assert has_element?(view, "#hub-link", "E3600_BE48 (unknown model): no key")
+
+    assert has_element?(
+             view,
+             "#hub-link",
+             "AABBCCDDEE03 (unknown model): the hub has no key of it"
+           )
+
+    refute has_element?(view, "#hub-link input[value='bad key!']")
+
+    # Link: the hook seals the command with the device keys.
+    assert has_element?(view, "#hub-link[phx-submit=maker_hub_link]")
+    render_submit(view, "maker_hub_link", %{"keys" => ["5037CD3A3B91", "bad key!"]})
+    assert_push_event(view, "maker:hub_command", %{cmd: "link", keys: ["5037CD3A3B91"]})
+    assert has_element?(view, "#hub-command", "The app sends it to the hub.")
+    render_hook(view, "maker:command_done", %{"maker" => "hub", "cmd" => "link"})
+    assert has_element?(view, "#hub-command", "The hub gets it in the next half minute.")
+    render_hook(view, "maker:command_done", %{"maker" => "hub", "error" => "token"})
+    assert has_element?(view, "#hub-command", "Home hub does not accept the pairing code.")
+    render_hook(view, "maker:command_done", %{"maker" => "hub", "error" => "other"})
+    assert has_element?(view, "#hub-command", "Home hub did not do it. Try again.")
+    render_hook(view, "maker:command_done", %{"maker" => "pecron"})
+    # No keys: no command.
+    render_submit(view, "maker_hub_link", %{})
+    refute_push_event(view, "maker:hub_command", %{keys: []})
+    # Unlink one device.
+    view |> element("#hub-unlink-AABBCCDDEE01") |> render_click()
+    assert_push_event(view, "maker:hub_command", %{cmd: "unlink", keys: ["AABBCCDDEE01"]})
+    render_click(view, "maker_hub_unlink", %{})
+
+    # The hub tells what it did, or why it did not.
+    hub_state(view, %{"setup" => %{"cmd" => "link", "state" => "done", "devices" => []}})
+    assert has_element?(view, "#hub-setup", "Done. The hub reads its devices now.")
+    hub_state(view, %{"setup" => %{"cmd" => "link", "state" => "working"}})
+    assert has_element?(view, "#hub-setup", "The hub does it now.")
+
+    hub_state(view, %{
+      "setup" => %{"cmd" => "sign_in", "state" => "failed", "error" => "Wrong password."}
+    })
+
+    assert has_element?(view, "#hub-setup", "Wrong password.")
+    hub_state(view, %{"setup" => %{"state" => "failed"}})
+    assert has_element?(view, "#hub-setup", "The hub did not do it.")
+    hub_state(view, %{"setup" => %{"cmd" => "sign_in", "state" => "done", "devices" => []}})
+    assert has_element?(view, "#hub-setup", "The account has no devices.")
+    hub_state(view, %{"setup" => %{"state" => "other"}})
+    refute has_element?(view, "#hub-setup")
+    # A payload that the page cannot read changes nothing.
+    render_hook(view, "maker:hub", %{"maker" => "hub", "hub" => "x"})
+    render_hook(view, "maker:hub", %{"maker" => "pecron"})
+    refute has_element?(view, "#hub-setup")
+    # A disconnect forgets the hub.
+    hub(view, "none")
+    hub(view, "connected")
+    refute has_element?(view, "#hub-command")
+    render_submit(view, "maker_hub_link", %{"keys" => ["5037CD3A3B91"]})
+    assert has_element?(view, "#hub-command")
+    hub(view, "offline", "unreachable")
+    render_submit(view, "maker_hub_link", %{"keys" => ["5037CD3A3B91"]})
+    refute has_element?(view, "#hub-sign-in")
 
     {view, id} = station_page(conn)
     hub(view, "connected")
