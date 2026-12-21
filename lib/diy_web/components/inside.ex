@@ -656,6 +656,7 @@ defmodule DIYWeb.Inside do
         </p>
       </div>
     </div>
+    <DIYWeb.StationControls.charge :if={@maker == "hub"} station={@station} item={@item} />
     """
   end
 

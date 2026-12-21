@@ -509,6 +509,7 @@ defmodule DIYWeb.MakerLinkLiveTest do
              "The app got no answer in 20 seconds. Look at the network, and try again later."
 
     assert MakerLink.message("offline", "pecron") =~ "Look at the network"
+    assert MakerLink.message("station", "pecron") == "Pecron cannot reach the station now."
 
     # A page with no links has no choices.
     assert DIYWeb.Inside.unit_choices(%{makers: %{}}, "x") == []
@@ -684,7 +685,7 @@ defmodule DIYWeb.MakerLinkLiveTest do
     )
   end
 
-  test "a home hub: the card takes a pairing code, and its stations have no switches", %{
+  test "a home hub: the card takes a pairing code, and gives the hub its devices", %{
     conn: conn
   } do
     view = open(conn, ~p"/settings", preset())
@@ -921,8 +922,121 @@ defmodule DIYWeb.MakerLinkLiveTest do
     assert has_element?(view, "#hub-battery", "44%")
     assert has_element?(view, "#hub-input", "401 W")
     assert has_element?(view, "#hub-output", "354 W")
+    # A station that tells no switch: the rows have no switch.
     refute has_element?(view, "#hub-switch-ac")
-    assert MakerLink.station(:sys.get_state(view.pid).socket.assigns, id).switches == []
+    refute has_element?(view, "#hub-charge")
+
+    assert Enum.map(
+             MakerLink.station(:sys.get_state(view.pid).socket.assigns, id).switches,
+             & &1.state
+           ) ==
+             ["none", "none"]
+  end
+
+  test "a home hub: the switches and the speed of the AC charge of a station", %{conn: conn} do
+    {view, id} = station_page(conn)
+    hub(view, "connected")
+    hub_stations(view, [f5000(%{"ac" => "on", "dc" => "off", "charge" => 30})])
+    view |> element("#maker-choice-0") |> render_click()
+    assert has_element?(view, "#hub-switch-ac[aria-checked=true]")
+    assert has_element?(view, "#hub-switch-dc[aria-checked=false]")
+    assert has_element?(view, "#hub-charge option[value='30'][selected]")
+    assert has_element?(view, "#hub-charge-state", "It is 30%.")
+
+    # A switch: the hook asks the hub. The hub tells the end.
+    view |> element("#hub-switch-dc") |> render_click()
+
+    assert_push_event(view, "maker:control", %{
+      maker: "hub",
+      device: "5037CD3A3B91",
+      part: "dc",
+      on: true
+    })
+
+    assert has_element?(view, "#hub-dc-state", "Home hub turns it on.")
+
+    render_hook(view, "maker:control_done", %{
+      "maker" => "hub",
+      "device" => "5037CD3A3B91",
+      "part" => "dc",
+      "error" => "unchanged"
+    })
+
+    assert has_element?(view, "#hub-dc-state", "The station did not change.")
+
+    for {error, text} <- [
+          {"refused", "The station did not take the change."},
+          {"unknown", "The station did not tell its new state."},
+          {"station", "The home hub cannot reach the station now."}
+        ] do
+      view |> element("#hub-switch-ac") |> render_click()
+
+      render_hook(view, "maker:control_done", %{
+        "maker" => "hub",
+        "device" => "5037CD3A3B91",
+        "part" => "ac",
+        "error" => error
+      })
+
+      assert has_element?(view, "#hub-ac-state", text)
+    end
+
+    # The speed of the AC charge: only a speed in steps of 10 %.
+    render_change(view, "maker_charge", %{"item" => id, "value" => "25"})
+    render_change(view, "maker_charge", %{"item" => id, "value" => "x"})
+    render_change(view, "maker_charge", %{"item" => "other", "value" => "20"})
+    refute_push_event(view, "maker:control", %{part: "charge"})
+    view |> element("#hub-charge-form") |> render_change(%{"item" => id, "value" => "20"})
+
+    assert_push_event(view, "maker:control", %{
+      maker: "hub",
+      device: "5037CD3A3B91",
+      part: "charge",
+      value: 20
+    })
+
+    assert has_element?(view, "#hub-charge[disabled]")
+    assert has_element?(view, "#hub-charge option[value='20'][selected]")
+    assert has_element?(view, "#hub-charge-state", "The home hub sets it to 20%.")
+    # While the change waits, a new speed does nothing.
+    render_change(view, "maker_charge", %{"item" => id, "value" => "10"})
+    refute_push_event(view, "maker:control", %{part: "charge", value: 10})
+
+    render_hook(view, "maker:control_done", %{
+      "maker" => "hub",
+      "device" => "5037CD3A3B91",
+      "part" => "charge",
+      "error" => "unchanged"
+    })
+
+    assert has_element?(view, "#hub-charge-state", "The station did not change.")
+    assert has_element?(view, "#hub-charge-state", "It is 30%.")
+
+    render_hook(view, "maker:control_done", %{
+      "maker" => "hub",
+      "device" => "5037CD3A3B91",
+      "part" => "charge"
+    })
+
+    view |> element("#hub-charge-form") |> render_change(%{"item" => id, "value" => "20"})
+
+    render_hook(view, "maker:control_done", %{
+      "maker" => "hub",
+      "device" => "5037CD3A3B91",
+      "part" => "charge"
+    })
+
+    hub_stations(view, [f5000(%{"ac" => "on", "dc" => "on", "charge" => 21.5})])
+    assert has_element?(view, "#hub-charge option[value='20'][selected]")
+    assert has_element?(view, "#hub-charge-state", "It is 22%.")
+
+    # A station that the hub cannot reach: no change.
+    hub_stations(view, [f5000(%{"online" => false, "charge" => 20, "ac" => "on"})])
+    assert has_element?(view, "#hub-charge[disabled]")
+    assert has_element?(view, "#hub-charge-state", "The home hub cannot reach the station now.")
+    # A speed out of range is no speed.
+    hub_stations(view, [f5000(%{"charge" => 120})])
+    refute has_element?(view, "#hub-charge")
   end
 
   test "EcoFlow: the card has the region and the two keys, and they do not go to the LiveView",
