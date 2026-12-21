@@ -164,10 +164,42 @@ defmodule DIYWeb.MakerLink do
   switches: the page does not know them. A switch of the last list of a
   station that the maker cannot reach now is `"unavailable"`, also with
   no state.
+
+  A home hub is as a router: a station that the hub reads is the station
+  of the item with no link of the same model (`auto`), when the hub reads
+  one station of that model and the house has one such item. So the
+  person does not link it on each device.
   """
-  def station(%{build: build, makers: makers, maker_control: controls}, item_id) do
-    with unit when is_binary(unit) <- build.units[item_id],
-         [maker, device] when maker in @makers <- String.split(unit, ":", parts: 2) do
+  def station(%{build: build} = assigns, item_id) do
+    case build.units[item_id] do
+      unit when is_binary(unit) -> station(assigns, unit, false)
+      nil -> (unit = auto_unit(assigns, item_id)) && station(assigns, unit, true)
+    end
+  end
+
+  # The station of the hub of the same model as the item, when it is the
+  # only one on each side.
+  defp auto_unit(%{build: build, makers: makers} = assigns, item_id) do
+    with %{stations: [_ | _] = stations} <- makers["hub"],
+         {:ok, %{type: "power_station", params: %{"model" => model}}} <-
+           Build.item(build, item_id),
+         [station] <- Enum.filter(stations, &(model(assigns, "hub:#{&1["id"]}") == model)),
+         unit = "hub:#{station["id"]}",
+         nil <- Build.unit_item(build, unit),
+         [_item] <-
+           Enum.filter(
+             build.items,
+             &(&1.type == "power_station" and &1.params["model"] == model and
+                 not Map.has_key?(build.units, &1.id))
+           ) do
+      unit
+    else
+      _no_match -> nil
+    end
+  end
+
+  defp station(%{makers: makers, maker_control: controls}, unit, auto) do
+    with [maker, device] when maker in @makers <- String.split(unit, ":", parts: 2) do
       link = makers[maker]
       online = link.state == "connected"
       parts = Enum.find(link.stations || [], &(&1["id"] == device))
@@ -206,6 +238,8 @@ defmodule DIYWeb.MakerLink do
         charge: charge(maker, device, parts, online, controls),
         rules: if(maker == "hub", do: HubRules.view(link, device)),
         io: if(maker == "hub", do: %{page: link.io_page, detail: link.io_detail}),
+        auto: auto,
+        problem: parts && parts["problem"],
         screen: if(maker == "hub", do: link.screen_page),
         details: details,
         unit: unit,
@@ -697,6 +731,7 @@ defmodule DIYWeb.MakerLink do
         "id" => id,
         "name" => text(station["name"]),
         "model" => text(station["model"]),
+        "problem" => text(station["problem"]),
         "online" => station["online"] == true
       })
     end

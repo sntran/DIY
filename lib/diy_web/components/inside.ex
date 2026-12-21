@@ -1348,6 +1348,12 @@ defmodule DIYWeb.Inside do
           <p :if={@unit.name} id="maker-name">
             This is {@unit.name} in your account of {MakerLink.name(@unit.maker)}.
           </p>
+          <p :if={@unit[:auto]} id="maker-auto">
+            Your home hub reads this station, so it shows here with no link.
+          </p>
+          <p :if={@unit[:problem]} id="maker-problem">
+            The home hub cannot read the station now: {@unit.problem}
+          </p>
           <p :if={@unit.state in ~w(none refused)} id="maker-closed">
             The app has no link to {MakerLink.name(@unit.maker)} now.{if @unit.last_numbers,
               do: " These are its last numbers."}
@@ -1393,7 +1399,7 @@ defmodule DIYWeb.Inside do
           />
         </div>
         <button
-          :if={@unit}
+          :if={@unit && !@unit[:auto]}
           type="button"
           id="maker-unlink"
           class="stage-link self-start"

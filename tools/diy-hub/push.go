@@ -49,6 +49,8 @@ type station struct {
 	DC      *string  `json:"dc,omitempty"`
 	Charge  *float64 `json:"charge,omitempty"`
 	Updated int64    `json:"updated,omitempty"`
+	// Why the hub cannot read the station now, in words (monitor.go).
+	Problem string `json:"problem,omitempty"`
 }
 
 // stations gives the state of the stations for the app.
@@ -76,6 +78,7 @@ func (h *Hub) stations(now time.Time) []station {
 			DC:      onOff(f["dc_switch_hm"]),
 			Charge:  number(f, "ac_charging_power_ios"),
 			Updated: s.Updated,
+			Problem: s.Problem,
 		})
 	}
 	return out
