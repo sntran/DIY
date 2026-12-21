@@ -49,3 +49,24 @@ func TestCodes(t *testing.T) {
 		}
 	}
 }
+
+// A command that the page sealed with the nonce 100, 101, …, 111
+// (test/js/hub.test.js): the hub opens it, and a state does not open as a
+// command.
+const testCommand = "016465666768696a6b6c6d6e6fbfc0aaf803ac76c0aa74efc638d708feb09f024d319efe9712795257c1001f61aaf9ee71ed248c97773a2556fd436c8b7e23073a139fe6a09bcc03d6f4bdf6255c8e4b3318efdcb2ea443483c0260e1e4aab23"
+
+func TestOpenCommand(t *testing.T) {
+	k, _ := KeysOf(testCode)
+	sealed, _ := hex.DecodeString(testCommand)
+	plain, err := k.OpenCommand(sealed)
+	if err != nil || string(plain) != `{"cmd":"link","keys":["5037CD3A3B91"],"id":"abc","t":1797800000000}` {
+		t.Fatalf("%s %v", plain, err)
+	}
+	state, _ := k.Seal([]byte(`{"cmd":"link"}`))
+	if _, err := k.OpenCommand(state); err == nil {
+		t.Fatal("a sealed state opened as a command")
+	}
+	if _, err := k.OpenCommand([]byte{1, 2}); err == nil {
+		t.Fatal("no error")
+	}
+}

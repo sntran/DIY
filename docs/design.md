@@ -4514,15 +4514,21 @@ I run the hub on my router (a GL.iNet Flint 2, OpenWrt). The parts:
 
 1. The hub reads each Pecron station on its local link (TCP port 6607),
    each 5 seconds, and serves a page on the home network (port 8787).
-   The page also does the setup: the sign-in to Pecron one time, and the
-   link that pairs the app. On OpenWrt, the hub is a package that the
-   admin page of the router installs (LuCI, System > Software, "Upload
-   Package"). The protocol, the setup and the limits are in
-   `tools/diy-hub/README.md`.
-2. The hub sends the state of its stations, sealed, to the relay of the
+   The page shows the devices and the link that pairs the app. On
+   OpenWrt, the hub is a package that the admin page of the router
+   installs (LuCI, System > Software, "Upload Package"). The protocol and
+   the limits are in `tools/diy-hub/README.md`.
+2. The app is in charge of the hub (my request, December 2026). After
+   the pairing, the card "Home hub" adds the devices of an account: the
+   page sends a sign-in to the hub, sealed (the hub signs in to Pecron one
+   time and finds the keys of the stations), then the devices to link. A
+   command goes through the relay, sealed with the pairing code
+   (`tools/diy-hub/command.go`): the server cannot read the password.
+3. The hub sends the state of its stations, sealed, to the relay of the
    app (`relay.js`, `/hub/<home>`). The hub opens no port of the router:
-   it only sends.
-3. A page of the app reads the sealed state from the relay, opens it with
+   it only sends. The state also has the part `hub`: the version of the
+   hub, and the state of the last command (`setup`).
+4. A page of the app reads the sealed state from the relay, opens it with
    the pairing code of the hub, and gives the stations to the link to a
    maker (`maker_link.js`, the maker `hub`). A station of an item then
    shows its numbers, as a station of Pecron or EcoFlow does.
@@ -4566,6 +4572,12 @@ no VM:
 - `POST /hub/<home>/update`: a page asks the hub to update itself, with
   the write key (the page makes it from the pairing code). The next
   answer to the hub has `update: true`, one time.
+- `POST /hub/<home>/command`: a page sends a sealed command, with the
+  write key (8 KiB at most, 8 that wait at most). The next answer to the
+  hub has them (`commands`), one time. A command is sealed as a state,
+  with the additional data `<home>/command`, so that a state never opens
+  as a command. It has an id and the time of the page: the hub runs each
+  id one time, and only a command of the last 10 minutes.
 - The answer to the hub tells if a page read the state in the last
   minute (`watched`). The hub then sends each 5 seconds, else each 30
   seconds.

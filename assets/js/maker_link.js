@@ -92,7 +92,7 @@ export class MakerLink {
   // deps: the maker, the store of the tokens, fetch, and push (to the
   // LiveView). Also notify (the news for the other tabs), visible (the
   // page shows), and the timers. For EcoFlow, also subtle (WebCrypto),
-  // nonce() and now().
+  // nonce() and now(). For a home hub, also id() (the id of a command).
   constructor(deps) {
     Object.assign(this, deps)
     this.relay = MAKERS[this.maker].relay
@@ -223,6 +223,8 @@ export class MakerLink {
     if (answer.ok && Array.isArray(answer.body?.stations)) {
       this.stations = answer.body.stations
       this.push("maker:stations", {maker: this.maker, stations: this.stations})
+      // A home hub tells its version and the state of the last command.
+      if (answer.body.hub !== undefined) this.push("maker:hub", {maker: this.maker, hub: answer.body.hub})
       this.status("connected")
     } else {
       this.status(answer.error === "token" ? "refused" : "offline", answer.error ?? "failed")
@@ -290,6 +292,20 @@ export class MakerLink {
     this.push("maker:update_done", {maker: this.maker, error: answer.ok ? null : answer.error})
   }
 
+  // Sends a command to a home hub (hub.js): a sign-in to the account of a
+  // maker, or the devices to link or to unlink. The end goes to the
+  // LiveView ("maker:command_done"), and the next polls show what the hub
+  // did ("maker:hub"). A poll comes soon after.
+  async command(command) {
+    const generation = this.generation
+    const answer = this.token && MAKERS[this.maker].update
+      ? await this.direct((cloud, signal) => cloud.command(command, signal))
+      : {ok: false, error: "failed"}
+    if (generation !== this.generation) return
+    this.push("maker:command_done", {maker: this.maker, cmd: command.cmd, error: answer.ok ? null : answer.error})
+    if (answer.ok) this.after(null)
+  }
+
   // After a control: its end (with no error) waits for the next poll. A
   // poll starts, or a poll "again" while a poll waits.
   after(end) {
@@ -343,7 +359,7 @@ export class MakerLink {
   // sign a request ("crypto"). A call that throws an error is "failed".
   direct(run) {
     if (!this.subtle) return Promise.resolve({ok: false, error: "crypto"})
-    const cloud = this.cloud({fetch: this.fetch, subtle: this.subtle, nonce: this.nonce, now: this.now}, this.token)
+    const cloud = this.cloud({fetch: this.fetch, subtle: this.subtle, nonce: this.nonce, now: this.now, id: this.id}, this.token)
     return this.wait((signal) => run(cloud, signal).catch(() => ({ok: false, error: "failed"})))
   }
 
@@ -413,11 +429,21 @@ export function makerLinkHook(deps) {
       const link = (maker) => this.links[maker]
       this.handleEvent("maker:disconnect", ({maker}) => link(maker)?.disconnect())
       this.handleEvent("maker:update", ({maker}) => link(maker)?.update())
+      // The devices to link to a hub, or to unlink (the LiveView has no
+      // secret of them: their device keys only).
+      this.handleEvent("maker:hub_command", ({cmd, keys}) => {
+        if (["link", "unlink"].includes(cmd) && Array.isArray(keys)) {
+          link("hub").command({cmd, keys: keys.filter((key) => typeof key === "string")})
+        }
+      })
       this.handleEvent("maker:control", ({maker, device, part, on}) => {
         if (["ac", "dc"].includes(part) && typeof device === "string") link(maker)?.control(device, part, on === true)
       })
       this.unlisten = parts.listen({
         connect: (maker, token) => link(maker)?.connect(token),
+        // The sign-in to the account of a maker for a hub: the password
+        // goes to the hub, sealed, never to the LiveView.
+        signIn: (account) => link("hub").command({cmd: "sign_in", ...account}),
         news: (maker) => link(maker)?.news(),
         shown: () => Object.values(this.links).forEach((one) => one.shown()),
       })
@@ -452,6 +478,8 @@ export function makerParts(window) {
     // The nonce of a request of EcoFlow: 6 random digits, as
     // TarasKhust/ecoflow-api-mqtt sends.
     nonce: () => String(100_000 + (window.crypto.getRandomValues(new Uint32Array(1))[0] % 900_000)),
+    // The id of a command to a hub: 12 random bytes in hex.
+    id: () => Array.from(window.crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join(""),
     now: () => Date.now(),
     // The pairing code of a hub in the address (#hub=…), once: the address
     // then goes back to the page with no code.
@@ -467,7 +495,7 @@ export function makerParts(window) {
     clearTimer: (id) => window.clearTimeout(id),
     // The key Connect (with the form of its card), the news of the other
     // tabs, and the page that shows again.
-    listen: ({connect, news, shown}) => {
+    listen: ({connect, signIn, news, shown}) => {
       // The form of Pecron has a token. The form of EcoFlow has the region
       // and the two keys.
       const onConnect = (event) => {
@@ -477,13 +505,22 @@ export function makerParts(window) {
         connect(event.target.dataset.maker, value)
         for (const name of ["token", "access_key", "secret_key"]) if (field(name)) field(name).value = ""
       }
+      // The form of a hub: the account of a maker, for the hub to sign in.
+      const onSignIn = (event) => {
+        const field = (name) => event.target.elements.namedItem(name)
+        signIn({maker: field("maker")?.value, region: field("region")?.value, email: field("email")?.value?.trim(),
+          password: field("password")?.value})
+        if (field("password")) field("password").value = ""
+      }
       const onShown = () => { if (window.document.visibilityState !== "hidden") shown() }
       if (channel) channel.onmessage = (event) => news(event.data)
       window.addEventListener("maker:connect", onConnect)
+      window.addEventListener("maker:hub_sign_in", onSignIn)
       window.document.addEventListener("visibilitychange", onShown)
       return () => {
         if (channel) channel.onmessage = null
         window.removeEventListener("maker:connect", onConnect)
+        window.removeEventListener("maker:hub_sign_in", onSignIn)
         window.document.removeEventListener("visibilitychange", onShown)
       }
     },

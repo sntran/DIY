@@ -67,7 +67,16 @@ defmodule DIYWeb.MakerLink do
       Map.new(
         @makers,
         &{&1,
-         %{state: "loading", error: nil, stations: nil, switches: %{}, region: nil, update: nil}}
+         %{
+           state: "loading",
+           error: nil,
+           stations: nil,
+           switches: %{},
+           region: nil,
+           update: nil,
+           hub: nil,
+           command: nil
+         }}
       )
 
     socket =
@@ -217,9 +226,19 @@ defmodule DIYWeb.MakerLink do
     error = if params["error"] in @errors, do: params["error"]
     old_link = socket.assigns.makers[maker]
     region = if params["region"] in regions(), do: params["region"], else: old_link.region
-    # A new token or a disconnect also ends the ask for an update of a hub.
-    update = if state in ~w(none connecting), do: nil, else: old_link.update
-    link = %{old_link | state: state, error: error, region: region, update: update}
+    # A new token or a disconnect also ends the ask for an update of a hub,
+    # and forgets the state of the hub and of its last command.
+    fresh = state in ~w(none connecting)
+
+    link = %{
+      old_link
+      | state: state,
+        error: error,
+        region: region,
+        update: if(fresh, do: nil, else: old_link.update),
+        hub: if(fresh, do: nil, else: old_link.hub),
+        command: if(fresh, do: nil, else: old_link.command)
+    }
 
     # The controls are only for a generation of the link: a new token or
     # a disconnect ends them. In a different state, a control that waits
@@ -345,7 +364,129 @@ defmodule DIYWeb.MakerLink do
   end
 
   def handle_event("maker:update_done", _params, socket), do: {:halt, socket}
+
+  # The state of a hub (its version, and the state of the last command of
+  # a page), from its sealed state. A payload that the page cannot read
+  # changes nothing.
+  def handle_event("maker:hub", %{"maker" => "hub", "hub" => hub}, socket) do
+    case read_hub(hub) do
+      :error ->
+        {:halt, socket}
+
+      hub ->
+        link = socket.assigns.makers["hub"]
+        {:halt, assign(socket, makers: Map.put(socket.assigns.makers, "hub", %{link | hub: hub}))}
+    end
+  end
+
+  def handle_event("maker:hub", _params, socket), do: {:halt, socket}
+
+  # The devices of the last sign-in to link to the hub, or one to unlink.
+  # The hook seals the command for the hub (`maker:hub_command`).
+  def handle_event("maker_hub_link", params, socket),
+    do: hub_command(socket, "link", List.wrap(params["keys"]))
+
+  def handle_event("maker_hub_unlink", %{"key" => key}, socket),
+    do: hub_command(socket, "unlink", [key])
+
+  def handle_event("maker_hub_unlink", _params, socket), do: {:halt, socket}
+
+  # The end of a command: it went to the relay, or an error. The hub tells
+  # what it did in its next state.
+  def handle_event("maker:command_done", %{"maker" => "hub"} = params, socket) do
+    command =
+      case params["error"] do
+        nil -> "sent"
+        error when error in @errors -> error
+        _error -> "failed"
+      end
+
+    link = socket.assigns.makers["hub"]
+
+    {:halt,
+     assign(socket, makers: Map.put(socket.assigns.makers, "hub", %{link | command: command}))}
+  end
+
+  def handle_event("maker:command_done", _params, socket), do: {:halt, socket}
   def handle_event(_event, _params, socket), do: {:cont, socket}
+
+  # A command of a page to the hub: only with keys of devices, and only
+  # while the link to the hub is connected.
+  defp hub_command(socket, cmd, keys) do
+    keys = Enum.filter(keys, &key?/1)
+
+    case socket.assigns.makers["hub"] do
+      %{state: "connected"} = link when keys != [] ->
+        makers = Map.put(socket.assigns.makers, "hub", %{link | command: "pending"})
+
+        {:halt,
+         socket
+         |> assign(makers: makers)
+         |> LiveView.push_event("maker:hub_command", %{cmd: cmd, keys: keys})}
+
+      _link ->
+        {:halt, socket}
+    end
+  end
+
+  defp key?(key), do: is_binary(key) and key =~ ~r/\A[A-Za-z0-9_-]{1,64}\z/
+
+  @doc """
+  The state of a hub from the hook, or `:error`: its version and the state
+  of the last command (`id`, `cmd`, `state`, `error` and its `devices`).
+  """
+  def read_hub(%{} = hub) do
+    setup = hub["setup"]
+
+    %{
+      version: text(hub["version"]),
+      setup: if(is_map(setup), do: read_setup(setup))
+    }
+  end
+
+  def read_hub(_hub), do: :error
+
+  defp read_setup(setup) do
+    devices = if is_list(setup["devices"]), do: setup["devices"], else: []
+
+    %{
+      cmd: if(setup["cmd"] in ~w(sign_in link unlink), do: setup["cmd"]),
+      state: if(setup["state"] in ~w(working done failed), do: setup["state"]),
+      error: text(setup["error"]),
+      devices:
+        for(
+          %{"key" => key} = device <- Enum.take(devices, @max_stations),
+          key?(key),
+          do: %{
+            key: key,
+            name: text(device["name"]),
+            model: text(device["model"]),
+            ok: device["ok"] == true,
+            note: text(device["note"]),
+            linked: device["linked"] == true
+          }
+        )
+    }
+  end
+
+  @doc "The text of the last command of a page to a hub."
+  def command_text("pending"), do: "The app sends it to the hub."
+  def command_text("sent"), do: "The hub gets it in the next half minute."
+  def command_text(error), do: message(error, "hub")
+
+  @doc "The state of the last command, as the hub tells it, in words."
+  def setup_text(%{state: "working", cmd: "sign_in"}),
+    do: "The hub signs in to your account."
+
+  def setup_text(%{state: "working"}), do: "The hub does it now."
+  def setup_text(%{state: "failed", error: error}), do: error || "The hub did not do it."
+  def setup_text(%{state: "done", cmd: "sign_in", devices: []}), do: "The account has no devices."
+
+  def setup_text(%{state: "done", cmd: "sign_in"}),
+    do: "The hub found these devices. Select the ones to link to the hub."
+
+  def setup_text(%{state: "done"}), do: "Done. The hub reads its devices now."
+  def setup_text(_setup), do: nil
 
   @doc "The text of an ask for an update of a hub: waits, asked, or an error."
   def update_text("pending"), do: "The app asks the hub to update."
@@ -562,7 +703,13 @@ defmodule DIYWeb.MakerLink do
         <p :if={@link.update} id="hub-update-status" role="status" class="text-sm">
           {update_text(@link.update)}
         </p>
+        <p :if={@link.hub && @link.hub.version} id="hub-version" class="text-xs opacity-70">
+          The hub runs version {@link.hub.version}.
+        </p>
       </div>
+      <%!-- The app gives the hub its devices: the hub signs in to the account
+        of a maker one time, and the person links the devices that it finds. --%>
+      <.hub_devices :if={@maker == "hub" and @link.state == "connected"} link={@link} />
       <p
         :if={@link.error && @link.error != "token"}
         id={"#{@maker}-error"}
@@ -588,6 +735,107 @@ defmodule DIYWeb.MakerLink do
     """
   end
 
+  attr :link, :map, required: true
+
+  # The devices of a hub: the sign-in to the account of a maker, and the
+  # devices of the last sign-in, to link or to unlink. The password goes to
+  # the hook (JS.dispatch), never to the LiveView: the hook seals it for
+  # the hub.
+  defp hub_devices(assigns) do
+    assigns = assign(assigns, setup: assigns.link.hub && assigns.link.hub.setup)
+
+    ~H"""
+    <div id="hub-devices" class="space-y-2 pt-2">
+      <h3 class="text-base font-bold">Add devices from an account</h3>
+      <p class="text-sm">
+        The hub signs in to your Pecron account one time, to get the key of each station. Your password goes to the hub sealed: the server of the app cannot read it. The hub keeps the keys, not your password.
+      </p>
+      <form
+        id="hub-sign-in"
+        phx-submit={JS.dispatch("maker:hub_sign_in")}
+        class="flex flex-wrap gap-2 items-end"
+      >
+        <input type="hidden" name="maker" value="pecron" />
+        <label>
+          <span class="text-sm">Where you made the Pecron account</span>
+          <select name="region" class="select select-sm block">
+            <option value="na">North America</option>
+            <option value="eu">Europe</option>
+          </select>
+        </label>
+        <label>
+          <span class="text-sm">Email</span>
+          <input
+            name="email"
+            type="email"
+            autocomplete="username"
+            class="input input-sm w-64 max-w-full block"
+          />
+        </label>
+        <label>
+          <span class="text-sm">Password</span>
+          <input
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            class="input input-sm w-64 max-w-full block"
+          />
+        </label>
+        <button class="btn btn-sm">Find devices</button>
+      </form>
+      <p :if={@link.command} id="hub-command" role="status" class="text-sm">
+        {command_text(@link.command)}
+      </p>
+      <p :if={@setup && setup_text(@setup)} id="hub-setup" role="status" class="text-sm">
+        {setup_text(@setup)}
+      </p>
+      <form
+        :if={@setup && @setup.devices != []}
+        id="hub-link"
+        phx-submit="maker_hub_link"
+        class="space-y-1"
+      >
+        <div :for={device <- @setup.devices} class="flex flex-wrap gap-2 items-center text-sm">
+          <label class="flex gap-2 items-center">
+            <input
+              type="checkbox"
+              name="keys[]"
+              value={device.key}
+              disabled={not device.ok or device.linked}
+              checked={device.linked}
+              class="checkbox checkbox-sm"
+            />
+            <span>{device_label(device)}</span>
+          </label>
+          <button
+            :if={device.linked}
+            type="button"
+            id={"hub-unlink-#{device.key}"}
+            phx-click="maker_hub_unlink"
+            phx-value-key={device.key}
+            class="btn btn-xs"
+          >
+            Unlink
+          </button>
+        </div>
+        <button class="btn btn-sm">Link to the hub</button>
+      </form>
+    </div>
+    """
+  end
+
+  # A device of the last sign-in: its name and model, and why the hub has
+  # no key of it, or that the hub reads it.
+  defp device_label(device) do
+    name = "#{device.name || device.key} (#{device.model || "unknown model"})"
+
+    cond do
+      device.linked -> name <> ": linked to the hub"
+      not device.ok -> name <> ": " <> (device.note || "the hub has no key of it")
+      true -> name
+    end
+  end
+
   attr :maker, :string, required: true
   attr :name, :string, required: true
 
@@ -608,7 +856,7 @@ defmodule DIYWeb.MakerLink do
   defp intro(%{maker: "hub"} = assigns) do
     ~H"""
     <p class="text-sm">
-      See the devices of your home hub from anywhere. The hub runs at home (for example on your router), reads your stations on your home network, and sends their state to the app, sealed.
+      See the devices of your home hub from anywhere. The hub runs at home (for example on your router), reads your stations on your home network, and sends their state to the app, sealed. The app sets up the hub: after the pairing, add the devices of your accounts here.
     </p>
     <p class="text-sm">
       The pairing code is the key of the seal. It stays on this device: the server of the app passes the sealed state, cannot read it, and does not keep it.

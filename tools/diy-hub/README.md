@@ -29,13 +29,15 @@ The page of the hub shows all the fields that each station sends, under
 
 ## How it works
 
-1. The setup on the page of the hub signs in to the Pecron account one
-   time. It gets the key of the local link of each station (`getAuthKey`)
-   and the names of its fields (the data model of the product). It writes
-   them to `/etc/diy-hub.json` (mode 0600), with the pairing code of the
-   hub. It keeps no password and no token. It never asks for a new key of
+1. DIY sets up the hub. After the pairing, the card "Home hub" in DIY
+   sends a sign-in to the hub, sealed with the pairing code (`command.go`).
+   The hub signs in to the Pecron account one time. It gets the key of
+   the local link of each station (`getAuthKey`) and the names of its
+   fields (the data model of the product), and DIY shows the stations. The
+   stations that I select in DIY go to `/etc/diy-hub.json` (mode 0600).
+   The hub keeps no password and no token. It never asks for a new key of
    a station (`regenerateAuthKey`), because a new key can stop the link
-   of the Pecron app. `diy-hub setup` does the same in a terminal.
+   of the Pecron app. `diy-hub setup` does the sign-in in a terminal.
 2. `diy-hub serve` finds the address of each station in the DHCP leases
    of the router: the device key of a station is its MAC address. It
    opens a TCP session to port 6607, logs in with the key, and asks for
@@ -65,10 +67,10 @@ its service. On a GL.iNet router:
 3. Open `http://192.168.8.1:8787` on a phone or a computer of the home
    network. The firewall of the router does not let the internet open
    this port.
-4. On that page, type the email and the password of the Pecron account,
-   and tap **Find my stations**.
-5. Tap **Open DIY** on each phone or computer where you want to see the
-   stations from anywhere.
+4. On that page, tap **Open DIY**: DIY pairs with the hub.
+5. In DIY, in Settings, the card "Home hub": under **Add devices from an
+   account**, type the email and the password of the Pecron account, tap
+   **Find devices**, select the stations, and tap **Link to the hub**.
 
 The package starts the service, and starts it again at each boot. The
 firmware of the router must use opkg (OpenWrt 24.10 and before, and the
@@ -82,13 +84,12 @@ step 2.
 The link of **Open DIY** has the pairing code after `#`, which the
 browser does not send to DIY. Keep the link private: it is the key of
 the hub. **Make a new link** makes a new code; the devices that you
-paired before then stop seeing the hub. **Change the Pecron account**
-does the setup again.
+paired before then stop seeing the hub.
 
 The page answers only a name of the home network (an address of the
 LAN, a name with no dot, or a name in `.lan`, `.local` or `.home.arpa`),
-so that a site on the internet cannot read it through the browser. The
-setup and a new link accept only a request of JSON from the page itself.
+so that a site on the internet cannot read it through the browser. A new
+link and an update accept only a request of JSON from the page itself.
 
 ## Updates
 

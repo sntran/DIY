@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -64,11 +65,8 @@ func getPair(t *testing.T, srv *httptest.Server) map[string]any {
 	return got
 }
 
-func TestPageSetup(t *testing.T) {
-	fc := &fakeCloud{}
-	cloud := httptest.NewServer(fc.handler(t))
-	defer cloud.Close()
-	a, srv, path := newTestApp(t, cloud)
+func TestPagePair(t *testing.T) {
+	a, srv, path := newTestApp(t, nil)
 
 	// After the install: a code, no station.
 	got := getPair(t, srv)
@@ -76,69 +74,25 @@ func TestPageSetup(t *testing.T) {
 	if got["stations"] != 0.0 || got["link"] != pairLink(cfg) || !strings.Contains(got["link"].(string), "#hub=dh1_") {
 		t.Fatalf("%v", got)
 	}
-
-	// The form is not complete.
-	for _, body := range []string{`{`, `{"region":"na","email":"me@example.com"}`, `{"region":"xx","email":"a","password":"b"}`} {
-		if code, got := post(t, srv.URL+"/setup", body, nil); code != 400 || got["error"] == "" {
-			t.Fatalf("%s: %d %v", body, code, got)
-		}
-	}
-	// A wrong password.
-	if code, got := post(t, srv.URL+"/setup", `{"region":"na","email":"me@example.com","password":"wrong"}`, nil); code != 400 || !strings.Contains(got["error"].(string), "sign-in") {
-		t.Fatalf("%d %v", code, got)
-	}
-
-	code, res := post(t, srv.URL+"/setup", `{"region":"na","email":" me@example.com ","password":"secret"}`, map[string]string{"Origin": srv.URL})
-	if code != 200 {
-		t.Fatalf("%d %v", code, res)
-	}
-	stations := res["stations"].([]any)
-	if len(stations) != 3 || stations[0].(map[string]any)["ok"] != true || stations[2].(map[string]any)["ok"] != false {
-		t.Fatalf("%v", res)
-	}
-	if got := getPair(t, srv); got["stations"] != 2.0 {
-		t.Fatalf("%v", got)
-	}
-	data, _ := os.ReadFile(path)
-	if strings.Contains(string(data), "secret") || strings.Contains(string(data), "tok") || !strings.Contains(string(data), "127.0.0.1:1") {
-		t.Fatalf("config: %s", data)
-	}
-	if cfg2, _ := a.current(); cfg2.Code != cfg.Code {
-		t.Fatal("the setup changed the pairing code")
-	}
-	resp, _ := http.Get(srv.URL + "/state")
-	var state struct{ Stations []State }
-	json.NewDecoder(resp.Body).Decode(&state)
+	// The page has no form of a maker: the app gives the devices.
+	resp, _ := http.Get(srv.URL + "/")
+	page, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if len(state.Stations) != 2 {
-		t.Fatalf("state: %+v", state)
+	if strings.Contains(string(page), "password") || !strings.Contains(string(page), "Open DIY") {
+		t.Fatal("the page has a form of a maker")
+	}
+	if code, _ := post(t, srv.URL+"/setup", `{}`, nil); code != 405 && code != 404 {
+		t.Fatalf("setup: %d", code)
 	}
 
 	// A new pairing code: the old link stops.
-	code, res = post(t, srv.URL+"/pair/new", `{}`, nil)
+	code, res := post(t, srv.URL+"/pair/new", `{}`, nil)
 	cfg3, _ := a.current()
-	if code != 200 || cfg3.Code == cfg.Code || res["link"] != pairLink(cfg3) || len(cfg3.Devices) != 2 {
+	if code != 200 || cfg3.Code == cfg.Code || res["link"] != pairLink(cfg3) {
 		t.Fatalf("%d %v", code, res)
 	}
 	if saved, _ := loadConfig(path); saved.Code != cfg3.Code {
 		t.Fatal("the new code is not saved")
-	}
-
-	// A setup runs: a second one waits.
-	a.mu.Lock()
-	a.busy = true
-	a.mu.Unlock()
-	if code, _ := post(t, srv.URL+"/setup", `{"region":"na","email":"me@example.com","password":"secret"}`, nil); code != 409 {
-		t.Fatalf("busy: %d", code)
-	}
-	a.mu.Lock()
-	a.busy = false
-	a.mu.Unlock()
-
-	// A cloud with no station, or with no key for any station.
-	fc.noDevices = true
-	if code, got := post(t, srv.URL+"/setup", `{"region":"na","email":"me@example.com","password":"secret"}`, nil); code != 400 || !strings.Contains(got["error"].(string), "no station") {
-		t.Fatalf("%d %v", code, got)
 	}
 }
 
@@ -149,7 +103,7 @@ func TestPageRefusesOtherSites(t *testing.T) {
 		{"Sec-Fetch-Site": "cross-site"},
 		{"Content-Type": "text/plain"},
 	} {
-		for _, p := range []string{"/setup", "/pair/new"} {
+		for _, p := range []string{"/update", "/pair/new"} {
 			if code, _ := post(t, srv.URL+p, `{}`, h); code != 403 {
 				t.Fatalf("%s %v: %d", p, h, code)
 			}

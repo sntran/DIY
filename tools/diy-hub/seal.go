@@ -88,3 +88,23 @@ func (k *Keys) sealWith(nonce, plain []byte) []byte {
 	out := append([]byte{1}, nonce...)
 	return k.aead.Seal(out, nonce, plain, []byte(k.Home))
 }
+
+// The additional data of a command from a page of the app: a sealed
+// state of the hub never opens as a command.
+func (k *Keys) commandAAD() []byte { return []byte(k.Home + "/command") }
+
+// OpenCommand opens a command that a page of the app sealed (assets/js/
+// hub.js, sealCommand): the version (1), a nonce (12 bytes), the
+// ciphertext and its tag.
+func (k *Keys) OpenCommand(sealed []byte) ([]byte, error) {
+	if len(sealed) < 1+12+16 || sealed[0] != 1 {
+		return nil, errors.New("a command that is not sealed")
+	}
+	return k.aead.Open(nil, sealed[1:13], sealed[13:], k.commandAAD())
+}
+
+// sealCommand seals a command, as a page does. The tests use it.
+func (k *Keys) sealCommand(nonce, plain []byte) []byte {
+	out := append([]byte{1}, nonce...)
+	return k.aead.Seal(out, nonce, plain, k.commandAAD())
+}

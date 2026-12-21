@@ -70,7 +70,7 @@ func TestPush(t *testing.T) {
 	hub.record("5037CD3A3B91", map[string]any{"battery_percentage": 44.0, "total_input_power": 401.0, "total_output_power": 354.0,
 		"dc_data_input_hm": map[string]any{"dc_input_power": 401.0}}, now)
 
-	answer, err := sendState(srv.Client(), srv.URL+"/", k, hub, now)
+	answer, err := sendState(srv.Client(), srv.URL+"/", k, hub, now, nil)
 	watched := answer.Watched
 	if err != nil || !watched {
 		t.Fatalf("%v %v", watched, err)
@@ -80,18 +80,18 @@ func TestPush(t *testing.T) {
 		t.Fatalf("stations %+v", got)
 	}
 	// Old data: not online.
-	if _, err := sendState(srv.Client(), srv.URL, k, hub, now.Add(2*staleAfter)); err != nil || relay.states[1][0].Online {
+	if _, err := sendState(srv.Client(), srv.URL, k, hub, now.Add(2*staleAfter), nil); err != nil || relay.states[1][0].Online {
 		t.Fatalf("old data is online: %v", err)
 	}
 	// A wrong key.
 	other, _ := KeysOf("dh1_" + strings.Repeat("B", 43))
-	if _, err := sendState(srv.Client(), srv.URL, other, hub, now); err == nil || !strings.Contains(err.Error(), "403") {
+	if _, err := sendState(srv.Client(), srv.URL, other, hub, now, nil); err == nil || !strings.Contains(err.Error(), "403") {
 		t.Fatalf("a wrong key: %v", err)
 	}
-	if _, err := sendState(srv.Client(), "http://127.0.0.1:1", k, hub, now); err == nil {
+	if _, err := sendState(srv.Client(), "http://127.0.0.1:1", k, hub, now, nil); err == nil {
 		t.Fatal("no relay gave no error")
 	}
-	if _, err := sendState(srv.Client(), "://bad", k, hub, now); err == nil {
+	if _, err := sendState(srv.Client(), "://bad", k, hub, now, nil); err == nil {
 		t.Fatal("a bad site gave no error")
 	}
 
@@ -104,7 +104,7 @@ func TestPush(t *testing.T) {
 	relay.mu.Unlock()
 	stop := make(chan struct{})
 	done := make(chan struct{})
-	go func() { push(srv.Client(), srv.URL, k, hub, 10*time.Millisecond, stop, nil); close(done) }()
+	go func() { push(srv.Client(), srv.URL, k, hub, 10*time.Millisecond, stop, pushHooks{}); close(done) }()
 	time.Sleep(60 * time.Millisecond)
 	relay.mu.Lock()
 	relay.fail = false

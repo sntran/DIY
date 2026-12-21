@@ -1,15 +1,15 @@
 package main
 
-// The page of the hub on the home network. It shows the stations, and it
-// does the setup: the sign-in to Pecron one time, and the link that pairs
-// DIY with the hub. Only a device on the home network opens the page.
+// The page of the hub on the home network. It shows the devices of the
+// hub, and the link that pairs DIY with the hub. DIY then gives the hub
+// its devices (command.go). Only a device on the home network opens the
+// page.
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"log"
 	"net"
@@ -36,8 +36,14 @@ type app struct {
 	cfg     *Config
 	hub     *Hub
 	stop    chan struct{}
-	busy    bool      // a setup runs
 	lastAsk time.Time // the last update that a page of DIY asked for
+
+	// The commands of the pages (command.go): the state of the last one,
+	// the ids of the last commands, and the devices of the last sign-in.
+	setup        *Setup
+	seen         []string
+	candidates   []DeviceConfig
+	candidatesAt time.Time
 }
 
 // The shortest time between two updates that pages of DIY ask for.
@@ -97,8 +103,14 @@ func (a *app) start(cfg *Config) error {
 	for _, d := range cfg.Devices {
 		go watch(cfg, d, a.hub, a.dial, a.stop)
 	}
-	if k != nil && len(cfg.Devices) > 0 {
-		go push(a.client, cfg.site(), k, a.hub, cfg.interval(), a.stop, a.askUpdate)
+	// The hub sends its state as soon as it has a code: the pages of the
+	// app give it its devices (command.go).
+	if k != nil {
+		go push(a.client, cfg.site(), k, a.hub, cfg.interval(), a.stop, pushHooks{
+			info:     a.info,
+			ask:      a.askUpdate,
+			commands: func(list []string) { go a.commands(k, list) },
+		})
 	}
 	log.Printf("%d stations; app %s", len(cfg.Devices), cfg.site())
 	return nil
@@ -167,8 +179,7 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 }
 
 // handler serves the page, the state (/state), the changes (/events), the
-// hub (/pair), the setup (/setup), a new pairing code (/pair/new) and an
-// update (/update).
+// hub (/pair), a new pairing code (/pair/new) and an update (/update).
 func (a *app) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /pair", func(w http.ResponseWriter, r *http.Request) {
@@ -198,7 +209,6 @@ func (a *app) handler() http.Handler {
 		}
 		writeJSON(w, 200, map[string]string{"link": pairLink(&cfg)})
 	})
-	mux.HandleFunc("POST /setup", a.setup)
 	mux.HandleFunc("POST /update", func(w http.ResponseWriter, r *http.Request) {
 		if !sameOrigin(r) {
 			writeJSON(w, 403, map[string]string{"error": "Open the page of the hub to do this."})
@@ -265,57 +275,6 @@ func (a *app) handler() http.Handler {
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		mux.ServeHTTP(w, r)
 	})
-}
-
-// setup signs in to Pecron with the email and the password from the
-// page, keeps the keys of the stations and starts to read them. The hub
-// keeps no password and no token.
-func (a *app) setup(w http.ResponseWriter, r *http.Request) {
-	if !sameOrigin(r) {
-		writeJSON(w, 403, map[string]string{"error": "Open the page of the hub to do this."})
-		return
-	}
-	var in struct {
-		Region   string `json:"region"`
-		Email    string `json:"email"`
-		Password string `json:"password"`
-	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&in); err != nil {
-		writeJSON(w, 400, map[string]string{"error": "The form is not complete."})
-		return
-	}
-	region, ok := a.regions[in.Region]
-	email := strings.TrimSpace(in.Email)
-	if !ok || email == "" || in.Password == "" {
-		writeJSON(w, 400, map[string]string{"error": "Type the email and the password of the Pecron account."})
-		return
-	}
-	a.mu.Lock()
-	if a.busy {
-		a.mu.Unlock()
-		writeJSON(w, 409, map[string]string{"error": "A setup runs now. Wait for it."})
-		return
-	}
-	a.busy = true
-	old := a.cfg
-	a.mu.Unlock()
-	defer func() {
-		a.mu.Lock()
-		a.busy = false
-		a.mu.Unlock()
-	}()
-	cfg, results, err := fetchConfig(region, email, in.Password, a.client, old)
-	in.Password = ""
-	if err == nil {
-		if err = saveConfig(a.path, cfg); err == nil {
-			err = a.start(cfg)
-		}
-	}
-	if err != nil {
-		writeJSON(w, 400, map[string]any{"error": err.Error(), "stations": results})
-		return
-	}
-	writeJSON(w, 200, map[string]any{"stations": results})
 }
 
 // openConfig reads the config. With no file, it makes one with a pairing

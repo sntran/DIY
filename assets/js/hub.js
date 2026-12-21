@@ -76,6 +76,43 @@ export async function open(subtle, k, bytes) {
   }
 }
 
+// Seals a command for the hub (tools/diy-hub/command.go): the version (1),
+// a nonce (12 bytes), the ciphertext and its tag. The additional data is
+// the home and "/command", so that a sealed state never opens as a command.
+export async function sealCommand(subtle, k, command, nonce = crypto.getRandomValues(new Uint8Array(12))) {
+  const cipher = new Uint8Array(await subtle.encrypt(
+    {name: "AES-GCM", iv: nonce, additionalData: encoder.encode(`${k.home}/command`)},
+    k.seal,
+    encoder.encode(JSON.stringify(command)),
+  ))
+  return new Uint8Array([1, ...nonce, ...cipher])
+}
+
+// The part of a state about the hub: its version, and the state of the
+// last command of a page (setup). Only the parts that the page shows.
+export function hubOf(state) {
+  const hub = state?.hub
+  if (!hub || typeof hub !== "object") return null
+  const setup = hub.setup && typeof hub.setup === "object" ? hub.setup : null
+  return {
+    version: typeof hub.version === "string" ? hub.version : null,
+    setup: setup && {
+      id: String(setup.id ?? ""),
+      cmd: String(setup.cmd ?? ""),
+      state: String(setup.state ?? ""),
+      error: typeof setup.error === "string" ? setup.error : null,
+      devices: (Array.isArray(setup.devices) ? setup.devices : []).slice(0, MAX_STATIONS).map((device) => ({
+        key: String(device?.key ?? ""),
+        name: String(device?.name ?? ""),
+        model: String(device?.model ?? ""),
+        ok: device?.ok === true,
+        note: typeof device?.note === "string" ? device.note : null,
+        linked: device?.linked === true,
+      })),
+    },
+  }
+}
+
 // The stations of a state. A state that is old makes each station not
 // online: the page then tells that the numbers are the last numbers.
 export function stationsOf(state, now) {
@@ -91,6 +128,8 @@ export function stationsOf(state, now) {
 // answers as a call of the relay of Pecron. A hub only reads: it has no
 // controls. update() asks the hub, through the relay, to update itself:
 // the hub takes only a release of the app (tools/diy-hub/update.go).
+// command() sends a command, for example the devices of an account to
+// link (tools/diy-hub/command.go).
 export function hubCloud(deps, code) {
   let derived = null
   const keysOf = () => (derived ??= keys(deps.subtle, code))
@@ -107,10 +146,28 @@ export function hubCloud(deps, code) {
       // A state that the key does not open: a different key.
       if (!state) return {ok: false, error: "token"}
       const stations = stationsOf(state, deps.now())
-      return stations ? {ok: true, body: {stations}} : {ok: false, error: "failed"}
+      return stations ? {ok: true, body: {stations, hub: hubOf(state)}} : {ok: false, error: "failed"}
     },
     async control() {
       return {ok: false, error: "failed"}
+    },
+    // Sends a command to the hub, sealed, through the relay. A command
+    // has an id and the time of the page: the hub runs each id one time,
+    // and only a recent one.
+    async command(command, signal) {
+      const k = await keysOf()
+      const body = await sealCommand(deps.subtle, k, {...command, id: deps.id(), t: deps.now()})
+      const response = await deps.fetch(`/hub/${k.home}/command`, {
+        method: "POST",
+        headers: {authorization: `Bearer ${k.write}`},
+        body,
+        credentials: "omit",
+        cache: "no-store",
+        signal,
+      }).catch(() => null)
+      if (!response) return {ok: false, error: signal?.aborted ? "timeout" : "offline"}
+      if (response.status === 403) return {ok: false, error: "token"}
+      return response.ok ? {ok: true} : {ok: false, error: "failed"}
     },
     async update(signal) {
       const k = await keysOf()

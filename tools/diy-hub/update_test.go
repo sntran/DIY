@@ -275,7 +275,7 @@ func TestUpdateFromDIY(t *testing.T) {
 		json.NewEncoder(w).Encode(map[string]bool{"watched": false, "update": asks == 1})
 	}))
 	defer relaySrv.Close()
-	answer, err := sendState(relaySrv.Client(), relaySrv.URL, k, newHub(nil), time.Now())
+	answer, err := sendState(relaySrv.Client(), relaySrv.URL, k, newHub(nil), time.Now(), nil)
 	if err != nil || !answer.Update {
 		t.Fatalf("%+v %v", answer, err)
 	}
@@ -297,7 +297,7 @@ func TestUpdateFromDIY(t *testing.T) {
 	called := make(chan bool, 1)
 	stop := make(chan struct{})
 	asks = 0
-	go push(relaySrv.Client(), relaySrv.URL, k, newHub(nil), time.Millisecond, stop, func() { called <- true })
+	go push(relaySrv.Client(), relaySrv.URL, k, newHub(nil), time.Millisecond, stop, pushHooks{ask: func() { called <- true }})
 	select {
 	case <-called:
 	case <-time.After(3 * time.Second):

@@ -12,6 +12,11 @@
 //   the write key, which it makes from the pairing code. The next answer
 //   to the hub tells it (update: true). The hub takes only a release of
 //   the repository, so the relay can only ask it to look.
+// - POST /hub/<home>/command: a page sends a command to the hub (for
+//   example the devices of an account to link), sealed with the key of
+//   the hub, with the write key. The next answer to the hub has the
+//   commands that wait (commands: [base64url]). The relay cannot read
+//   them, keeps MAX_COMMANDS at most, and keeps them in memory only.
 //
 // One Durable Object for each home keeps the last state in its memory
 // only: never in its storage. A new deploy, or an object that Cloudflare
@@ -25,6 +30,9 @@ export const HOME = /^[A-Za-z0-9_-]{22}$/
 export const MAX_STATE = 64 * 1024
 export const MIN_GAP = 1_000
 export const WATCH_WINDOW = 60_000
+// The longest sealed command, and the most commands that wait for the hub.
+export const MAX_COMMAND = 8 * 1024
+export const MAX_COMMANDS = 8
 
 const json = (status, body) =>
   new Response(JSON.stringify(body), {
@@ -45,7 +53,7 @@ export async function homeOf(writeKey, subtle = crypto.subtle) {
 // The route of the Worker: a request of /hub/<home> goes to the object of
 // the home. Else null, and the app serves the request.
 export function route(request, env) {
-  const match = new URL(request.url).pathname.match(/^\/hub\/([^/]*)(?:\/update)?$/)
+  const match = new URL(request.url).pathname.match(/^\/hub\/([^/]*)(?:\/update|\/command)?$/)
   if (!match) return null
   if (!HOME.test(match[1])) return Promise.resolve(json(404, {error: "home"}))
   const stub = env.HUB.get(env.HUB.idFromName(match[1]))
@@ -61,6 +69,7 @@ export class HubRelay {
     this.sent = -Infinity // the time of the last state of the hub
     this.read = -Infinity // the time of the last read of a page
     this.ask = false // a page asked the hub to update
+    this.commands = [] // the sealed commands of the pages, in base64url
   }
 
   async fetch(request) {
@@ -70,6 +79,15 @@ export class HubRelay {
       if (!(await this.allowed(request, home))) return json(403, {error: "key"})
       this.ask = true
       return json(202, {asked: true})
+    }
+    if (action === "command") {
+      if (request.method !== "POST") return json(405, {error: "method"})
+      if (!(await this.allowed(request, home))) return json(403, {error: "key"})
+      const body = new Uint8Array(await request.arrayBuffer())
+      if (body.length === 0 || body.length > MAX_COMMAND) return json(413, {error: "big"})
+      if (this.commands.length >= MAX_COMMANDS) return json(429, {error: "full"})
+      this.commands.push(base64url(body))
+      return json(202, {queued: true})
     }
     if (request.method === "GET") return this.get()
     if (request.method === "POST") return this.post(request, home)
@@ -102,7 +120,9 @@ export class HubRelay {
     this.state = body
     this.sent = now
     const update = this.ask
+    const commands = this.commands
     this.ask = false
-    return json(200, {watched: now - this.read < WATCH_WINDOW, update})
+    this.commands = []
+    return json(200, {watched: now - this.read < WATCH_WINDOW, update, commands})
   }
 }

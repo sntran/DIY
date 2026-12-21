@@ -77,14 +77,28 @@ func (h *Hub) stations(now time.Time) []station {
 // relayAnswer is the answer of the relay: if a page read the state a
 // short time ago, and if a page of DIY asked the hub to update.
 type relayAnswer struct {
-	Watched bool `json:"watched"`
-	Update  bool `json:"update"`
+	Watched  bool     `json:"watched"`
+	Update   bool     `json:"update"`
+	Commands []string `json:"commands"`
+}
+
+// pushHooks are the parts of the app that the push uses: the part "hub"
+// of the state, and what to do with an ask for an update and with the
+// commands of the pages. Each can be nil.
+type pushHooks struct {
+	info     func() map[string]any
+	ask      func()
+	commands func([]string)
 }
 
 // sendState seals the state and sends it.
-func sendState(client *http.Client, site string, k *Keys, h *Hub, now time.Time) (relayAnswer, error) {
+func sendState(client *http.Client, site string, k *Keys, h *Hub, now time.Time, info func() map[string]any) (relayAnswer, error) {
 	var answer relayAnswer
-	plain, err := json.Marshal(map[string]any{"v": 1, "t": now.UnixMilli(), "stations": h.stations(now)})
+	state := map[string]any{"v": 1, "t": now.UnixMilli(), "stations": h.stations(now)}
+	if info != nil {
+		state["hub"] = info()
+	}
+	plain, err := json.Marshal(state)
 	if err != nil {
 		return answer, err
 	}
@@ -113,11 +127,12 @@ func sendState(client *http.Client, site string, k *Keys, h *Hub, now time.Time)
 
 // push sends the state until stop closes: at each read of the stations
 // while a page looks, else each idleGap. After an error, it waits idleGap.
-// When a page of DIY asked for an update, it calls ask.
-func push(client *http.Client, site string, k *Keys, h *Hub, every time.Duration, stop <-chan struct{}, ask func()) {
+// When a page of DIY asked for an update, it calls ask. The commands of
+// the pages go to commands.
+func push(client *http.Client, site string, k *Keys, h *Hub, every time.Duration, stop <-chan struct{}, hooks pushHooks) {
 	failing := false
 	for {
-		answer, err := sendState(client, site, k, h, time.Now())
+		answer, err := sendState(client, site, k, h, time.Now(), hooks.info)
 		wait := idleGap
 		switch {
 		case err != nil:
@@ -133,8 +148,13 @@ func push(client *http.Client, site string, k *Keys, h *Hub, every time.Duration
 			if answer.Watched {
 				wait = every
 			}
-			if answer.Update && ask != nil {
-				ask()
+			if answer.Update && hooks.ask != nil {
+				hooks.ask()
+			}
+			if len(answer.Commands) > 0 && hooks.commands != nil {
+				hooks.commands(answer.Commands)
+				// A command changes the state: the page sees it soon.
+				wait = min(wait, every)
 			}
 		}
 		select {

@@ -68,32 +68,17 @@
   <span id="link">Connecting…</span>
 </header>
 
-<section id="setup" class="card panel" hidden>
-  <h2 id="setup-title">Find your Pecron stations</h2>
-  <p>The hub signs in to your Pecron account one time, to get the key of each station. Then it reads
-    the stations on your home Wi-Fi. It keeps the keys, not your password.</p>
-  <form id="setup-form">
-    <label>Where you made the Pecron account
-      <select name="region"><option value="na">North America</option><option value="eu">Europe</option></select></label>
-    <label>Email <input name="email" type="email" autocomplete="username" required></label>
-    <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
-    <button type="submit">Find my stations</button>
-    <div id="setup-error" class="error" role="alert"></div>
-    <ul id="setup-results" class="results"></ul>
-  </form>
-</section>
-
 <section id="pair" class="card panel" hidden>
-  <h2>See the hub in DIY from anywhere</h2>
-  <p>Open this link on each phone or computer where you want to see your stations in DIY.
-    Keep the link private: it is the key to your hub.</p>
+  <h2 id="pair-title">Pair the hub with DIY</h2>
+  <p id="pair-note">DIY is where you set up the hub. Open this link on your phone or computer: DIY pairs with the
+    hub, and you add your devices there (Settings, Home hub, Add devices). Keep the link private: it is the key to
+    your hub.</p>
   <div class="row">
     <a id="pair-open" class="button" target="_blank" rel="noopener">Open DIY</a>
     <input id="pair-link" readonly aria-label="The link that pairs DIY with this hub">
   </div>
   <div class="row">
     <button id="pair-new" type="button" class="quiet">Make a new link</button>
-    <button id="setup-again" type="button" class="quiet">Change the Pecron account</button>
   </div>
 </section>
 
@@ -200,7 +185,7 @@ function render() {
   if (!last) return;
   const now = Date.now() + skew;
   const open = new Set([...cards.querySelectorAll("details[open]")].map((d) => d.closest("section")?.querySelector("h2")?.textContent));
-  cards.innerHTML = last.stations.length ? last.stations.map((s) => card(s, now)).join("") : `<p class="empty">No station yet.</p>`;
+  cards.innerHTML = last.stations.length ? last.stations.map((s) => card(s, now)).join("") : `<p class="empty">No devices yet. Open DIY to add them.</p>`;
   cards.querySelectorAll("section").forEach((sec) => {
     if (open.has(sec.querySelector("h2").textContent)) sec.querySelector("details").open = true;
   });
@@ -222,10 +207,6 @@ connect();
 setInterval(render, 1000);
 // The link that pairs DIY with this hub: the pairing code goes after "#",
 // so the browser does not send it to DIY.
-const setup = document.getElementById("setup");
-const form = document.getElementById("setup-form");
-const setupError = document.getElementById("setup-error");
-const results = document.getElementById("setup-results");
 const pairBox = document.getElementById("pair");
 const pairLink = document.getElementById("pair-link");
 
@@ -245,18 +226,16 @@ fetch("pair").then((r) => r.json()).then(({link: url, stations, version}) => {
   showLink(url);
   document.getElementById("version").textContent = `Hub version ${version}`;
   if (!stations) {
-    setup.hidden = false;
-    cards.hidden = true;
+    cards.innerHTML = `<p class="empty">No devices yet. Open DIY to add them.</p>`;
+  } else {
+    // A hub with devices: the link only pairs more phones and computers.
+    document.getElementById("pair-title").textContent = "See the hub in DIY from anywhere";
+    document.getElementById("pair-note").textContent =
+      "Open this link on each phone or computer where you want to see your devices in DIY. Keep the link private: it is the key to your hub.";
   }
 }).catch(() => {});
 
 pairLink.addEventListener("focus", () => pairLink.select());
-
-document.getElementById("setup-again").addEventListener("click", () => {
-  setup.hidden = false;
-  document.getElementById("setup-title").textContent = "Sign in to Pecron again";
-  form.email.focus();
-});
 
 document.getElementById("pair-new").addEventListener("click", async (e) => {
   if (!confirm("Make a new link? The phones and computers that use the old link stop seeing the hub.")) return;
@@ -284,29 +263,6 @@ document.getElementById("update").addEventListener("click", async (e) => {
   status.textContent = data.error ? `No update: ${data.error}` : `This is the newest version (${data.latest}).`;
 });
 
-form.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const button = form.querySelector("button");
-  button.disabled = true;
-  button.textContent = "Signing in…";
-  setupError.textContent = "";
-  results.innerHTML = "";
-  const body = {region: form.region.value, email: form.email.value, password: form.password.value};
-  const {ok, data} = await send("setup", body).catch(() => ({ok: false, data: {error: "The hub did not answer."}}));
-  form.password.value = "";
-  button.disabled = false;
-  button.textContent = "Find my stations";
-  results.innerHTML = (data.stations || []).map((s) =>
-    `<li>${esc(s.name || s.key)} (${esc(s.model || "")}): ${s.ok ? "found" : esc(s.note || "no key")}</li>`).join("");
-  if (!ok) {
-    setupError.textContent = data.error || "The setup failed.";
-    return;
-  }
-  setup.hidden = true;
-  cards.hidden = false;
-  cards.innerHTML = `<p class="empty">Reading the stations…</p>`;
-  connect();
-});
 </script>
 </body>
 </html>
