@@ -1227,12 +1227,19 @@ defmodule DIYWeb.MakerLinkLiveTest do
           {%{"when" => "output", "min" => "1", "for" => "x"},
            "The wait is a whole number of seconds from 0 to 3,600."},
           {%{"when" => "time", "at" => "25:00"}, "Give the time of the day, as 21:00."},
-          {%{"when" => "other", "min" => "1"}, "The condition is not complete."},
-          {%{"when" => "output", "min" => 1}, "The condition is not complete."},
-          {%{"when" => "output", "min" => "1", "for" => 1}, "The condition is not complete."}
+          {%{"when" => "other", "min" => "1"}, "The condition is not complete."}
         ] do
       render_submit(view, "hub_rule_condition", params)
       assert has_element?(view, "#hub-rule-error", error)
+    end
+
+    # A form sends text. A number that is not text is not complete.
+    for params <- [
+          %{"when" => "output", "min" => 1},
+          %{"when" => "output", "min" => "1", "for" => 1}
+        ] do
+      render_hook(view, "hub_rule_condition", params)
+      assert has_element?(view, "#hub-rule-error", "The condition is not complete.")
     end
 
     view

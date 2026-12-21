@@ -4653,6 +4653,19 @@ The limits and the open items:
   field has the new value. pecron-monitor tells that an F5000LFP can take
   a change and not change: the hub then tells "unchanged". A test on a
   real station is open.
+- A rule is as the rules of the screen Automation of the F5000LFP: "If"
+  conditions (1 to 4, all must be true) and "Then" tasks (1 to 4, one
+  for each part). A condition is a number of the station in a range
+  (battery, power in, power out, AC out, DC out, solar, grid), or a time
+  of the day with the days of the week (in the time zone of the browser
+  that set the rule). A task sets the AC outlets, the DC outlets or the
+  AC charging speed. A station has 4 rules at most, as on its screen, and
+  each rule has its own switch.
+- DIY shows the controls as the screens of the F5000LFP in its manual
+  (`DIYWeb.StationControls`): "Input and Output Settings" (2 pages, with
+  the rows of the manual; DIY changes only the AC charging speed today),
+  and "Automation" (the list 1# to 4#, and a page for each rule with "If"
+  and "Then"). The browser asks before each change of a station.
 - The rules run on the hub, after each read (each 5 seconds), with no
   cloud. For each part, the first rule that matches sets it. A rule that
   lowers the AC charge or turns a part off acts at once. A rule that
