@@ -758,3 +758,41 @@ test("a station with less motion: the zoom is at once", () => {
   assert.equal(p.scale(), 1)
   assert.equal(p.focus.at(-1), "open")
 })
+
+test("a tap on the model does not close the stage, and on a station it brings the screen near", () => {
+  // A tap on the scrim, at a point of the page.
+  const tap = (p, x, y) => {
+    const event = {
+      clientX: x, clientY: y,
+      target: {closest: (wanted) => (wanted === ".stage-scrim" || wanted === "[data-close]" ? p.closeLink : null)},
+      prevented: false, stopped: false,
+      preventDefault() { this.prevented = true },
+      stopPropagation() { this.stopped = true },
+    }
+    p.hook.click(event)
+    return event
+  }
+  const p = page()
+  p.time.tick(0)
+  p.time.tick(OUT)
+  // The model is at 47, 25, and 300 px wide (the fake box).
+  const event = tap(p, 150, 150)
+  assert.equal(event.prevented && event.stopped, true)
+  p.time.tick(BACK)
+  assert.deepEqual(p.js.patches, [])
+  assert.notEqual(p.js.states.at(-1), "closing")
+  // Next to the model: the stage closes. Under, over or left of the model
+  // is next to it too, and so is a tap with no point (a key).
+  tap(p, 380, 800)
+  for (const [x, y] of [[150, 800], [150, 0], [0, 150], [undefined, undefined]]) assert.equal(tap(p, x, y).prevented, true)
+  p.time.tick(BACK)
+  assert.deepEqual(p.js.patches, ["/inside?room=r2"])
+
+  const s = page({screen: "tap"})
+  s.time.tick(0)
+  s.time.tick(OUT)
+  tap(s, 150, 150)
+  s.time.tick(ZOOM)
+  assert.equal(s.attrs.get("data-zoom"), "true")
+  assert.equal(s.focus.at(-1), "screen-key")
+})

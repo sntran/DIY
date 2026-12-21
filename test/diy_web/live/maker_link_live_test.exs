@@ -1105,9 +1105,11 @@ defmodule DIYWeb.MakerLinkLiveTest do
     {view, id} = station_page(conn)
     hub(view, "connected")
     hub_stations(view, [f5000(%{"ac" => "on", "dc" => "off"})])
-    # Before the link, the station has no touch screen.
-    refute has_element?(view, "#station-screen")
-    view |> element("#maker-choice-0") |> render_click()
+    # Before the link, the touch screen offers the stations of the hub.
+    assert has_element?(view, "#station-screen[data-page=unlinked]")
+    assert has_element?(view, "#item-stage-#{id}[data-screen=tap]")
+    assert has_element?(view, "#screen-link-0", "Link to Home F5000")
+    view |> element("#screen-link-0") |> render_click()
 
     # The screen is small on the model: it takes no tap and no focus until
     # a tap brings it near.

@@ -18,7 +18,8 @@
 // front of the whole model first. A tap on it brings the model near (the
 // zoom), until the screen is SCREEN_W px wide: then the person uses it. A
 // tap next to the screen, the Escape key, and the key "Whole station" show
-// the whole model again. The screen keeps the size of its page (SCREEN_W
+// the whole model again. A tap on the model itself does not close the
+// stage: on a station, it brings the screen near. The screen keeps the size of its page (SCREEN_W
 // px), and a CSS matrix makes it as large as the glass of the model.
 //
 // With less motion (prefers-reduced-motion), the model is at once at its
@@ -345,6 +346,13 @@ export function stageHook(parts = pageParts) {
       })
     },
 
+    // A tap in the box of the model on the page.
+    onModel({clientX: x, clientY: y}) {
+      if (typeof x !== "number") return false
+      const box = this.model.getBoundingClientRect()
+      return x >= box.left && x <= box.left + box.width && y >= box.top && y <= box.top + box.height
+    },
+
     // The zoom to the touch screen of a station (near), or back to the
     // whole model. Near, the screen takes taps and the focus.
     zoom(near) {
@@ -455,10 +463,19 @@ export function stageHook(parts = pageParts) {
       if (event.target.closest("[data-zoom-out]")) return this.zoom(false)
       // Near the screen of a station, a tap next to it shows the whole
       // station: it does not close the stage.
-      if (this.zoomed && event.target.closest(".stage-scrim")) {
+      const scrim = event.target.closest(".stage-scrim")
+      if (scrim && this.zoomed) {
         event.preventDefault()
         event.stopPropagation()
         return this.zoom(false)
+      }
+      // A tap on the model does not close the stage: the model takes no
+      // taps (pointer-events), so the tap is on the scrim under it. On a
+      // station, it brings the touch screen near.
+      if (scrim && this.onModel(event)) {
+        event.preventDefault()
+        event.stopPropagation()
+        return this.zoom(true)
       }
       const link = event.target.closest("[data-close]")
       if (link) {

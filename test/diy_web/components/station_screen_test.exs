@@ -72,4 +72,21 @@ defmodule DIYWeb.StationScreenTest do
     assert html =~ ~s(id="hub-io")
     assert html =~ ~s(id="hub-io-back")
   end
+
+  test "a station with no link: the stations of the hub, or how to get a hub" do
+    choice = %{unit: "hub:5037CD3A3B91", name: "Home F5000", maker: "hub"}
+
+    html =
+      render_component(&StationScreen.screen/1, station: nil, choices: [choice], item: "i1")
+
+    assert html =~ ~s(data-page="unlinked")
+    assert html =~ ~s(id="screen-link-0")
+    assert html =~ ~s(phx-value-unit="hub:5037CD3A3B91")
+    assert html =~ "Link to Home F5000"
+    refute html =~ "screen-no-hub"
+
+    html = render_component(&StationScreen.screen/1, station: nil, item: "i1")
+    assert html =~ ~s(id="screen-no-hub")
+    refute html =~ "screen-link-0"
+  end
 end

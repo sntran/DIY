@@ -675,11 +675,14 @@ defmodule DIYWeb.Inside do
     """
   end
 
-  # A station of a home hub with the look of the F5000LFP has its touch
-  # screen on the stage (DIYWeb.StationScreen): the glass of its model is
-  # the region of the stage (DIYWeb.Stage.region/1).
-  defp touch_screen?(%{type: "power_station"} = item, %{maker: "hub", found: true}),
-    do: Icon.Shapes.look(item) == "power_station"
+  # A station with the look of the F5000LFP has its touch screen on the
+  # stage (DIYWeb.StationScreen): the glass of its model is the region of
+  # the stage (DIYWeb.Stage.region/1). It shows the numbers of a home hub,
+  # or, with no link, the stations of the hub that it can link to. A
+  # station of another maker keeps its panel.
+  defp touch_screen?(%{type: "power_station"} = item, unit)
+       when unit in [nil, false] or (unit.maker == "hub" and unit.found),
+       do: Icon.Shapes.look(item) == "power_station"
 
   defp touch_screen?(_item, _unit), do: false
 
@@ -1120,7 +1123,9 @@ defmodule DIYWeb.Inside do
         name: Catalog.name(assigns.item),
         device: device(assigns.build, assigns.item, assigns.ha_devices),
         twin: twin(assigns.build, assigns.item),
-        touch: touch_screen?(assigns.item, assigns.unit)
+        # A station that Home Assistant reads keeps its panel.
+        touch: is_nil(assigns.station) and touch_screen?(assigns.item, assigns.unit),
+        hub_choices: Enum.filter(assigns.unit_choices, &(&1.maker == "hub"))
       )
 
     ~H"""
@@ -1142,7 +1147,12 @@ defmodule DIYWeb.Inside do
         <HomeAssistant.screen ha={@ha} />
       </:screen>
       <:screen :if={@touch}>
-        <DIYWeb.StationScreen.screen station={@unit} item={@item.id} kwh={battery_kwh(@item)} />
+        <DIYWeb.StationScreen.screen
+          station={@unit || nil}
+          choices={@hub_choices}
+          item={@item.id}
+          kwh={battery_kwh(@item)}
+        />
       </:screen>
 
       <section

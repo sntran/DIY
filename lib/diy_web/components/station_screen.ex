@@ -15,6 +15,9 @@ defmodule DIYWeb.StationScreen do
   - `io` and `automation`: the screens of `DIYWeb.StationControls`.
   - `hub`: the link of the station to the home hub.
 
+  A station with no link shows its stations of the home hub to link to,
+  or says how to get one.
+
   The screen is 300 by 205 px. The page is in the link of the hub
   (`DIYWeb.MakerLink`, the event `station_page`).
   """
@@ -28,13 +31,47 @@ defmodule DIYWeb.StationScreen do
   def pages, do: @pages
 
   attr :station, :map,
-    required: true,
-    doc: "the station of an item of a home hub (`DIYWeb.MakerLink.station/2`)"
+    default: nil,
+    doc:
+      "the station of an item of a home hub (`DIYWeb.MakerLink.station/2`), or `nil` with no link"
+
+  attr :choices, :list,
+    default: [],
+    doc: "with no link: the stations of the home hub that the item can link to"
 
   attr :item, :string, required: true, doc: "the id of the item"
   attr :kwh, :any, default: nil, doc: "the energy of the battery of the station, in kWh"
 
   @doc "The touch screen of a station: the page that the person opened."
+  def screen(%{station: nil} = assigns) do
+    ~H"""
+    <div
+      id="station-screen"
+      class="flex h-full flex-col items-center justify-center gap-2 p-2 text-center text-[11px]"
+      data-page="unlinked"
+    >
+      <span class="font-semibold">Not linked</span>
+      <span :if={@choices != []} class="text-[10px] text-neutral-400">
+        Link it to your home hub to see its live numbers here.
+      </span>
+      <button
+        :for={{choice, index} <- Enum.with_index(@choices)}
+        type="button"
+        id={"screen-link-#{index}"}
+        class="hub-white px-3"
+        phx-click="maker_link"
+        phx-value-item={@item}
+        phx-value-unit={choice.unit}
+      >
+        Link to {choice.name}
+      </button>
+      <span :if={@choices == []} id="screen-no-hub" class="text-[10px] text-neutral-400">
+        Connect a home hub in Settings, and then link this station to see it live.
+      </span>
+    </div>
+    """
+  end
+
   def screen(assigns) do
     page = if assigns.station[:screen] in @pages, do: assigns.station.screen, else: "home"
     page = if page == "automation" and is_nil(assigns.station.rules), do: "menu", else: page
