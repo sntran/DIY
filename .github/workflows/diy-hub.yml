@@ -4,8 +4,8 @@
 # x86-64, makes the OpenWrt package, and makes the release
 # diy-hub-v<version> with the file SHA256SUMS.
 #
-# A hub updates itself only when I ask (the page of the hub, or "Update the
-# hub" in Settings). It then takes the newest release with a higher version
+# A hub updates itself once in a day, and when I ask (the page of the hub,
+# or "Update the hub" in DIY). It then takes the newest release with a higher version
 # than its own, and checks the SHA-256 of the program with SHA256SUMS
 # (tools/diy-hub/update.go).
 name: diy-hub release

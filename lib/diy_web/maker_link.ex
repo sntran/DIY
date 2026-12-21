@@ -687,8 +687,8 @@ defmodule DIYWeb.MakerLink do
       >
         Disconnect
       </button>
-      <%!-- A home hub updates itself from a release of the app, when the
-        person asks. --%>
+      <%!-- A home hub updates itself from a release of the app, once in a day
+        and when the person asks. --%>
       <div :if={@maker == "hub" and @link.state == "connected"} class="space-y-1">
         <button
           type="button"

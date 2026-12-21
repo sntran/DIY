@@ -4532,6 +4532,10 @@ I run the hub on my router (a GL.iNet Flint 2, OpenWrt). The parts:
    the pairing code of the hub, and gives the stations to the link to a
    maker (`maker_link.js`, the maker `hub`). A station of an item then
    shows its numbers, as a station of Pecron or EcoFlow does.
+5. The hub updates itself from a release of the repository (a tag
+   `diy-hub-v<version>`): once in a day, and when I ask on its page or
+   in the card "Home hub" (`tools/diy-hub/update.go`). The config can stop
+   the updates of the day (`auto_update`).
 
 The keys (`assets/js/hub.js`, `tools/diy-hub/seal.go`):
 

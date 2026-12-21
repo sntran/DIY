@@ -63,6 +63,37 @@ func newApp(path string) *app {
 		}}
 }
 
+// The first check of the day after the start, and the time between two
+// checks. The first check waits, so that a new release that does not
+// work does not start again and again.
+var (
+	autoFirst = 15 * time.Minute
+	autoEvery = 24 * time.Hour
+)
+
+// autoUpdates checks for a new release once in a day, until stop closes.
+// A new release goes in place, and the service starts it.
+func (a *app) autoUpdates(stop <-chan struct{}) {
+	wait := autoFirst
+	for {
+		select {
+		case <-stop:
+			return
+		case <-time.After(wait):
+		}
+		wait = autoEvery
+		if cfg, _ := a.current(); cfg != nil && !cfg.autoUpdate() {
+			continue
+		}
+		res, err := a.upd.check(context.Background())
+		log.Printf("update of the day: %+v %v", res, err)
+		if res.Updated {
+			a.restart()
+			return
+		}
+	}
+}
+
 // askUpdate checks for an update after a page of DIY asked for it.
 func (a *app) askUpdate() {
 	a.mu.Lock()

@@ -305,3 +305,52 @@ func TestUpdateFromDIY(t *testing.T) {
 	}
 	close(stop)
 }
+
+// The hub installs a new release by itself, once in a day, unless its
+// config says no.
+func TestAutoUpdates(t *testing.T) {
+	withVersion(t, "0.2.0")
+	first, every := autoFirst, autoEvery
+	autoFirst, autoEvery = 10*time.Millisecond, 10*time.Millisecond
+	t.Cleanup(func() { autoFirst, autoEvery = first, every })
+	gh := &fakeGitHub{}
+	ghSrv := httptest.NewServer(gh.handler())
+	defer ghSrv.Close()
+
+	a := newApp(filepath.Join(t.TempDir(), "c.json"))
+	a.upd = newUpdater(t, ghSrv)
+	restarted := make(chan bool, 4)
+	a.restart = func() { restarted <- true }
+
+	// No: the config says no, so the hub does not look.
+	no := false
+	cfg := defaultConfig()
+	cfg.AutoUpdate = &no
+	if err := a.start(cfg); err != nil {
+		t.Fatal(err)
+	}
+	gh.add(ghSrv.URL, "diy-hub-v0.3.0", script("0.3.0"), sumOf(script("0.3.0"))+"  "+asset()+"\n", nil)
+	stop := make(chan struct{})
+	done := make(chan bool)
+	go func() { a.autoUpdates(stop); done <- true }()
+	select {
+	case <-restarted:
+		t.Fatal("an update that the config does not let")
+	case <-time.After(100 * time.Millisecond):
+	}
+	close(stop)
+	<-done
+
+	// Yes: with no value, the hub installs the release and stops the loop.
+	if err := a.start(defaultConfig()); err != nil {
+		t.Fatal(err)
+	}
+	go func() { a.autoUpdates(make(chan struct{})); done <- true }()
+	select {
+	case <-restarted:
+	case <-time.After(3 * time.Second):
+		t.Fatal("no restart")
+	}
+	<-done
+	a.close()
+}

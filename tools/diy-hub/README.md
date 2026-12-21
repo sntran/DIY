@@ -93,10 +93,15 @@ link and an update accept only a request of JSON from the page itself.
 
 ## Updates
 
-The hub updates itself only when I ask: **Check for updates** on its
-page, or **Update the hub** in the card "Home hub" in the Settings of DIY.
-The second goes through the relay: the relay tells the hub in its next
-answer (`update: true`), in 30 seconds at most.
+The hub updates itself once in a day: 15 minutes after it starts, then
+each 24 hours. It also updates when I ask: **Check for updates** on its
+page, or **Update the hub** in the card "Home hub" of DIY. The second goes
+through the relay: the relay tells the hub in its next answer
+(`update: true`), in 30 seconds at most.
+
+To stop the updates of the day, set `"auto_update": false` in
+`/etc/diy-hub.json` and restart the hub
+(`/etc/init.d/diy-hub restart`). A request still updates the hub.
 
 The hub then reads the releases of `sntran/DIY` on GitHub, and takes the
 newest release `diy-hub-v<version>` with a higher version than its own (no

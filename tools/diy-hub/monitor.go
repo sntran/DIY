@@ -22,7 +22,13 @@ type Config struct {
 	Site    string         `json:"site,omitempty"`
 	Code    string         `json:"pairing_code,omitempty"`
 	Devices []DeviceConfig `json:"devices"`
+	// AutoUpdate tells if the hub installs a new release by itself, once
+	// in a day (update.go). With no value, it does.
+	AutoUpdate *bool `json:"auto_update,omitempty"`
 }
+
+// autoUpdate tells if the hub installs a new release by itself.
+func (c *Config) autoUpdate() bool { return c.AutoUpdate == nil || *c.AutoUpdate }
 
 // DeviceConfig is one station.
 type DeviceConfig struct {

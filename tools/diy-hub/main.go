@@ -314,6 +314,9 @@ func runServe(args []string) error {
 		return err
 	}
 	srv := &http.Server{Addr: cfg.Listen, Handler: a.handler()}
+	stop := make(chan struct{})
+	defer close(stop)
+	go a.autoUpdates(stop)
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	go func() {
