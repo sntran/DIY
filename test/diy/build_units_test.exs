@@ -26,6 +26,8 @@ defmodule DIY.BuildUnitsTest do
   test "a station links to a unit, one unit for each station" do
     {build, [s1, s2]} = stations(2)
     assert Build.unit?("pecron:dev_1")
+    assert Build.unit?("hub:5037CD3A3B91")
+    refute Build.unit?("other:dev_1")
     refute Build.unit?("pecron:")
     assert Build.unit?("ecoflow:MR51ZAS4PG340123")
     refute Build.unit?("anker:dev_1")

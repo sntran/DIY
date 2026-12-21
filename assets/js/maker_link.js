@@ -33,17 +33,24 @@
 // "maker:control_done" (the end of a control).
 
 import {ecoflowCloud, family, HOSTS} from "./ecoflow.js"
+import {clean as cleanHub, hubCloud, validCode} from "./hub.js"
 
 // The wait for a station of EcoFlow to apply a command. The client
 // TarasKhust/ecoflow-api-mqtt waits 3 seconds before it reads the state
 // again.
 export const APPLY_WAIT = 3_000
+// The wait between two reads of a home hub: the hub sends its state each
+// few seconds (docs/design.md, "The home hub").
+export const HUB_POLL_WAIT = 5_000
 // The makers. Pecron: the path of the relay, and the start of a token of
 // its portal ("phk_"). EcoFlow: its cloud for the page (ecoflow.js), with
 // the region and the two keys of the person, and the wait for a station.
+// A home hub (hub.js): its sealed state on the relay of the app, opened on
+// the page with the pairing code of the hub.
 export const MAKERS = {
   pecron: {relay: "/relay/pecron", prefix: "phk_"},
-  ecoflow: {cloud: ecoflowCloud, settle: APPLY_WAIT},
+  ecoflow: {cloud: ecoflowCloud, settle: APPLY_WAIT, valid: validKeys},
+  hub: {cloud: hubCloud, valid: validCode, clean: cleanHub, poll: HUB_POLL_WAIT, update: true},
 }
 // The wait between two polls, and the longest wait for an answer.
 export const POLL_WAIT = 30_000
@@ -58,14 +65,17 @@ export const MAX_TOKEN = 512
 // A key: printable characters with no space.
 const validKey = (key) => typeof key === "string" && key.length <= MAX_TOKEN && /^[\x21-\x7e]+$/.test(key)
 
+// The keys of EcoFlow: a region of HOSTS, an access key and a secret key.
+function validKeys(token) {
+  return token !== null && typeof token === "object" && Object.hasOwn(HOSTS, token.region) &&
+    validKey(token.accessKey) && validKey(token.secretKey)
+}
+
 // True for a token of a maker. A token of Pecron has its start, then more
-// characters. The keys of EcoFlow are a region of HOSTS, an access key
-// and a secret key.
+// characters. The keys of EcoFlow and the pairing code of a hub have their
+// own check (valid).
 export function validToken(maker, token) {
-  if (MAKERS[maker].cloud) {
-    return token !== null && typeof token === "object" && Object.hasOwn(HOSTS, token.region) &&
-      validKey(token.accessKey) && validKey(token.secretKey)
-  }
+  if (MAKERS[maker].valid) return MAKERS[maker].valid(token)
   return validKey(token) && token.startsWith(MAKERS[maker].prefix) && token.length > MAKERS[maker].prefix.length
 }
 
@@ -82,12 +92,13 @@ export class MakerLink {
   // deps: the maker, the store of the tokens, fetch, and push (to the
   // LiveView). Also notify (the news for the other tabs), visible (the
   // page shows), and the timers. For EcoFlow, also subtle (WebCrypto),
-  // nonce() and now().
+  // nonce() and now(). For a home hub, also id() (the id of a command).
   constructor(deps) {
     Object.assign(this, deps)
     this.relay = MAKERS[this.maker].relay
     this.cloud = MAKERS[this.maker].cloud
     this.settle = MAKERS[this.maker].settle ?? 0
+    this.pollWait = MAKERS[this.maker].poll ?? POLL_WAIT
     this.token = null
     this.generation = 0
     this.busy = false
@@ -166,7 +177,7 @@ export class MakerLink {
   // The key Connect, with the token or the keys of the form. The fields
   // go empty.
   async connect(value) {
-    const token = cleaned(value)
+    const token = (MAKERS[this.maker].clean ?? cleaned)(value)
     if (!validToken(this.maker, token)) return this.status(this.token ? this.state : "none", "format")
     try {
       await this.store.put(this.maker, token)
@@ -212,6 +223,8 @@ export class MakerLink {
     if (answer.ok && Array.isArray(answer.body?.stations)) {
       this.stations = answer.body.stations
       this.push("maker:stations", {maker: this.maker, stations: this.stations})
+      // A home hub tells its version and the state of the last command.
+      if (answer.body.hub !== undefined) this.push("maker:hub", {maker: this.maker, hub: answer.body.hub})
       this.status("connected")
     } else {
       this.status(answer.error === "token" ? "refused" : "offline", answer.error ?? "failed")
@@ -224,7 +237,7 @@ export class MakerLink {
     }
     // A refused token, and a page that cannot sign ("crypto"), stop the
     // polls: a new try cannot work.
-    if (this.state !== "refused" && this.error !== "crypto") this.timer = this.setTimer(() => this.tick(), POLL_WAIT)
+    if (this.state !== "refused" && this.error !== "crypto") this.timer = this.setTimer(() => this.tick(), this.pollWait)
   }
 
   // The timer: a poll when the page shows. Else the poll waits for the
@@ -266,6 +279,31 @@ export class MakerLink {
     } else {
       this.after(end)
     }
+  }
+
+  // Asks a home hub to update itself (hub.js). The end goes to the
+  // LiveView ("maker:update_done"). It does not change the polls.
+  async update() {
+    const generation = this.generation
+    const answer = this.token && MAKERS[this.maker].update
+      ? await this.direct((cloud, signal) => cloud.update(signal))
+      : {ok: false, error: "failed"}
+    if (generation !== this.generation) return
+    this.push("maker:update_done", {maker: this.maker, error: answer.ok ? null : answer.error})
+  }
+
+  // Sends a command to a home hub (hub.js): a sign-in to the account of a
+  // maker, or the devices to link or to unlink. The end goes to the
+  // LiveView ("maker:command_done"), and the next polls show what the hub
+  // did ("maker:hub"). A poll comes soon after.
+  async command(command) {
+    const generation = this.generation
+    const answer = this.token && MAKERS[this.maker].update
+      ? await this.direct((cloud, signal) => cloud.command(command, signal))
+      : {ok: false, error: "failed"}
+    if (generation !== this.generation) return
+    this.push("maker:command_done", {maker: this.maker, cmd: command.cmd, error: answer.ok ? null : answer.error})
+    if (answer.ok) this.after(null)
   }
 
   // After a control: its end (with no error) waits for the next poll. A
@@ -321,7 +359,7 @@ export class MakerLink {
   // sign a request ("crypto"). A call that throws an error is "failed".
   direct(run) {
     if (!this.subtle) return Promise.resolve({ok: false, error: "crypto"})
-    const cloud = this.cloud({fetch: this.fetch, subtle: this.subtle, nonce: this.nonce, now: this.now}, this.token)
+    const cloud = this.cloud({fetch: this.fetch, subtle: this.subtle, nonce: this.nonce, now: this.now, id: this.id}, this.token)
     return this.wait((signal) => run(cloud, signal).catch(() => ({ok: false, error: "failed"})))
   }
 
@@ -390,15 +428,30 @@ export function makerLinkHook(deps) {
         [maker, new MakerLink({...parts, maker, push, notify: () => parts.notify(maker)})]))
       const link = (maker) => this.links[maker]
       this.handleEvent("maker:disconnect", ({maker}) => link(maker)?.disconnect())
+      this.handleEvent("maker:update", ({maker}) => link(maker)?.update())
+      // The devices to link to a hub, or to unlink (the LiveView has no
+      // secret of them: their device keys only).
+      this.handleEvent("maker:hub_command", ({cmd, keys}) => {
+        if (["link", "unlink"].includes(cmd) && Array.isArray(keys)) {
+          link("hub").command({cmd, keys: keys.filter((key) => typeof key === "string")})
+        }
+      })
       this.handleEvent("maker:control", ({maker, device, part, on}) => {
         if (["ac", "dc"].includes(part) && typeof device === "string") link(maker)?.control(device, part, on === true)
       })
       this.unlisten = parts.listen({
         connect: (maker, token) => link(maker)?.connect(token),
+        // The sign-in to the account of a maker for a hub: the password
+        // goes to the hub, sealed, never to the LiveView.
+        signIn: (account) => link("hub").command({cmd: "sign_in", ...account}),
         news: (maker) => link(maker)?.news(),
         shown: () => Object.values(this.links).forEach((one) => one.shown()),
       })
       Object.values(this.links).forEach((one) => one.start())
+      // A link of the page of a hub: /settings#hub=<pairing code>. The code
+      // stays on the device (the address after "#" goes to no server).
+      const code = parts.pairing?.()
+      if (code) link("hub").connect(code)
     },
     reconnected() { Object.values(this.links).forEach((one) => one.report()) },
     destroyed() {
@@ -425,14 +478,24 @@ export function makerParts(window) {
     // The nonce of a request of EcoFlow: 6 random digits, as
     // TarasKhust/ecoflow-api-mqtt sends.
     nonce: () => String(100_000 + (window.crypto.getRandomValues(new Uint32Array(1))[0] % 900_000)),
+    // The id of a command to a hub: 12 random bytes in hex.
+    id: () => Array.from(window.crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join(""),
     now: () => Date.now(),
+    // The pairing code of a hub in the address (#hub=…), once: the address
+    // then goes back to the page with no code.
+    pairing: () => {
+      const hash = window.location.hash
+      if (!hash.startsWith("#hub=")) return null
+      window.history.replaceState(null, "", window.location.pathname + window.location.search)
+      return hash.slice(5)
+    },
     notify: (maker) => channel?.postMessage(maker),
     visible: () => window.document.visibilityState !== "hidden",
     setTimer: (f, ms) => window.setTimeout(f, ms),
     clearTimer: (id) => window.clearTimeout(id),
     // The key Connect (with the form of its card), the news of the other
     // tabs, and the page that shows again.
-    listen: ({connect, news, shown}) => {
+    listen: ({connect, signIn, news, shown}) => {
       // The form of Pecron has a token. The form of EcoFlow has the region
       // and the two keys.
       const onConnect = (event) => {
@@ -442,13 +505,22 @@ export function makerParts(window) {
         connect(event.target.dataset.maker, value)
         for (const name of ["token", "access_key", "secret_key"]) if (field(name)) field(name).value = ""
       }
+      // The form of a hub: the account of a maker, for the hub to sign in.
+      const onSignIn = (event) => {
+        const field = (name) => event.target.elements.namedItem(name)
+        signIn({maker: field("maker")?.value, region: field("region")?.value, email: field("email")?.value?.trim(),
+          password: field("password")?.value})
+        if (field("password")) field("password").value = ""
+      }
       const onShown = () => { if (window.document.visibilityState !== "hidden") shown() }
       if (channel) channel.onmessage = (event) => news(event.data)
       window.addEventListener("maker:connect", onConnect)
+      window.addEventListener("maker:hub_sign_in", onSignIn)
       window.document.addEventListener("visibilitychange", onShown)
       return () => {
         if (channel) channel.onmessage = null
         window.removeEventListener("maker:connect", onConnect)
+        window.removeEventListener("maker:hub_sign_in", onSignIn)
         window.document.removeEventListener("visibilitychange", onShown)
       }
     },

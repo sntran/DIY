@@ -1,0 +1,11 @@
+#!/bin/sh
+# After the install: keep the config after a firmware upgrade, and start
+# the service. The page of the hub does the setup.
+[ -n "${IPKG_INSTROOT:-}" ] && exit 0
+grep -qxF /etc/diy-hub.json /etc/sysupgrade.conf 2>/dev/null || echo /etc/diy-hub.json >> /etc/sysupgrade.conf
+/etc/init.d/diy-hub enable
+# A stop before the start: an upgrade starts the new program. On a first
+# install, procd has no service to stop, so the stop says nothing.
+/etc/init.d/diy-hub stop >/dev/null 2>&1
+/etc/init.d/diy-hub start
+exit 0

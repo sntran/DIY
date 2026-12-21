@@ -634,7 +634,7 @@ defmodule DIY.Estimate do
   def kwh(%{type: "ceiling_fan", params: p} = item, ctx),
     do: other(in_season(item, ctx) * p["count"] * p["watts"] * p["hours"] * ctx.days / 1_000)
 
-  def kwh(%{type: type, params: p}, ctx) when type in ["always_on", "home_assistant"],
+  def kwh(%{type: type, params: p}, ctx) when type in ["always_on", "home_assistant", "home_hub"],
     do: other(p["watts"] * 24 * ctx.days / 1_000)
 
   # A meter measures the power of the house. Its own power is too small to
@@ -1029,7 +1029,7 @@ defmodule DIY.Estimate do
     ]
 
   defp steps(%{type: type, params: p}, m, _data, _estimate)
-       when type in ["always_on", "home_assistant"],
+       when type in ["always_on", "home_assistant", "home_hub"],
        do: ["#{num(p["watts"])} W × 24 hours × #{m.days} days ÷ 1,000."]
 
   defp steps(%{params: p} = item, m, _data, _estimate) do

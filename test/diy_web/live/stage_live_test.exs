@@ -356,6 +356,23 @@ defmodule DIYWeb.StageLiveTest do
     refute has_element?(view, "#item-stage")
   end
 
+  test "a home hub has the card of the link to the hub in its panel", %{conn: conn} do
+    build = house()
+    {build, hub} = add(build, "Living room", "home_hub")
+    view = open(conn, ~p"/inside?#{[item: hub.id]}", build)
+    assert has_element?(view, "#part-hub[aria-labelledby=part-hub-title]")
+    assert has_element?(view, "#part-hub-title", "Home hub")
+    assert has_element?(view, "#part-hub p", "http://192.168.8.1:8787")
+    assert has_element?(view, "#part-hub #hub-card #hub-status")
+    refute has_element?(view, "#part-hub #hub-card h2")
+    render_hook(view, "maker:status", %{"maker" => "hub", "state" => "none"})
+    assert has_element?(view, "#part-hub #hub-form[data-maker=hub]")
+    render_hook(view, "maker:status", %{"maker" => "hub", "state" => "connected"})
+    assert has_element?(view, "#part-hub #hub-update", "Update the hub")
+    # The router is on all the time.
+    assert has_element?(view, "#part-cost .stage-month", "a month")
+  end
+
   test "a Home Assistant hub has its address on its LED screen", %{conn: conn} do
     build = house()
     {build, hub} = add(build, "Living room", "home_assistant")

@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Home hub</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --text: #16181d; --muted: #5b6270; --line: #e2e5ea;
+    --in: #1a7f4b; --out: #b3541e; --warn: #a15c00; --bad: #b42318; --ok: #1a7f4b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111317; --card: #1b1e24; --text: #eef0f3; --muted: #9aa3b2; --line: #2b2f37;
+      --in: #4cc38a; --out: #f0965a; --warn: #f5b840; --bad: #ff7a6e; --ok: #4cc38a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text); }
+  header { padding: 16px 16px 4px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  h1 { font-size: 20px; margin: 0; }
+  #link { color: var(--muted); font-size: 14px; }
+  main { display: grid; gap: 16px; padding: 12px 16px 32px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+  .top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  h2 { font-size: 18px; margin: 0; }
+  .model { color: var(--muted); font-size: 13px; }
+  .status { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; background: var(--muted); }
+  .live .dot { background: var(--ok); }
+  .stale .dot { background: var(--warn); }
+  .problem { color: var(--warn); font-size: 13px; margin-top: 4px; }
+  .big { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 8px; }
+  .big div { text-align: center; }
+  .big b { display: block; font-size: 28px; font-variant-numeric: tabular-nums; }
+  .big span { color: var(--muted); font-size: 13px; }
+  .in b { color: var(--in); } .out b { color: var(--out); }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+  td { padding: 6px 0; border-top: 1px solid var(--line); }
+  td:last-child { text-align: right; }
+  svg { width: 100%; height: 70px; display: block; margin-top: 6px; }
+  .legend { font-size: 12px; color: var(--muted); display: flex; gap: 12px; }
+  .legend i { display: inline-block; width: 10px; height: 3px; vertical-align: middle; margin-right: 4px; }
+  details { margin-top: 10px; font-size: 13px; }
+  summary { cursor: pointer; color: var(--muted); }
+  pre { overflow: auto; max-height: 320px; background: var(--bg); padding: 8px; border-radius: 8px; }
+  .empty { color: var(--muted); }
+  .panel { margin: 12px 16px 0; }
+  .panel h2 { margin-bottom: 6px; }
+  .panel p { margin: 6px 0; color: var(--muted); font-size: 14px; }
+  form { display: grid; gap: 10px; margin-top: 10px; max-width: 420px; }
+  label { display: grid; gap: 4px; font-size: 14px; }
+  input, select, button, .button { font: inherit; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--text); }
+  button, .button { background: var(--in); border-color: var(--in); color: #fff; cursor: pointer; text-decoration: none;
+    display: inline-block; text-align: center; }
+  button.quiet { background: transparent; color: var(--muted); border-color: var(--line); }
+  button:disabled { opacity: .6; cursor: default; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+  .row input { flex: 1 1 240px; min-width: 0; font-size: 13px; }
+  .error { color: var(--bad); font-size: 14px; }
+  ul.results { margin: 8px 0 0; padding-left: 18px; font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Home hub</h1>
+  <span id="link">Connecting…</span>
+</header>
+
+<section id="pair" class="card panel" hidden>
+  <h2 id="pair-title">Pair the hub with DIY</h2>
+  <p id="pair-note">DIY is where you set up the hub. Open this link on your phone or computer: DIY pairs with the
+    hub, and you add your devices there (Settings, Home hub, Add devices). Keep the link private: it is the key to
+    your hub.</p>
+  <div class="row">
+    <a id="pair-open" class="button" target="_blank" rel="noopener">Open DIY</a>
+    <input id="pair-link" readonly aria-label="The link that pairs DIY with this hub">
+  </div>
+  <div class="row">
+    <button id="pair-new" type="button" class="quiet">Make a new link</button>
+  </div>
+</section>
+
+<main id="cards"><p class="empty">Waiting for the first data…</p></main>
+
+<footer class="panel row">
+  <span id="version" class="model"></span>
+  <button id="update" type="button" class="quiet">Check for updates</button>
+  <span id="update-status" class="model" role="status"></span>
+</footer>
+<script>
+"use strict";
+const cards = document.getElementById("cards");
+const link = document.getElementById("link");
+let last = null;
+let skew = 0; // the clock of the router minus the clock of this device
+
+function get(fields, ...paths) {
+  for (const p of paths) {
+    let v = fields;
+    for (const part of p.split(".")) v = v && typeof v === "object" ? v[part] : undefined;
+    if (v !== undefined && v !== null) return v;
+  }
+  return undefined;
+}
+const num = (v, unit, digits = 0) => typeof v === "number" ? `${v.toFixed(digits)} ${unit}` : "–";
+const onOff = (v) => v === true ? "On" : v === false ? "Off" : "–";
+function ago(ms) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return `${s} s ago`;
+  if (s < 3600) return `${Math.round(s / 60)} min ago`;
+  return `${Math.round(s / 3600)} h ago`;
+}
+function duration(min) {
+  if (typeof min !== "number" || min <= 0) return "–";
+  const h = Math.floor(min / 60), m = Math.round(min % 60);
+  return h ? `${h} h ${m} min` : `${m} min`;
+}
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+}
+
+function chart(history) {
+  const pts = history.filter((p) => p.in !== undefined || p.out !== undefined);
+  if (pts.length < 2) return "";
+  const t0 = pts[0].t, t1 = pts[pts.length - 1].t;
+  const max = Math.max(100, ...pts.map((p) => Math.max(p.in || 0, p.out || 0)));
+  const x = (t) => ((t - t0) / Math.max(1, t1 - t0)) * 300;
+  const y = (v) => 66 - (v / max) * 62;
+  const line = (key) => pts.filter((p) => typeof p[key] === "number")
+    .map((p, i) => `${i ? "L" : "M"}${x(p.t).toFixed(1)},${y(p[key]).toFixed(1)}`).join("");
+  const minutes = Math.round((t1 - t0) / 60000);
+  return `<svg viewBox="0 0 300 70" preserveAspectRatio="none" role="img" aria-label="Power in and out over the last ${minutes} minutes">
+    <path d="${line("in")}" fill="none" stroke="var(--in)" stroke-width="2" vector-effect="non-scaling-stroke"/>
+    <path d="${line("out")}" fill="none" stroke="var(--out)" stroke-width="2" vector-effect="non-scaling-stroke"/>
+  </svg>
+  <div class="legend"><span><i style="background:var(--in)"></i>In</span><span><i style="background:var(--out)"></i>Out</span>
+  <span>Last ${minutes} min, top ${Math.round(max)} W</span></div>`;
+}
+
+function card(s, now) {
+  const f = s.fields || {};
+  const age = s.updated ? now - s.updated : null;
+  const fresh = s.live && age !== null && age < 60000;
+  const cls = fresh ? "live" : s.updated ? "stale" : "";
+  const status = !s.updated ? "No data yet"
+    : fresh ? `Live · ${ago(age)}` : `Last data ${ago(age)}`;
+  const rows = [
+    ["Solar in", num(get(f, "dc_data_input_hm.dc_input_power"), "W")],
+    ["AC in (grid)", num(get(f, "ac_data_input_hm.ac_input_power", "ac_data_input_hm.ac_power"), "W")],
+    ["AC out", num(get(f, "ac_data_output_hm.ac_output_power"), "W")
+      + (typeof get(f, "ac_data_output_hm.ac_output_voltage") === "number" ? ` · ${num(get(f, "ac_data_output_hm.ac_output_voltage"), "V")}` : "")],
+    ["DC out", num(get(f, "dc_data_output_hm.dc_output_power"), "W")],
+    ["Battery", [num(get(f, "host_packet_data_jdb.host_packet_voltage"), "V", 1),
+      num(get(f, "host_packet_data_jdb.host_packet_current"), "A", 1),
+      num(get(f, "host_packet_data_jdb.host_packet_temp", "battery_temp"), "°C")].join(" · ")],
+    ["Time left (station's guess)", duration(get(f, "remain_time"))],
+    ["AC / DC outlets", `${onOff(get(f, "ac_switch_hm"))} / ${onOff(get(f, "dc_switch_hm"))}`],
+  ];
+  const packs = get(f, "charging_pack_data_jdb");
+  if (Array.isArray(packs)) {
+    packs.forEach((p, i) => {
+      if (!p || !p.charging_pack_status) return; // an empty slot
+      rows.push([`Extra battery ${p.charging_pack_num ?? i + 1}`,
+        [num(p.charging_pack_battery, "%"), num(p.charging_pack_voltage, "V", 1)].join(" · ")]);
+    });
+  }
+  return `<section class="card ${cls}">
+    <div class="top"><h2>${esc(s.name)}</h2><span class="model">${esc(s.model || "")}</span></div>
+    <div class="status"><span class="dot"></span>${status}${s.ip ? ` · ${esc(s.ip)}` : ""}</div>
+    ${s.problem ? `<div class="problem">${esc(s.problem)}</div>` : ""}
+    <div class="big">
+      <div><b>${num(get(f, "battery_percentage", "host_packet_data_jdb.host_packet_electric_percentage"), "%")}</b><span>Battery</span></div>
+      <div class="in"><b>${num(get(f, "total_input_power"), "W")}</b><span>In</span></div>
+      <div class="out"><b>${num(get(f, "total_output_power"), "W")}</b><span>Out</span></div>
+    </div>
+    ${chart(s.history || [])}
+    <table>${rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("")}</table>
+    <details><summary>All fields from the station</summary><pre>${esc(JSON.stringify(f, null, 2))}</pre></details>
+  </section>`;
+}
+
+function render() {
+  if (!last) return;
+  const now = Date.now() + skew;
+  const open = new Set([...cards.querySelectorAll("details[open]")].map((d) => d.closest("section")?.querySelector("h2")?.textContent));
+  cards.innerHTML = last.stations.length ? last.stations.map((s) => card(s, now)).join("") : `<p class="empty">No devices yet. Open DIY to add them.</p>`;
+  cards.querySelectorAll("section").forEach((sec) => {
+    if (open.has(sec.querySelector("h2").textContent)) sec.querySelector("details").open = true;
+  });
+}
+
+let es = null;
+function connect() {
+  if (es) es.close();
+  es = new EventSource("events");
+  es.onopen = () => { link.textContent = "Connected"; };
+  es.onmessage = (e) => {
+    last = JSON.parse(e.data);
+    skew = last.now - Date.now();
+    render();
+  };
+  es.onerror = () => { link.textContent = "Reconnecting…"; };
+}
+connect();
+setInterval(render, 1000);
+// The link that pairs DIY with this hub: the pairing code goes after "#",
+// so the browser does not send it to DIY.
+const pairBox = document.getElementById("pair");
+const pairLink = document.getElementById("pair-link");
+
+function showLink(url) {
+  pairBox.hidden = !url;
+  document.getElementById("pair-open").href = url;
+  pairLink.value = url;
+}
+
+async function send(path, body) {
+  const r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const data = await r.json().catch(() => ({}));
+  return {ok: r.ok, data};
+}
+
+fetch("pair").then((r) => r.json()).then(({link: url, stations, version}) => {
+  showLink(url);
+  document.getElementById("version").textContent = `Hub version ${version}`;
+  if (!stations) {
+    cards.innerHTML = `<p class="empty">No devices yet. Open DIY to add them.</p>`;
+  } else {
+    // A hub with devices: the link only pairs more phones and computers.
+    document.getElementById("pair-title").textContent = "See the hub in DIY from anywhere";
+    document.getElementById("pair-note").textContent =
+      "Open this link on each phone or computer where you want to see your devices in DIY. Keep the link private: it is the key to your hub.";
+  }
+}).catch(() => {});
+
+pairLink.addEventListener("focus", () => pairLink.select());
+
+document.getElementById("pair-new").addEventListener("click", async (e) => {
+  if (!confirm("Make a new link? The phones and computers that use the old link stop seeing the hub.")) return;
+  e.target.disabled = true;
+  const {ok, data} = await send("pair/new", {}).catch(() => ({ok: false, data: {}}));
+  e.target.disabled = false;
+  if (ok) showLink(data.link);
+  else alert(data.error || "The hub did not make a new link.");
+});
+
+// An update: the hub downloads the newest release, checks it, and starts
+// it. The page loads again when the hub answers again.
+document.getElementById("update").addEventListener("click", async (e) => {
+  const status = document.getElementById("update-status");
+  e.target.disabled = true;
+  status.textContent = "Checking…";
+  const {data} = await send("update", {}).catch(() => ({data: {error: "The hub did not answer."}}));
+  if (data.updated) {
+    status.textContent = `Installing version ${data.latest}. The page loads again in a moment.`;
+    const reload = () => fetch("pair").then(() => location.reload()).catch(() => setTimeout(reload, 2000));
+    setTimeout(reload, 4000);
+    return;
+  }
+  e.target.disabled = false;
+  status.textContent = data.error ? `No update: ${data.error}` : `This is the newest version (${data.latest}).`;
+});
+
+</script>
+</body>
+</html>

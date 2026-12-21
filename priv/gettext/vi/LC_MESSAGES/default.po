@@ -31,6 +31,11 @@ msgstr "Từ 2000 đến 2009"
 msgid "2010 or newer"
 msgstr "Từ 2010 trở đi"
 
+#: lib/diy_web/controllers/about_html.ex:105
+#, elixir-autogen, elixir-format
+msgid "A home hub sends the state of your devices through the server, sealed with a key that only the hub and your devices have. The server cannot read it and does not keep it."
+msgstr "Bộ trung tâm tại nhà gửi trạng thái các thiết bị của bạn qua máy chủ, được niêm phong bằng một khóa mà chỉ bộ trung tâm và các thiết bị của bạn có. Máy chủ không đọc được và không lưu lại."
+
 #: lib/diy_web/components/start.ex:45
 #, elixir-autogen, elixir-format
 msgid "A house I'm planning"
@@ -1144,7 +1149,7 @@ msgstr "Giới thiệu Small Steps Home"
 msgid "About this app"
 msgstr "Giới thiệu ứng dụng này"
 
-#: lib/diy_web/controllers/about_html.ex:155
+#: lib/diy_web/controllers/about_html.ex:158
 #, elixir-autogen, elixir-format
 msgid "Go to the app"
 msgstr "Đến ứng dụng"
@@ -1159,17 +1164,17 @@ msgstr "Small Steps Home cho thấy điện của một ngôi nhà đi đâu. Sa
 msgid "The app is free. It has no ads, and it sells nothing."
 msgstr "Ứng dụng miễn phí. Ứng dụng không có quảng cáo và không bán gì cả."
 
-#: lib/diy_web/controllers/about_html.ex:122
+#: lib/diy_web/controllers/about_html.ex:125
 #, elixir-autogen, elixir-format
 msgid "The bill is an estimate from the weather of your place and the items of your house. It is a range, not one number."
 msgstr "Hóa đơn là một ước tính từ thời tiết nơi bạn ở và các món đồ trong nhà bạn. Đó là một khoảng, không phải một con số."
 
-#: lib/diy_web/controllers/about_html.ex:142
+#: lib/diy_web/controllers/about_html.ex:145
 #, elixir-autogen, elixir-format
 msgid "The code"
 msgstr "Mã nguồn"
 
-#: lib/diy_web/controllers/about_html.ex:144
+#: lib/diy_web/controllers/about_html.ex:147
 #, elixir-autogen, elixir-format
 msgid "The code of the app is public. Anyone can read how it works."
 msgstr "Mã nguồn của ứng dụng là công khai. Ai cũng có thể đọc cách ứng dụng hoạt động."
@@ -1179,7 +1184,7 @@ msgstr "Mã nguồn của ứng dụng là công khai. Ai cũng có thể đọc
 msgid "The copy is locked with a key that only the link has."
 msgstr "Bản sao được mã hóa bằng một khóa chỉ có trong liên kết."
 
-#: lib/diy_web/controllers/about_html.ex:119
+#: lib/diy_web/controllers/about_html.ex:122
 #, elixir-autogen, elixir-format
 msgid "Where the numbers come from"
 msgstr "Các con số đến từ đâu"
@@ -1194,17 +1199,17 @@ msgstr "Ai đã làm ứng dụng"
 msgid "Your data"
 msgstr "Dữ liệu của bạn"
 
-#: lib/diy_web/controllers/about_html.ex:149
+#: lib/diy_web/controllers/about_html.ex:152
 #, elixir-autogen, elixir-format
 msgid "An issue is public, and it needs a GitHub account."
 msgstr "Một issue là công khai, và cần một tài khoản GitHub."
 
-#: lib/diy_web/controllers/about_html.ex:148
+#: lib/diy_web/controllers/about_html.ex:151
 #, elixir-autogen, elixir-format
 msgid "Do you have a question, or did you find a problem?"
 msgstr "Bạn có câu hỏi, hay bạn thấy một lỗi?"
 
-#: lib/diy_web/controllers/about_html.ex:130
+#: lib/diy_web/controllers/about_html.ex:133
 #, elixir-autogen, elixir-format
 msgid "Else it is the average of your state from the US Energy Information Administration."
 msgstr "Nếu không, đó là giá trung bình của tiểu bang bạn theo Cơ quan Thông tin Năng lượng Hoa Kỳ (EIA)."
@@ -1224,7 +1229,7 @@ msgstr "Với một mã ZIP ở Texas, máy chủ gửi mã ZIP đến Power to 
 msgid "For the weather, the server sends a point near your ZIP code to NASA POWER and to Open-Meteo."
 msgstr "Để lấy thời tiết, máy chủ gửi một điểm gần mã ZIP của bạn đến NASA POWER và Open-Meteo."
 
-#: lib/diy_web/controllers/about_html.ex:149
+#: lib/diy_web/controllers/about_html.ex:152
 #, elixir-autogen, elixir-format
 msgid "Open an issue on GitHub"
 msgstr "Mở một issue trên GitHub"
@@ -1234,12 +1239,12 @@ msgstr "Mở một issue trên GitHub"
 msgid "The app saves your keys for Home Assistant and for the maker of a power station only on this device."
 msgstr "Ứng dụng chỉ lưu các khóa của bạn cho Home Assistant và cho hãng của trạm điện trên thiết bị này."
 
-#: lib/diy_web/controllers/about_html.ex:127
+#: lib/diy_web/controllers/about_html.ex:130
 #, elixir-autogen, elixir-format
 msgid "The price is the price that you give. Else, in Texas, it is the median of the plans on Power to Choose."
 msgstr "Giá là giá bạn nhập. Nếu không, ở Texas, đó là giá trung vị của các gói điện trên Power to Choose."
 
-#: lib/diy_web/controllers/about_html.ex:135
+#: lib/diy_web/controllers/about_html.ex:138
 #, elixir-autogen, elixir-format
 msgid "The worksheet of the plans reads the Electricity Facts Label (EFL) of each plan."
 msgstr "Bảng tính các gói điện đọc nhãn thông tin điện (EFL) của mỗi gói."
@@ -1541,12 +1546,12 @@ msgstr "Ứng dụng sẽ xóa địa chỉ email và các ngôi nhà đã lưu 
 msgid "To change your email address, or to delete your account, sign in again."
 msgstr "Để đổi địa chỉ email hoặc để xóa tài khoản, hãy đăng nhập lại."
 
-#: lib/diy_web/controllers/about_html.ex:110
+#: lib/diy_web/controllers/about_html.ex:113
 #, elixir-autogen, elixir-format
 msgid "When you stay signed in, it sets a cookie that ends about 14 days after your last visit."
 msgstr "Khi bạn giữ đăng nhập, ứng dụng đặt một cookie hết hạn khoảng 14 ngày sau lần truy cập cuối."
 
-#: lib/diy_web/controllers/about_html.ex:107
+#: lib/diy_web/controllers/about_html.ex:110
 #, elixir-autogen, elixir-format
 msgid "The app runs on Cloudflare. It sets a cookie for the safety of its forms and for your sign-in, and a cookie for the language that you choose."
 msgstr "Ứng dụng chạy trên Cloudflare. Nó đặt một cookie cho sự an toàn của các biểu mẫu và cho việc đăng nhập của bạn, và một cookie cho ngôn ngữ bạn chọn."

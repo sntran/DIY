@@ -62,8 +62,8 @@ defmodule DIY.Build do
   - `devices`: the device of Home Assistant of each item (its id), for the
     items with a link (`add_device/6`). A device has one item at most.
   - `units`: the unit of the cloud of a maker of each power station
-    (`"pecron:id"` or `"ecoflow:sn"`), for a person with no Home Assistant
-    (`link_unit/3`).
+    (`"pecron:id"` or `"ecoflow:sn"`), or of a home hub (`"hub:id"`), for a
+    person with no Home Assistant (`link_unit/3`).
     A unit has one item at most.
   - `open`: the pairs of rooms of the house that are open to each other:
     no wall stands between them (`set_open/3`). The two rooms are inside,
@@ -875,9 +875,10 @@ defmodule DIY.Build do
   def device_item(build, device),
     do: Enum.find_value(build.devices, fn {item, other} -> other == device && item end)
 
-  # The makers of the units (DIY.Pecron, and EcoFlow in the page). The id
-  # of a device of EcoFlow is its serial number.
-  @unit ~r/\A(pecron|ecoflow):[A-Za-z0-9_-]{1,64}(:[A-Za-z0-9_-]{1,64})?\z/
+  # The makers of the units (DIY.Pecron, EcoFlow in the page, and a home
+  # hub). The id of a device of EcoFlow is its serial number. The id of a
+  # station of a hub is the device key of the station.
+  @unit ~r/\A(pecron|ecoflow|hub):[A-Za-z0-9_-]{1,64}(:[A-Za-z0-9_-]{1,64})?\z/
 
   @doc """
   True for a unit of the cloud of a maker: the maker and the id of its

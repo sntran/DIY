@@ -1,0 +1,75 @@
+# A release of the home hub (tools/diy-hub). I start it in GitHub:
+# Actions, "diy-hub release", "Run workflow", with the version (for
+# example 0.3.0). It tests the hub, builds it for Linux on ARM64 and
+# x86-64, makes the OpenWrt package, and makes the release
+# diy-hub-v<version> with the file SHA256SUMS.
+#
+# A hub updates itself once in a day, and when I ask (the page of the hub,
+# or "Update the hub" in DIY). It then takes the newest release with a higher version
+# than its own, and checks the SHA-256 of the program with SHA256SUMS
+# (tools/diy-hub/update.go).
+name: diy-hub release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The version of the release, x.y.z (higher than the last one)"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: diy-hub-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tools/diy-hub/go.mod
+          cache: false
+
+      - name: The version
+        run: |
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "The version must be x.y.z, for example 0.3.0." >&2
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/diy-hub-v$VERSION" >/dev/null; then
+            echo "The release diy-hub-v$VERSION is there already." >&2
+            exit 1
+          fi
+
+      - name: The tests
+        working-directory: tools/diy-hub
+        run: go test -race ./...
+
+      - name: The programs and the package
+        working-directory: tools/diy-hub
+        run: |
+          mkdir -p ../../dist
+          for arch in arm64 amd64; do
+            CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath \
+              -ldflags "-s -w -X main.version=$VERSION" -o "../../dist/diy-hub-linux-$arch" .
+          done
+          sh openwrt/build-ipk.sh "$VERSION" ../../dist/diy-hub-linux-arm64 ../../dist
+          cd ../../dist
+          sha256sum diy-hub-linux-arm64 diy-hub-linux-amd64 "diy-hub_${VERSION}_all.ipk" > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: The release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "diy-hub-v$VERSION" dist/* \
+            --target "$GITHUB_SHA" \
+            --title "diy-hub $VERSION" \
+            --notes "The home hub of DIY, version $VERSION. On a router with OpenWrt (ARM64): install diy-hub_${VERSION}_all.ipk in LuCI, System > Software, \"Upload Package\". A hub that runs already: \"Check for updates\" on its page, or \"Update the hub\" in the Settings of DIY. See tools/diy-hub/README.md."

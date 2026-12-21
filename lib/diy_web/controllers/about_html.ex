@@ -102,6 +102,9 @@ defmodule DIYWeb.AboutHTML do
               {gettext(
                 "For Pecron, each request goes through the server, which does not keep the key."
               )}
+              {gettext(
+                "A home hub sends the state of your devices through the server, sealed with a key that only the hub and your devices have. The server cannot read it and does not keep it."
+              )}
             </li>
             <li>
               {gettext(

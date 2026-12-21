@@ -14,8 +14,18 @@
   "rules": [{ "type": "Data", "globs": ["**/*.com"], "fallthrough": true }],
   // Stateful: the Durable Object Beam of worker.js. LiveView needs one VM
   // for the page and its WebSocket.
-  "durable_objects": { "bindings": [{ "name": "BEAM", "class_name": "Beam" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Beam"] }],
+  // The relay of a home hub (relay.js): one object for each home, with no
+  // VM. It keeps the last sealed state in its memory only.
+  "durable_objects": {
+    "bindings": [
+      { "name": "BEAM", "class_name": "Beam" },
+      { "name": "HUB", "class_name": "HubRelay" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Beam"] },
+    { "tag": "v2", "new_sqlite_classes": ["HubRelay"] }
+  ],
   // A new deploy makes a new snapshot of the VM.
   "version_metadata": { "binding": "BEAM_VERSION" },
   "vars": {
@@ -38,7 +48,12 @@
   // Preview has its own Durable Object Beam and its own storage. It does not
   // use the storage of production.
   "previews": {
-    "durable_objects": { "bindings": [{ "name": "BEAM", "class_name": "Beam" }] },
+    "durable_objects": {
+      "bindings": [
+        { "name": "BEAM", "class_name": "Beam" },
+        { "name": "HUB", "class_name": "HubRelay" }
+      ]
+    },
     "version_metadata": { "binding": "BEAM_VERSION" },
     // The links of the emails of a Preview go to the Preview, not to
     // https://diy.mkfifo.com (config/runtime.exs).
