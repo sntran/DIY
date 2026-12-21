@@ -69,7 +69,7 @@ func usage() {
   diy-hub setup [-config FILE] [-region na|eu]
   diy-hub serve [-config FILE]
   diy-hub read  [-config FILE]
-  diy-hub pair  [-config FILE] [-new]
+  diy-hub pair  [-config FILE] [-new] [-site URL]
   diy-hub version`)
 }
 
@@ -169,14 +169,24 @@ func runPair(args []string) error {
 	fl := flag.NewFlagSet("pair", flag.ExitOnError)
 	path := fl.String("config", defaultConfig, "the file of the config")
 	fresh := fl.Bool("new", false, "make a new code: the devices that you paired before stop seeing the hub")
+	site := fl.String("site", "", "the address of the app (for example a preview of a branch)")
 	fl.Parse(args)
-	return pair(*path, *fresh, os.Stdout)
+	return pair(*path, *fresh, *site, os.Stdout)
 }
 
-func pair(path string, fresh bool, out io.Writer) error {
+func pair(path string, fresh bool, site string, out io.Writer) error {
 	cfg, err := loadConfig(path)
 	if err != nil {
 		return err
+	}
+	if site != "" && site != cfg.Site {
+		if !strings.HasPrefix(site, "https://") {
+			return errors.New("the address of the app must start with https://")
+		}
+		cfg.Site = strings.TrimRight(site, "/")
+		if err := saveConfig(path, cfg); err != nil {
+			return err
+		}
 	}
 	if cfg.Code == "" || fresh {
 		if cfg.Code, err = NewCode(); err != nil {

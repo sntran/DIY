@@ -54,16 +54,27 @@ license): `protocol.py`, `local_transport.py` and `cloud_api.py`.
 
 ## Install on the router
 
-Connect to the router with SSH (`ssh root@192.168.8.1`, with the password
-of the admin panel). Then:
+Copy the program to the router from a computer of the home network (the
+file `diy-hub-linux-arm64`; `-O` is for the SSH server of OpenWrt). The
+password is the password of the admin panel of the router:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/sntran/DIY/feat/home-hub/tools/diy-hub/openwrt/install.sh | sh
+scp -O diy-hub-linux-arm64 root@192.168.8.1:/tmp/diy-hub
+```
+
+Then, on the router (`ssh root@192.168.8.1`):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/sntran/DIY/feat/home-hub/tools/diy-hub/openwrt/install.sh | sh -s -- /tmp/diy-hub
 diy-hub setup      # the email and the password of the Pecron account
 diy-hub read       # one read of each station: check the numbers
 /etc/init.d/diy-hub enable
 /etc/init.d/diy-hub start
 ```
+
+The script checks the SHA-256 of the program before it installs it.
+With no file, it downloads the program from the release
+`diy-hub-v0.1.0` of the repository.
 
 Then open `http://192.168.8.1:8787` on a phone of the home network. The
 firewall of the router does not let the internet open this port.
@@ -73,7 +84,9 @@ that page. Or run `diy-hub pair`, and open its link on the phone. The
 link has the pairing code after `#`, which the browser does not send to
 DIY. Keep the code private: it is the key of the hub. `diy-hub pair -new`
 makes a new code; the devices that you paired before then stop seeing
-the hub.
+the hub. `diy-hub pair -site https://…` sends the state to a different
+address of the app, for example the preview of a branch; restart the
+service after it.
 
 To see the log: `logread -e diy-hub`.
 

@@ -2,15 +2,16 @@
 # Installs diy-hub on an OpenWrt router with an ARM64 processor (for
 # example a GL.iNet Flint 2). Run it on the router, as root:
 #
-#   sh install.sh
+#   sh install.sh             # downloads the program from the release
+#   sh install.sh FILE        # uses a copy of the program on the router
 #
-# It downloads the program, checks it, and installs the service. Then run
-# "diy-hub setup" one time, and start the service.
+# It checks the program, and installs the service. Then run "diy-hub
+# setup" one time, and start the service.
 set -eu
 
 VERSION="0.1.0"
 URL="https://github.com/sntran/DIY/releases/download/diy-hub-v${VERSION}/diy-hub-linux-arm64"
-SHA256="92044ae5db8d6e69f04aa2488648c62dbc3f659b4fe3b6c76bf3093c0c13e9fb"
+SHA256="47e542ca3aa94422ccc962ae3578d24e88c79851ba156cff8baa5b06a71945a2"
 
 case "$(uname -m)" in
 	aarch64) ;;
@@ -18,7 +19,9 @@ case "$(uname -m)" in
 esac
 
 tmp="/tmp/diy-hub.new"
-if command -v curl >/dev/null 2>&1; then
+if [ -n "${1:-}" ]; then
+	cp "$1" "$tmp"
+elif command -v curl >/dev/null 2>&1; then
 	curl -fsSL -o "$tmp" "$URL"
 else
 	wget -q -O "$tmp" "$URL"

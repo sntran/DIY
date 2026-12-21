@@ -134,7 +134,7 @@ func TestPair(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "c.json")
 	os.WriteFile(path, []byte(`{"devices":[{"name":"x","device_key":"k","auth_key":"a"}]}`), 0o600)
 	var out bytes.Buffer
-	if err := pair(path, false, &out); err != nil {
+	if err := pair(path, false, "", &out); err != nil {
 		t.Fatal(err)
 	}
 	cfg, _ := loadConfig(path)
@@ -142,15 +142,26 @@ func TestPair(t *testing.T) {
 		t.Fatalf("%s", out.String())
 	}
 	first := cfg.Code
-	pair(path, false, &out)
+	pair(path, false, "", &out)
 	if cfg, _ = loadConfig(path); cfg.Code != first {
 		t.Fatal("the code changed with no -new")
 	}
-	pair(path, true, &out)
+	pair(path, true, "", &out)
 	if cfg, _ = loadConfig(path); cfg.Code == first {
 		t.Fatal("-new kept the code")
 	}
-	if err := pair(filepath.Join(t.TempDir(), "none.json"), false, &out); err == nil {
+	// A different app, for example the preview of a branch.
+	if err := pair(path, false, "http://x.test", &out); err == nil {
+		t.Fatal("an http address gave no error")
+	}
+	out.Reset()
+	if err := pair(path, false, "https://feat-x-diy.example.dev/", &out); err != nil {
+		t.Fatal(err)
+	}
+	if cfg, _ = loadConfig(path); cfg.Site != "https://feat-x-diy.example.dev" || !strings.Contains(out.String(), "https://feat-x-diy.example.dev/settings#hub=") {
+		t.Fatalf("site %q: %s", cfg.Site, out.String())
+	}
+	if err := pair(filepath.Join(t.TempDir(), "none.json"), false, "", &out); err == nil {
 		t.Fatal("no config gave no error")
 	}
 
