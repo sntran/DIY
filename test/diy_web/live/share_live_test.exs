@@ -132,6 +132,33 @@ defmodule DIYWeb.ShareLiveTest do
       assert has_element?(view, "#share-sheet li", "ZIP code 75070")
     end
 
+    test "the box of the rooms gives a link with only the outside", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/?sheet=share")
+      restore(view, house())
+      settle(view)
+
+      assert has_element?(view, "#share-inside input[type=checkbox][checked]")
+      refute has_element?(view, "#share-outside-note")
+
+      "http://www.example.com/s/" <> data =
+        view |> element("#share-link") |> render() |> attr("value")
+
+      assert {:ok, _build, %{inside: true}} = Share.decode(data)
+
+      view |> form("#share-inside", %{"inside" => "false"}) |> render_change()
+      assert has_element?(view, "#share-outside-note", "Start from this house")
+
+      "http://www.example.com/s/" <> data =
+        view |> element("#share-link") |> render() |> attr("value")
+
+      assert {:ok, shared, %{inside: false}} = Share.decode(data)
+      # The link still carries the rooms.
+      assert length(shared.rooms) == length(build(view).rooms)
+
+      view |> form("#share-inside", %{"inside" => "true"}) |> render_change()
+      refute has_element?(view, "#share-outside-note")
+    end
+
     test "a house that is too large for a link has no link", %{conn: conn} do
       build = house()
       kitchen = Enum.find(build.rooms, &(&1.name == "Kitchen")).id
@@ -320,6 +347,38 @@ defmodule DIYWeb.ShareLiveTest do
       assert html =~ ~s(<meta name="description" content="Small Steps Home cho thấy)
     end
 
+    test "the page shows the rooms of each floor, and changes nothing", %{conn: conn} do
+      {:ok, view, html} = live(conn, ~p"/s/#{link_data()}")
+      # The server gives the scene before the build of the device loads.
+      assert html =~ ~s(id="shared-scene")
+      assert has_element?(view, "#shared-inside h2", "Inside")
+      assert has_element?(view, "#shared-scene[data-readonly][phx-hook=Scene]")
+      assert has_element?(view, "#shared-scene [data-picked][role=status]")
+      assert has_element?(view, "#shared-scene button[data-level=ground]", "Floor 1")
+      assert has_element?(view, "#shared-scene button[data-level=f2]", "Floor 2")
+
+      facts = view |> element("#shared-scene") |> render() |> attr("data-scene") |> decode_attr()
+      assert facts["kind"] == "house"
+      assert Enum.any?(facts["rooms"], &(&1["name"] == "Kitchen"))
+      assert Enum.any?(facts["items"], &(&1["id"] != nil))
+
+      # The scene does not hold the device: the house of the device stays.
+      restore(view, house())
+      assert has_element?(view, "#shared-scene")
+      assert build(view).house == house().house
+    end
+
+    test "a link with only the outside has no scene; an older link has it", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/s/#{link_data()}")
+      assert has_element?(view, "#shared-scene")
+
+      outside = encode!(house(2400), %{summary() | inside: false})
+      {:ok, view, html} = live(build_conn(), ~p"/s/#{outside}")
+      refute html =~ "shared-scene"
+      refute has_element?(view, "#shared-inside")
+      assert has_element?(view, "#adopt")
+    end
+
     test "a page with no link has no tags of a preview", %{conn: conn} do
       refute conn |> get(~p"/") |> html_response(200) =~ "og:title"
     end
@@ -347,7 +406,7 @@ defmodule DIYWeb.ShareLiveTest do
       view |> element("#adopt") |> render_click()
       assert has_element?(view, "#adopt-confirm", "takes the place of your house")
       assert has_element?(view, ~s(#adopt-confirm a[href="/settings"]))
-      assert build(view).house.size == 1800
+      assert build(view).house == house().house
 
       view |> element("#adopt-cancel") |> render_click()
       refute has_element?(view, "#adopt-confirm")
@@ -430,4 +489,16 @@ defmodule DIYWeb.ShareLiveTest do
     [_, value] = Regex.run(~r/#{name}="([^"]*)"/, html)
     value
   end
+
+  # The JSON of an attribute of the HTML.
+  defp decode_attr(text), do: text |> html_unescape() |> Jason.decode!()
+
+  defp html_unescape(text),
+    do:
+      text
+      |> String.replace("&quot;", "\"")
+      |> String.replace("&#39;", "'")
+      |> String.replace("&lt;", "<")
+      |> String.replace("&gt;", ">")
+      |> String.replace("&amp;", "&")
 end

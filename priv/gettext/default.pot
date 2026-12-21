@@ -414,7 +414,7 @@ msgstr ""
 msgid "none"
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:318
+#: lib/diy_web/live/home_live.ex:327
 #, elixir-autogen, elixir-format
 msgid "The app does not know this ZIP code. Give 5 digits, for example 75070."
 msgstr ""
@@ -450,42 +450,42 @@ msgstr ""
 msgid "A different tab changed this build. This page shows that build now."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1418
+#: lib/diy_web/live/home_live.ex:1436
 #, elixir-autogen, elixir-format
 msgid "A room or a zone cannot go over a different one."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1416
+#: lib/diy_web/live/home_live.ex:1434
 #, elixir-autogen, elixir-format
 msgid "A wall of a room is from 2 to 200 feet long, and a room stays near the house."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1421
+#: lib/diy_web/live/home_live.ex:1439
 #, elixir-autogen, elixir-format
 msgid "A zone stays in the van."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1575
+#: lib/diy_web/live/home_live.ex:1593
 #, elixir-autogen, elixir-format
 msgid "Choose a floor of the house."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1577
+#: lib/diy_web/live/home_live.ex:1595
 #, elixir-autogen, elixir-format
 msgid "Choose a house first."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1576
+#: lib/diy_web/live/home_live.ex:1594
 #, elixir-autogen, elixir-format
 msgid "Choose a place: inside, outside or the roof."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1572
+#: lib/diy_web/live/home_live.ex:1590
 #, elixir-autogen, elixir-format
 msgid "Choose how you use the batteries."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:343
+#: lib/diy_web/live/home_live.ex:352
 #, elixir-autogen, elixir-format
 msgid "Choose one of each: the size, the age, the floors and the heat."
 msgstr ""
@@ -495,102 +495,102 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1571
+#: lib/diy_web/live/home_live.ex:1589
 #, elixir-autogen, elixir-format
 msgid "Give a part from 0 to 100%."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1567
+#: lib/diy_web/live/home_live.ex:1585
 #, elixir-autogen, elixir-format
 msgid "Give an hour from 0 to 23."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1360
+#: lib/diy_web/live/home_live.ex:1378
 #, elixir-autogen, elixir-format
 msgid "Give each number of the plan in the limits: dollars, cents or kWh."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1023
+#: lib/diy_web/live/home_live.ex:1032
 #, elixir-autogen, elixir-format
 msgid "Give numbers in the limits of each field."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1354
+#: lib/diy_web/live/home_live.ex:1372
 #, elixir-autogen, elixir-format
 msgid "Give the delivery charges of your utility: its EFL gives them."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1357
+#: lib/diy_web/live/home_live.ex:1375
 #, elixir-autogen, elixir-format
 msgid "Give the kWh of the minimum usage fee: the fee is for a month under that kWh."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:335
+#: lib/diy_web/live/home_live.ex:344
 #, elixir-autogen, elixir-format
 msgid "Give the lot in square feet, from 100 to 100,000,000, or leave it empty."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1351
+#: lib/diy_web/live/home_live.ex:1369
 #, elixir-autogen, elixir-format
 msgid "Give the plan a name."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1564
+#: lib/diy_web/live/home_live.ex:1582
 #, elixir-autogen, elixir-format
 msgid "Give the price at night in cents, from 0 to 200, or leave it empty."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:937
+#: lib/diy_web/live/home_live.ex:946
 #, elixir-autogen, elixir-format
 msgid "Give the price in cents for one kWh, for example 14.5."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1570
+#: lib/diy_web/live/home_live.ex:1588
 #, elixir-autogen, elixir-format
 msgid "Give the price in cents, from 0 to 200."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1574
+#: lib/diy_web/live/home_live.ex:1592
 #, elixir-autogen, elixir-format
 msgid "Give the room a name."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:999
+#: lib/diy_web/live/home_live.ex:1008
 #, elixir-autogen, elixir-format
 msgid "Give the total of the bill in dollars and its kWh, for example 150 and 1,100."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1019
+#: lib/diy_web/live/home_live.ex:1028
 #, elixir-autogen, elixir-format
 msgid "Remove the rooms of the top floor first."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1321
+#: lib/diy_web/live/home_live.ex:1339
 #, elixir-autogen, elixir-format
 msgid "The app cannot keep this plan. A number of the plan is not in the range that the app accepts."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1119
+#: lib/diy_web/live/home_live.ex:1128
 #, elixir-autogen, elixir-format
 msgid "The app cannot read the text of this file."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:551
+#: lib/diy_web/live/home_live.ex:560
 #, elixir-autogen, elixir-format
 msgid "The app cannot read the usage of this file."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1113
+#: lib/diy_web/live/home_live.ex:1122
 #, elixir-autogen, elixir-format
 msgid "The app cannot read this EFL: it has no average prices."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1128
+#: lib/diy_web/live/home_live.ex:1137
 #, elixir-autogen, elixir-format
 msgid "The app cannot read this file. Open the PDF of an EFL."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:978
+#: lib/diy_web/live/home_live.ex:987
 #, elixir-autogen, elixir-format
 msgid "The app now uses the price of your bill: %{price} for each kWh."
 msgstr ""
@@ -605,12 +605,12 @@ msgstr ""
 msgid "The build on this device comes from a newer version of the app. Load the page again."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1510
+#: lib/diy_web/live/home_live.ex:1528
 #, elixir-autogen, elixir-format
 msgid "The file is not a build of this app."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1569
+#: lib/diy_web/live/home_live.ex:1587
 #, elixir-autogen, elixir-format
 msgid "The night must start and end at different hours."
 msgstr ""
@@ -620,56 +620,56 @@ msgstr ""
 msgid "The page cannot read the build on this device. It starts a new build, and keeps a copy of the old one."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:574
+#: lib/diy_web/live/home_live.ex:583
 #, elixir-autogen, elixir-format
 msgid "The page has 1 month of your usage from Home Assistant."
 msgid_plural "The page has %{count} months of your usage from Home Assistant."
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/diy_web/live/home_live.ex:542
+#: lib/diy_web/live/home_live.ex:551
 #, elixir-autogen, elixir-format
 msgid "The page has 1 month of your usage. The file stayed on this device."
 msgid_plural "The page has %{count} months of your usage. The file stayed on this device."
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/diy_web/live/home_live.ex:2041
+#: lib/diy_web/live/home_live.ex:2059
 #, elixir-autogen, elixir-format
 msgid "The page reads your build from this device."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1507
+#: lib/diy_web/live/home_live.ex:1525
 #, elixir-autogen, elixir-format
 msgid "The page shows the build of the file now."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1048
+#: lib/diy_web/live/home_live.ex:1057
 #, elixir-autogen, elixir-format
 msgid "The planned items are part of your house now."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:674
+#: lib/diy_web/live/home_live.ex:683
 #, elixir-autogen, elixir-format
 msgid "The power station is at home now."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1310
+#: lib/diy_web/live/home_live.ex:1328
 #, elixir-autogen, elixir-format
 msgid "The worksheet has %{plan} now."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1314
+#: lib/diy_web/live/home_live.ex:1332
 #, elixir-autogen, elixir-format
 msgid "The worksheet has 10 plans. Remove a plan first."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:987
+#: lib/diy_web/live/home_live.ex:996
 #, elixir-autogen, elixir-format
 msgid "These numbers give %{price} for each kWh. Check the total and the kWh of the bill."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:2026
+#: lib/diy_web/live/home_live.ex:2044
 #, elixir-autogen, elixir-format
 msgid "This app needs JavaScript. Turn on JavaScript in the browser."
 msgstr ""
@@ -679,27 +679,27 @@ msgstr ""
 msgid "This device did not save the build: %{error}"
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1419
+#: lib/diy_web/live/home_live.ex:1437
 #, elixir-autogen, elixir-format
 msgid "This item cannot go in that room."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1428
+#: lib/diy_web/live/home_live.ex:1446
 #, elixir-autogen, elixir-format
 msgid "This item or this room is not on the plan now."
 msgstr ""
 
-#: lib/diy_web/components/share.ex:65
+#: lib/diy_web/components/share.ex:68
 #, elixir-autogen, elixir-format
 msgid "%{cost} a year"
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:245
+#: lib/diy_web/live/home_live.ex:254
 #, elixir-autogen, elixir-format
 msgid "%{cost} for the electricity of a year. Small Steps Home shows where the electricity of a house goes."
 msgstr ""
 
-#: lib/diy_web/components/share.ex:64
+#: lib/diy_web/components/share.ex:67
 #: lib/diy_web/picture.ex:277
 #, elixir-autogen, elixir-format
 msgid "%{kwh} a year"
@@ -730,27 +730,27 @@ msgstr ""
 msgid "A house of %{size} sq ft: %{kwh} kWh a year"
 msgstr ""
 
-#: lib/diy_web/components/share.ex:197
+#: lib/diy_web/components/share.ex:220
 #, elixir-autogen, elixir-format
 msgid "A shared house"
 msgstr ""
 
-#: lib/diy_web/components/share.ex:339
+#: lib/diy_web/components/share.ex:377
 #, elixir-autogen, elixir-format
 msgid "April"
 msgstr ""
 
-#: lib/diy_web/components/share.ex:343
+#: lib/diy_web/components/share.ex:381
 #, elixir-autogen, elixir-format
 msgid "August"
 msgstr ""
 
-#: lib/diy_web/components/share.ex:128
+#: lib/diy_web/components/share.ex:149
 #, elixir-autogen, elixir-format
 msgid "Copy the link from the box."
 msgstr ""
 
-#: lib/diy_web/components/share.ex:216
+#: lib/diy_web/components/share.ex:239
 #, elixir-autogen, elixir-format
 msgid "Cost in a year"
 msgstr ""
@@ -760,12 +760,12 @@ msgstr ""
 msgid "D"
 msgstr ""
 
-#: lib/diy_web/components/share.ex:347
+#: lib/diy_web/components/share.ex:385
 #, elixir-autogen, elixir-format
 msgid "December"
 msgstr ""
 
-#: lib/diy_web/components/share.ex:210
+#: lib/diy_web/components/share.ex:233
 #, elixir-autogen, elixir-format
 msgid "Electricity in a year"
 msgstr ""
@@ -775,14 +775,14 @@ msgstr ""
 msgid "F"
 msgstr ""
 
-#: lib/diy_web/components/share.ex:337
+#: lib/diy_web/components/share.ex:375
 #, elixir-autogen, elixir-format
 msgid "February"
 msgstr ""
 
-#: lib/diy_web/components/share.ex:274
-#: lib/diy_web/components/share.ex:282
-#: lib/diy_web/components/share.ex:292
+#: lib/diy_web/components/share.ex:312
+#: lib/diy_web/components/share.ex:320
+#: lib/diy_web/components/share.ex:330
 #, elixir-autogen, elixir-format
 msgid "Go to Small Steps Home"
 msgstr ""
@@ -792,27 +792,27 @@ msgstr ""
 msgid "J"
 msgstr ""
 
-#: lib/diy_web/components/share.ex:336
+#: lib/diy_web/components/share.ex:374
 #, elixir-autogen, elixir-format
 msgid "January"
 msgstr ""
 
-#: lib/diy_web/components/share.ex:342
+#: lib/diy_web/components/share.ex:380
 #, elixir-autogen, elixir-format
 msgid "July"
 msgstr ""
 
-#: lib/diy_web/components/share.ex:341
+#: lib/diy_web/components/share.ex:379
 #, elixir-autogen, elixir-format
 msgid "June"
 msgstr ""
 
-#: lib/diy_web/components/share.ex:237
+#: lib/diy_web/components/share.ex:275
 #, elixir-autogen, elixir-format
 msgid "Keep a file of your house first."
 msgstr ""
 
-#: lib/diy_web/components/share.ex:251
+#: lib/diy_web/components/share.ex:289
 #, elixir-autogen, elixir-format
 msgid "Keep my house"
 msgstr ""
@@ -822,12 +822,12 @@ msgstr ""
 msgid "M"
 msgstr ""
 
-#: lib/diy_web/components/share.ex:338
+#: lib/diy_web/components/share.ex:376
 #, elixir-autogen, elixir-format
 msgid "March"
 msgstr ""
 
-#: lib/diy_web/components/share.ex:340
+#: lib/diy_web/components/share.ex:378
 #, elixir-autogen, elixir-format
 msgid "May"
 msgstr ""
@@ -837,12 +837,12 @@ msgstr ""
 msgid "N"
 msgstr ""
 
-#: lib/diy_web/components/share.ex:70
+#: lib/diy_web/components/share.ex:73
 #, elixir-autogen, elixir-format
 msgid "Not in the link: your links to Home Assistant and to the makers of your stations."
 msgstr ""
 
-#: lib/diy_web/components/share.ex:346
+#: lib/diy_web/components/share.ex:384
 #, elixir-autogen, elixir-format
 msgid "November"
 msgstr ""
@@ -852,12 +852,12 @@ msgstr ""
 msgid "O"
 msgstr ""
 
-#: lib/diy_web/components/share.ex:345
+#: lib/diy_web/components/share.ex:383
 #, elixir-autogen, elixir-format
 msgid "October"
 msgstr ""
 
-#: lib/diy_web/components/share.ex:85
+#: lib/diy_web/components/share.ex:88
 #, elixir-autogen, elixir-format
 msgid "Put the ZIP code in the link. The weather and the plans need it."
 msgstr ""
@@ -867,86 +867,86 @@ msgstr ""
 msgid "S"
 msgstr ""
 
-#: lib/diy_web/components/share.ex:344
+#: lib/diy_web/components/share.ex:382
 #, elixir-autogen, elixir-format
 msgid "September"
 msgstr ""
 
-#: lib/diy_web/components/share.ex:132
+#: lib/diy_web/components/share.ex:153
 #, elixir-autogen, elixir-format
 msgid "Share"
 msgstr ""
 
 #: lib/diy_web/components/front.ex:73
-#: lib/diy_web/components/share.ex:43
+#: lib/diy_web/components/share.ex:46
 #, elixir-autogen, elixir-format
 msgid "Share this house"
 msgstr ""
 
-#: lib/diy_web/components/share.ex:224
+#: lib/diy_web/components/share.ex:262
 #, elixir-autogen, elixir-format
 msgid "Small Steps Home shows where the electricity of a house goes, and what a change can save. Start from this house, and then change it to your house."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:241
+#: lib/diy_web/live/home_live.ex:250
 #, elixir-autogen, elixir-format
 msgid "Small Steps Home shows where the electricity of a house goes."
 msgstr ""
 
-#: lib/diy_web/components/share.ex:248
-#: lib/diy_web/components/share.ex:263
+#: lib/diy_web/components/share.ex:286
+#: lib/diy_web/components/share.ex:301
 #, elixir-autogen, elixir-format
 msgid "Start from this house"
 msgstr ""
 
-#: lib/diy_web/components/share.ex:62
+#: lib/diy_web/components/share.ex:65
 #, elixir-autogen, elixir-format
 msgid "The house, its rooms and its items."
 msgstr ""
 
-#: lib/diy_web/components/share.ex:320
+#: lib/diy_web/components/share.ex:358
 #, elixir-autogen, elixir-format
 msgid "The kWh of each month"
 msgstr ""
 
-#: lib/diy_web/components/share.ex:90
+#: lib/diy_web/components/share.ex:111
 #, elixir-autogen, elixir-format
 msgid "The link"
 msgstr ""
 
-#: lib/diy_web/components/share.ex:127
+#: lib/diy_web/components/share.ex:148
 #, elixir-autogen, elixir-format
 msgid "The link is in the clipboard."
 msgstr ""
 
-#: lib/diy_web/components/share.ex:287
+#: lib/diy_web/components/share.ex:325
 #, elixir-autogen, elixir-format
 msgid "The link is not complete, or it is from a different version of the app. Ask for the link again."
 msgstr ""
 
-#: lib/diy_web/components/share.ex:45
+#: lib/diy_web/components/share.ex:48
 #, elixir-autogen, elixir-format
 msgid "The link shows your house and its numbers to a different person. The link carries the house: the app keeps no copy of it."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1256
+#: lib/diy_web/live/home_live.ex:1274
 #, elixir-autogen, elixir-format
 msgid "This house is your house now. Change it to your own house."
 msgstr ""
 
-#: lib/diy_web/components/share.ex:235
+#: lib/diy_web/components/share.ex:273
 #, elixir-autogen, elixir-format
 msgid "This house takes the place of your house on this device."
 msgstr ""
 
-#: lib/diy_web/components/share.ex:267
-#: lib/diy_web/components/share.ex:277
-#: lib/diy_web/components/share.ex:285
+#: lib/diy_web/components/share.ex:305
+#: lib/diy_web/components/share.ex:315
+#: lib/diy_web/components/share.ex:323
 #, elixir-autogen, elixir-format
 msgid "This link has no house"
 msgstr ""
 
-#: lib/diy_web/components/share.ex:68
+#: lib/diy_web/components/share.ex:71
 #, elixir-autogen, elixir-format
 msgid "ZIP code %{zip}"
 msgstr ""
@@ -985,12 +985,12 @@ msgctxt "May"
 msgid "M"
 msgstr ""
 
-#: lib/diy_web/components/share.ex:67
+#: lib/diy_web/components/share.ex:70
 #, elixir-autogen, elixir-format
 msgid "The months of your meter."
 msgstr ""
 
-#: lib/diy_web/components/share.ex:173
+#: lib/diy_web/components/share.ex:194
 #, elixir-autogen, elixir-format
 msgid "This house is too large for a link. A link can have 150 items and 50 rooms at most."
 msgstr ""
@@ -1065,67 +1065,67 @@ msgstr ""
 msgid "%{kwh} · %{cost} a year"
 msgstr ""
 
-#: lib/diy_web/components/share.ex:109
+#: lib/diy_web/components/share.ex:130
 #, elixir-autogen, elixir-format
 msgid "A short link keeps a copy of the house on the server for one year after its last visit. The copy is locked with a key that only the link has."
 msgstr ""
 
-#: lib/diy_web/components/share.ex:106
+#: lib/diy_web/components/share.ex:127
 #, elixir-autogen, elixir-format
 msgid "Make a short link"
 msgstr ""
 
-#: lib/diy_web/components/share.ex:119
+#: lib/diy_web/components/share.ex:140
 #, elixir-autogen, elixir-format
 msgid "The app cannot make a short link now. Share the long link."
 msgstr ""
 
-#: lib/diy_web/components/share.ex:269
+#: lib/diy_web/components/share.ex:307
 #, elixir-autogen, elixir-format
 msgid "This short link ended, or it is not complete. A short link ends one year after its last visit. Ask for the link again."
 msgstr ""
 
-#: lib/diy_web/components/share.ex:114
+#: lib/diy_web/components/share.ex:135
 #, elixir-autogen, elixir-format
 msgid "This short link keeps a copy of the house on the server. The copy is locked with a key that only the link has. The link ends one year after its last visit."
 msgstr ""
 
-#: lib/diy_web/components/share.ex:50
+#: lib/diy_web/components/share.ex:53
 #, elixir-autogen, elixir-format
 msgid "The link shows your house and its numbers to a different person."
 msgstr ""
 
-#: lib/diy_web/components/share.ex:279
+#: lib/diy_web/components/share.ex:317
 #, elixir-autogen, elixir-format
 msgid "The app cannot open short links now. Try again later."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1340
+#: lib/diy_web/live/home_live.ex:1358
 #, elixir-autogen, elixir-format
 msgid "The worksheet has 10 plans. Some plans of the link are not in it. Remove a plan first."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1336
+#: lib/diy_web/live/home_live.ex:1354
 #, elixir-autogen, elixir-format
 msgid "The worksheet has the plans of the link now."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1335
+#: lib/diy_web/live/home_live.ex:1353
 #, elixir-autogen, elixir-format
 msgid "The worksheet has these plans already."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1277
+#: lib/diy_web/live/home_live.ex:1295
 #, elixir-autogen, elixir-format
 msgid "These plans are for Texas, in an area with retail choice. The house on this device is not in such an area."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1424
+#: lib/diy_web/live/home_live.ex:1442
 #, elixir-autogen, elixir-format
 msgid "The cab, the engine bay and the roof of the van stay where they are."
 msgstr ""
 
-#: lib/diy_web/live/home_live.ex:1420
+#: lib/diy_web/live/home_live.ex:1438
 #, elixir-autogen, elixir-format
 msgid "An item cannot stand in front of a door."
 msgstr ""
@@ -1356,7 +1356,7 @@ msgstr ""
 msgid "Open this link to use this email address for your account of Small Steps Home:"
 msgstr ""
 
-#: lib/diy_web/components/share.ex:144
+#: lib/diy_web/components/share.ex:165
 #, elixir-autogen, elixir-format
 msgid "Save to my account"
 msgstr ""
@@ -1411,7 +1411,7 @@ msgstr ""
 msgid "Stay signed in on this device for 14 days"
 msgstr ""
 
-#: lib/diy_web/components/share.ex:164
+#: lib/diy_web/components/share.ex:185
 #, elixir-autogen, elixir-format
 msgid "The app cannot save the house now. Try again later."
 msgstr ""
@@ -1427,7 +1427,7 @@ msgstr ""
 msgid "The app sent too many emails today. Try again tomorrow."
 msgstr ""
 
-#: lib/diy_web/components/share.ex:147
+#: lib/diy_web/components/share.ex:168
 #, elixir-autogen, elixir-format
 msgid "The house is in your account."
 msgstr ""
@@ -1476,7 +1476,7 @@ msgid "You have no saved houses. To save a house, open the page House, click Sha
 msgstr ""
 
 #: lib/diy_web/components/layouts.ex:49
-#: lib/diy_web/components/share.ex:148
+#: lib/diy_web/components/share.ex:169
 #: lib/diy_web/live/user_live/settings.ex:23
 #, elixir-autogen, elixir-format
 msgid "Your account"
@@ -1487,7 +1487,7 @@ msgstr ""
 msgid "Your account and its saved houses are deleted."
 msgstr ""
 
-#: lib/diy_web/components/share.ex:156
+#: lib/diy_web/components/share.ex:177
 #, elixir-autogen, elixir-format
 msgid "Your account has 20 saved houses. Delete one, then try again."
 msgstr ""
@@ -1517,12 +1517,12 @@ msgstr ""
 msgid "You need no account. Without an account, the app asks for no name, no email, no password and no street address."
 msgstr ""
 
-#: lib/diy_web/components/share.ex:167
+#: lib/diy_web/components/share.ex:188
 #, elixir-autogen, elixir-format
 msgid "Sign in to save this house."
 msgstr ""
 
-#: lib/diy_web/components/share.ex:168
+#: lib/diy_web/components/share.ex:189
 #, elixir-autogen, elixir-format
 msgid "Then you need no link to open it again."
 msgstr ""
@@ -1626,4 +1626,24 @@ msgstr ""
 #: lib/diy_web/components/start.ex:343
 #, elixir-autogen, elixir-format
 msgid "You can add a fireplace to its room later."
+msgstr ""
+
+#: lib/diy_web/components/share.ex:246
+#, elixir-autogen, elixir-format
+msgid "Inside"
+msgstr ""
+
+#: lib/diy_web/components/share.ex:101
+#, elixir-autogen, elixir-format
+msgid "Show the rooms of each floor on the page of the link."
+msgstr ""
+
+#: lib/diy_web/components/share.ex:248
+#, elixir-autogen, elixir-format
+msgid "Tap a room or an item to see its name. Nothing changes."
+msgstr ""
+
+#: lib/diy_web/components/share.ex:104
+#, elixir-autogen, elixir-format
+msgid "The page then shows only the outside. The link still carries the rooms: a person sees them after Start from this house."
 msgstr ""

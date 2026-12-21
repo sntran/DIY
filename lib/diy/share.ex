@@ -7,7 +7,9 @@ defmodule DIY.Share do
 
   The JSON has the stripped build (`strip/2`) and its summary
   (`summary/5`). The picture and the title of the preview are in the
-  language of the summary.
+  language of the summary. The summary also tells if the page of the
+  link shows the rooms (`inside`). A link of an older version shows
+  them.
 
   The server keeps no copy of a shared house: it reads it only to answer
   the request of its link.
@@ -59,7 +61,8 @@ defmodule DIY.Share do
           cost: non_neg_integer() | nil,
           locale: String.t(),
           sky: %{time: String.t(), weather: String.t()},
-          items: [%{id: String.t(), kwh: non_neg_integer(), cost: non_neg_integer() | nil}]
+          items: [%{id: String.t(), kwh: non_neg_integer(), cost: non_neg_integer() | nil}],
+          inside: boolean()
         }
 
   # The sky of a link with no sky: a link of an older version.
@@ -103,7 +106,9 @@ defmodule DIY.Share do
     picture. Each item is `{id, kwh, cost}`. The cost is the cost of the
     year in dollars, or `nil`.
     The summary keeps the 6 items with the most kWh, and no item with
-    less than 1 kWh.
+    less than 1 kWh;
+  - `inside`: true, so the page of the link shows the rooms. Set it to
+    false for a page that shows only the outside.
 
   The numbers are rounded, and they stay in the range that a link
   accepts.
@@ -124,7 +129,8 @@ defmodule DIY.Share do
           do: %{id: id, kwh: kwh, cost: cost && amount(cost)}
         )
         |> Enum.sort_by(&(-&1.kwh))
-        |> Enum.take(@max_labels)
+        |> Enum.take(@max_labels),
+      inside: true
     }
   end
 
@@ -156,14 +162,16 @@ defmodule DIY.Share do
     json =
       Jason.encode!(%{
         "b" => map,
-        "s" => %{
-          "m" => summary.months,
-          "c" => summary.cost,
-          "l" => summary.locale,
-          "t" => summary.sky.time,
-          "w" => summary.sky.weather,
-          "i" => Enum.map(summary.items, &[&1.id, &1.kwh, &1.cost])
-        }
+        "s" =>
+          %{
+            "m" => summary.months,
+            "c" => summary.cost,
+            "l" => summary.locale,
+            "t" => summary.sky.time,
+            "w" => summary.sky.weather,
+            "i" => Enum.map(summary.items, &[&1.id, &1.kwh, &1.cost])
+          }
+          |> outside(summary)
       })
 
     data = DIY.Pack.encode(json)
@@ -172,6 +180,11 @@ defmodule DIY.Share do
       do: {:ok, @version <> data},
       else: {:error, :too_large}
   end
+
+  # A link that shows only the outside has "o". A link that shows the
+  # rooms has no "o": so its DATA is the DATA of an older link.
+  defp outside(s, %{inside: false}), do: Map.put(s, "o", true)
+  defp outside(s, _summary), do: s
 
   # The count of the items and of the rooms of the JSON of a build.
   defp small?(map) do
@@ -223,15 +236,26 @@ defmodule DIY.Share do
   end
 
   defp read_summary(%{"m" => months, "c" => cost, "l" => locale} = s) when length(months) == 12 do
-    # A link of an older version has no sky (a day with sun) and no items.
+    # A link of an older version has no sky (a day with sun), no items,
+    # and no "o": its page shows the rooms.
     sky = %{time: Map.get(s, "t", "day"), weather: Map.get(s, "w", "sun")}
     items = Map.get(s, "i", [])
+    outside = Map.get(s, "o")
 
     if Enum.all?(months, &(is_integer(&1) and &1 in 0..@max_kwh)) and cost?(cost) and
          locale in @locales and sky?(sky) and is_list(items) and
-         length(items) <= @max_labels and Enum.all?(items, &item?/1) do
+         length(items) <= @max_labels and Enum.all?(items, &item?/1) and outside in [nil, true] do
       items = for [id, kwh, cost] <- items, do: %{id: id, kwh: kwh, cost: cost}
-      {:ok, %{months: months, cost: cost, locale: locale, sky: sky, items: items}}
+
+      {:ok,
+       %{
+         months: months,
+         cost: cost,
+         locale: locale,
+         sky: sky,
+         items: items,
+         inside: outside == nil
+       }}
     else
       {:error, :summary}
     end

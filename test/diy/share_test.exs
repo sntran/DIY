@@ -167,7 +167,8 @@ defmodule DIY.ShareTest do
                cost: nil,
                locale: "en",
                sky: %{time: "day", weather: "sun"},
-               items: []
+               items: [],
+               inside: true
              }
 
       assert Share.summary(List.duplicate(1, 12), -5, "es").cost == 0
@@ -260,6 +261,28 @@ defmodule DIY.ShareTest do
             List.duplicate(["i1", 5, 1], 7)
           ] do
         assert Share.decode(data(json(house(), Map.put(@s, "i", bad)))) == {:error, :summary},
+               inspect(bad)
+      end
+    end
+
+    test "a link tells if its page shows the rooms; a link of an older version shows them" do
+      s = summary()
+      assert s.inside
+      inside = encode!(house(), s)
+      outside = encode!(house(), %{s | inside: false})
+      assert {:ok, _build, %{inside: true}} = Share.decode(inside)
+      assert {:ok, _build, %{inside: false}} = Share.decode(outside)
+      assert inside != outside
+
+      # A link with the rooms has the DATA of an older link: its saved
+      # houses and its short links stay the same.
+      assert {:ok, _build, %{inside: true}} = Share.decode(data(json(house(), @s)))
+
+      refute house() |> encode!(s) |> String.slice(1..-1//1) |> DIY.Pack.decode(32_768) |> elem(1) =~
+               ~s("o")
+
+      for bad <- [false, 1, "o"] do
+        assert Share.decode(data(json(house(), Map.put(@s, "o", bad)))) == {:error, :summary},
                inspect(bad)
       end
     end

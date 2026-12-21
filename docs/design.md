@@ -2761,7 +2761,12 @@ The link also has a summary:
   The cost is at the price of the hours when the item runs
   (`DIY.Power.item_cost/4`, "The cost of an item"). An item with less
   than 1 kWh has no label. A link of an older version has no items: its
-  picture has no labels.
+  picture has no labels;
+- if the page of the link shows the rooms ("The page of a link"). A link
+  that shows only the outside has `"o": true`. A link that shows the
+  rooms has no `"o"`, so its `DATA` is the same as the `DATA` of an older
+  link. Thus an older link, its short link and a saved house of an
+  account show the rooms.
 
 The LiveView of the person who shares makes the summary from the
 numbers of the bill on the page House. Thus the server needs no weather
@@ -2903,6 +2908,14 @@ The page House has the button **Share this house**. It opens a sheet:
 
 - The facts that the link shows: the house, the numbers of the year, and
   the ZIP code. A box removes the ZIP code from the link.
+- The box **Show the rooms of each floor on the page of the link**. It is
+  on at first. With the box off, the page of the link shows only the
+  outside. The sheet then tells that the link still carries the rooms:
+  **Start from this house** gives them, and the picture of the preview
+  shows the house cut open. So the box changes only what the page shows.
+  It is not a lock.
+- **Save to my account** always keeps the `DATA` with the rooms, also
+  when the box is off: a person opens a saved house to look at it.
 - The button **Share**. On a phone, it opens the share sheet of the
   phone (`navigator.share`). Else it copies the link
   (`navigator.clipboard`) and tells it.
@@ -2913,6 +2926,21 @@ A link opens the page of the shared house (`DIYWeb.HomeLive`, the action
 `:shared`). It shows the house from the outside, the numbers of the year
 and a bar for each month. It changes nothing on the device until the
 person taps **Start from this house**.
+
+The page also shows the rooms (**Inside**), when the link shows them.
+Before (December 2026), a person saw the rooms only after **Start from
+this house**: it took the place of the house of the device. A page with
+only the outside is of little use, also for a saved house of an account.
+So the page has the scene of the page Rooms
+(`DIYWeb.HouseScene`, the hook Scene), with `readonly`:
+
+- The same views: from above and in 3D, a button for each floor, the
+  button Names and the grid.
+- A drag moves nothing, and the scene sends no event to the server. A tap
+  on an item, or on a room from above, chooses it on the page only. Its
+  name, and the name of the room of an item, go in a status line under
+  the scene.
+- The scene is in English, as the page Rooms.
 
 - **Start from this house** puts the shared house in the place of the
   build of the device. The import of a file does the same

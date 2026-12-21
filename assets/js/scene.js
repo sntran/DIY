@@ -27,6 +27,11 @@
 // or unavailable) are over the scene. A tap on a ghost adds its item
 // ("ha_add_device").
 //
+// A scene with data-readonly only shows (the page of a shared house): a
+// drag moves nothing, and the scene sends no event. A tap on an item, or
+// on a room from above, chooses it on the page only and writes its name
+// in data-picked. A tap on nothing takes the choice away.
+//
 // The arrow keys on an item or a room of the list (data-nudge,
 // data-nudge-room, in the element with data-plan-root) move it 6 in (24 in
 // with Shift), in the directions of the view from above.
@@ -440,6 +445,7 @@ export function sceneHook(load) {
       this.text = this.el.getAttribute("data-scene")
       this.facts = JSON.parse(this.text)
       this.level = this.facts.level
+      this.readonly = this.el.hasAttribute("data-readonly")
       this.names = this.store("get") === "on"
       this.pressNames()
       this.watch = new this.win.MutationObserver(() => this.updated())
@@ -699,6 +705,9 @@ export function sceneHook(load) {
       }
       for (const g of group.children) g.visible = levels.has(g.userData.item.level)
       controls.enabled = this.view === "3d"
+      // A scene that only shows lets a finger scroll the page from above:
+      // there is nothing to drag. In 3D, a finger turns the house.
+      this.three.renderer.domElement.style.touchAction = this.readonly && this.view === "top" ? "pan-y" : "none"
       this.size()
     },
 
@@ -846,7 +855,6 @@ export function sceneHook(load) {
     // a tap.
     listen() {
       const canvas = this.three.renderer.domElement
-      canvas.style.touchAction = "none"
       canvas.addEventListener("pointerdown", (e) => this.down(e))
       canvas.addEventListener("pointermove", (e) => this.move(e))
       canvas.addEventListener("pointerup", (e) => this.up(e))
@@ -892,7 +900,7 @@ export function sceneHook(load) {
 
     down(e) {
       const {item, floor} = this.pick(e)
-      const movers = this.view === "top" && floor ? this.movers(item, floor) : null
+      const movers = this.view === "top" && floor && !this.readonly ? this.movers(item, floor) : null
       this.drag = {sx: e.clientX, sy: e.clientY, item, floor, movers, moved: false}
       if (movers) e.target.setPointerCapture(e.pointerId)
     },
@@ -920,12 +928,28 @@ export function sceneHook(load) {
       if (drag.moved) return this.drop(drag.movers)
       if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > TAP) return
       const tapped = drag.item && drag.item.userData.item
+      if (this.readonly) return this.choose(tapped, drag.floor)
       if (tapped && tapped.ghost) return this.pushEvent("ha_add_device", {id: tapped.ghost})
       if (tapped) return this.pushEvent("open_item", {id: tapped.id})
       if (this.view === "top" && drag.floor) {
         const room = roomAt(this.facts, fromScene(this.facts.frame, drag.floor.x, drag.floor.z), this.level)
         if (room) this.pushEvent("select_room", {id: room})
       }
+    },
+
+    // A tap on a scene that only shows: the item, else the room under the
+    // tap from above, is the choice of the page. Its name goes in
+    // data-picked.
+    choose(tapped, floor) {
+      const id = (tapped && tapped.id) || null
+      const room = !id && this.view === "top" && floor ? roomAt(this.facts, fromScene(this.facts.frame, floor.x, floor.z), this.level) : null
+      for (const [name, value] of [["data-item", id], ["data-room", room]]) {
+        if (value) this.el.setAttribute(name, value)
+        else this.el.removeAttribute(name)
+      }
+      const name = (r) => (this.facts.rooms.find((x) => x.id === r) || {}).name
+      const names = id ? [tapped.name, name(tapped.room)] : [name(room)]
+      this.el.querySelector("[data-picked]").textContent = names.filter(Boolean).join(" · ")
     },
 
     // The drop of a drag: the item at its new place, or the room moved.

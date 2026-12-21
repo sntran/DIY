@@ -115,6 +115,8 @@ defmodule DIYWeb.HomeLive do
      |> assign(:sheet, nil)
      |> assign(:status, nil)
      |> assign(shared: nil, meta: nil, adopt: nil, share: nil, share_zip: true, origin: "")
+     # The page of the link shows the rooms: the box Show the rooms.
+     |> assign(:share_inside, true)
      |> assign(:plan_link, nil)
      # The short links that this page made: the id of each DATA (DIY.Links).
      # The key of the address counts the links of the person in a day.
@@ -186,7 +188,14 @@ defmodule DIYWeb.HomeLive do
         |> assign(:adopt, nil)
         |> assign(
           :shared,
-          {:ok, %{build: build, summary: summary, title: title, view: Outside.view(build)}}
+          {:ok,
+           %{
+             build: build,
+             summary: summary,
+             title: title,
+             view: Outside.view(build),
+             scene: if(summary.inside, do: HouseScene.scene(Build.house_view(build), []))
+           }}
         )
         |> assign(:meta, %{
           title: title,
@@ -1189,6 +1198,10 @@ defmodule DIYWeb.HomeLive do
   def handle_event("share_zip", %{"zip" => zip}, socket),
     do: {:noreply, socket |> assign(:share_zip, zip == "true") |> share()}
 
+  # The box Show the rooms in the sheet of the share.
+  def handle_event("share_inside", %{"inside" => inside}, socket),
+    do: {:noreply, socket |> assign(:share_inside, inside == "true") |> share()}
+
   # A short link of the link of the sheet (DIY.Links). A page makes 20 at
   # most: each one keeps a house on the server for one year. The address
   # of the person also has a limit for each day (DIY.Links.allow/2).
@@ -1216,12 +1229,17 @@ defmodule DIYWeb.HomeLive do
   def handle_event("share_short", _params, socket), do: {:noreply, socket}
 
   # Save to my account: the DATA of the link of the sheet, with the title
-  # of the link as its name (DIY.Accounts.save_house/2).
+  # of the link as its name (DIY.Accounts.save_house/2). A saved house
+  # always shows its rooms, also when the link shows only the outside.
   def handle_event(
         "save_house",
         _params,
-        %{assigns: %{current_scope: %DIY.Accounts.Scope{} = scope, share: %{data: data} = share}} =
-          socket
+        %{
+          assigns: %{
+            current_scope: %DIY.Accounts.Scope{} = scope,
+            share: %{save_data: data} = share
+          }
+        } = socket
       )
       when is_binary(data) do
     result =
@@ -2235,23 +2253,39 @@ defmodule DIYWeb.HomeLive do
     zip? = assigns.share_zip
     shared = if zip?, do: build, else: %{build | zip: nil}
     share = %{build: build, summary: summary, zip: zip?, title: Picture.title(shared, summary)}
+    today = Build.today(build)
 
     # A short link that this page made for the same DATA takes the place
-    # of the long link (DIY.Links).
+    # of the long link (DIY.Links). The account saves the DATA with the
+    # rooms (save_data).
     share =
-      case Share.encode(Build.today(build), summary, zip: zip?) do
+      case Share.encode(today, %{summary | inside: assigns.share_inside}, zip: zip?) do
         {:ok, data} ->
           path = assigns.share_links[data] || data
 
+          {:ok, save_data} =
+            if assigns.share_inside,
+              do: {:ok, data},
+              else: Share.encode(today, summary, zip: zip?)
+
           Map.merge(share, %{
             data: data,
+            save_data: save_data,
+            inside: assigns.share_inside,
             short: Map.has_key?(assigns.share_links, data),
             url: assigns.origin <> ~p"/s/#{path}",
             picture: ~p"/s/#{data}/picture.png"
           })
 
         {:error, :too_large} ->
-          Map.merge(share, %{data: nil, short: false, url: nil, picture: nil})
+          Map.merge(share, %{
+            data: nil,
+            save_data: nil,
+            inside: assigns.share_inside,
+            short: false,
+            url: nil,
+            picture: nil
+          })
       end
 
     assign(socket, :share, share)
@@ -2260,7 +2294,7 @@ defmodule DIYWeb.HomeLive do
   defp share(socket), do: assign(socket, :share, nil)
 
   # The result of Save to my account, only for the DATA that it saved.
-  defp share_saved({data, result}, %{data: data}), do: result
+  defp share_saved({data, result}, %{save_data: data}), do: result
   defp share_saved(_saved, _share), do: nil
 
   # The items of the house of today, with their kWh and their cost of a
