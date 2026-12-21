@@ -346,9 +346,12 @@ defmodule DIYWeb.HomeLive do
   end
 
   # A choice on the form of the preset: the picture of the house changes at
-  # once (`DIYWeb.Start.preset/1`). The page keeps only the known values.
-  def handle_event("preset_pick", %{"preset" => preset}, socket) when is_map(preset) do
-    {:noreply, assign(socket, :preset_picks, DIYWeb.Start.picks(preset))}
+  # once (`DIYWeb.Start.preset/1`). The page keeps only the known values,
+  # and a fuel only when the person chose it (`DIYWeb.Start.picks/3`).
+  def handle_event("preset_pick", %{"preset" => preset} = params, socket) when is_map(preset) do
+    target = with ["preset", field] <- params["_target"], do: field, else: (_ -> nil)
+    picks = DIYWeb.Start.picks(preset, socket.assigns.preset_picks, target)
+    {:noreply, assign(socket, :preset_picks, picks)}
   end
 
   def handle_event("hint", %{"hint" => hint}, socket) do
@@ -1526,10 +1529,25 @@ defmodule DIYWeb.HomeLive do
          true <- is_integer(year) || {:error, :house},
          true <- floors in 1..3 || {:error, :house},
          true <- heat in Build.heats() || {:error, :house},
+         {:ok, water} <- fuel(preset["water"], heat),
+         {:ok, stove} <- fuel(preset["stove"], heat),
          {:ok, lot} <- lot(preset["lot"]) do
       house = %{house | lot: lot}
-      {:ok, if(preset["start"] == "scratch", do: House.scratch(house), else: House.preset(house))}
+
+      {:ok,
+       if(preset["start"] == "scratch",
+         do: House.scratch(house),
+         else: House.preset(house, %{water: water, stove: stove})
+       )}
     end
+  end
+
+  # The fuel of the water heater or of the stove on a preset form: a known
+  # fuel, or none, for the fuel of the heat.
+  defp fuel(nil, heat), do: {:ok, House.fuel(heat)}
+
+  defp fuel(fuel, _heat) do
+    if fuel in Enum.map(House.fuels(), &elem(&1, 0)), do: {:ok, fuel}, else: {:error, :house}
   end
 
   # The lot of a preset form: empty, or a number of square feet.
