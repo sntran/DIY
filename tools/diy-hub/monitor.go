@@ -3,7 +3,6 @@ package main
 import (
 	"bufio"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -17,8 +16,9 @@ type Config struct {
 	Listen   string  `json:"listen"`
 	Interval float64 `json:"interval_seconds"`
 	Leases   string  `json:"leases_file,omitempty"`
-	// The app, and the pairing code of the hub (docs/design.md, "The home
-	// hub"). With no code, the hub sends nothing out of the home.
+	// The app (empty: DefaultSite), and the pairing code of the hub
+	// (docs/design.md, "The home hub"). With no code, the hub sends
+	// nothing out of the home.
 	Site    string         `json:"site,omitempty"`
 	Code    string         `json:"pairing_code,omitempty"`
 	Devices []DeviceConfig `json:"devices"`
@@ -47,31 +47,44 @@ var (
 	readTimeout = 10 * time.Second
 )
 
+// defaultConfig is a config with the default values and no station.
+func defaultConfig() *Config {
+	return &Config{Listen: ":8787", Interval: 5, Leases: "/tmp/dhcp.leases", Devices: []DeviceConfig{}}
+}
+
 func loadConfig(path string) (*Config, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
-	var c Config
-	if err := json.Unmarshal(data, &c); err != nil {
+	c := defaultConfig()
+	if err := json.Unmarshal(data, c); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
+	d := defaultConfig()
 	if c.Listen == "" {
-		c.Listen = ":8787"
+		c.Listen = d.Listen
 	}
 	if c.Interval == 0 {
-		c.Interval = 5
+		c.Interval = d.Interval
 	}
 	if c.Leases == "" {
-		c.Leases = "/tmp/dhcp.leases"
+		c.Leases = d.Leases
 	}
-	if c.Site == "" {
-		c.Site = DefaultSite
+	if c.Devices == nil {
+		c.Devices = []DeviceConfig{}
 	}
-	if len(c.Devices) == 0 {
-		return nil, errors.New("the config has no device: run the setup")
+	return c, nil
+}
+
+// site is the app: the site of the config, else the default. The config
+// keeps a site only when "diy-hub pair -site" gives one, so that a new
+// version of the program can change the default.
+func (c *Config) site() string {
+	if c.Site != "" {
+		return strings.TrimRight(c.Site, "/")
 	}
-	return &c, nil
+	return DefaultSite
 }
 
 func (c *Config) interval() time.Duration {
@@ -187,7 +200,21 @@ func (h *Hub) subscribe() chan []byte {
 
 func (h *Hub) unsubscribe(ch chan []byte) {
 	h.mu.Lock()
-	delete(h.subs, ch)
+	if h.subs[ch] {
+		delete(h.subs, ch)
+		close(ch)
+	}
+	h.mu.Unlock()
+}
+
+// end closes the streams of the pages. A page opens a new stream, to the
+// new hub of a new config.
+func (h *Hub) end() {
+	h.mu.Lock()
+	for ch := range h.subs {
+		delete(h.subs, ch)
+		close(ch)
+	}
 	h.mu.Unlock()
 }
 

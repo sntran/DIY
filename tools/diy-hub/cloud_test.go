@@ -22,8 +22,9 @@ import (
 // A fake cloud: the first domain does not know the email, the second
 // does.
 type fakeCloud struct {
-	mu    sync.Mutex
-	paths []string
+	mu        sync.Mutex
+	paths     []string
+	noDevices bool
 }
 
 func (c *fakeCloud) handler(t *testing.T) http.Handler {
@@ -63,6 +64,10 @@ func (c *fakeCloud) handler(t *testing.T) http.Handler {
 			}
 			reply(200, map[string]any{"accessToken": map[string]string{"token": "tok"}})
 		case "/v2/binding/enduserapi/userDeviceList":
+			if c.noDevices {
+				reply(200, map[string]any{"total": 0, "list": []map[string]string{}})
+				return
+			}
 			reply(200, map[string]any{"total": 3, "list": []map[string]string{
 				{"productKey": "p11vwW", "deviceKey": "5037CD3A3B91", "deviceName": "Home F5000", "productName": "F5000LFP"},
 				{"productKey": "p11wV4", "deviceKey": "AABBCCDDEE01", "productName": "E3600LFP"},
@@ -106,7 +111,7 @@ func TestSetup(t *testing.T) {
 	if len(cfg.Devices) != 2 || cfg.Listen != ":9000" || cfg.Devices[0].IP != "192.168.8.61" || cfg.Devices[0].Names.Top[1] != "battery_percentage" || cfg.Devices[1].Names != nil {
 		t.Fatalf("config: %+v", cfg)
 	}
-	if !strings.HasPrefix(cfg.Code, "dh1_") || cfg.Site != DefaultSite {
+	if !strings.HasPrefix(cfg.Code, "dh1_") || cfg.site() != DefaultSite {
 		t.Fatalf("no pairing code: %+v", cfg)
 	}
 	if info, _ := os.Stat(path); info.Mode().Perm() != 0o600 {

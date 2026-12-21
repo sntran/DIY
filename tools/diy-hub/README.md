@@ -29,13 +29,13 @@ The page of the hub shows all the fields that each station sends, under
 
 ## How it works
 
-1. `diy-hub setup` signs in to the Pecron account one time. It gets the
-   key of the local link of each station (`getAuthKey`) and the names of
-   its fields (the data model of the product). It also makes the pairing
-   code of the hub. It writes all to `/etc/diy-hub.json` (mode 0600). It
-   keeps no password and no token. It never asks for a new key of a
-   station (`regenerateAuthKey`), because a new key can stop the link of
-   the Pecron app.
+1. The setup on the page of the hub signs in to the Pecron account one
+   time. It gets the key of the local link of each station (`getAuthKey`)
+   and the names of its fields (the data model of the product). It writes
+   them to `/etc/diy-hub.json` (mode 0600), with the pairing code of the
+   hub. It keeps no password and no token. It never asks for a new key of
+   a station (`regenerateAuthKey`), because a new key can stop the link
+   of the Pecron app. `diy-hub setup` does the same in a terminal.
 2. `diy-hub serve` finds the address of each station in the DHCP leases
    of the router: the device key of a station is its MAC address. It
    opens a TCP session to port 6607, logs in with the key, and asks for
@@ -54,39 +54,45 @@ license): `protocol.py`, `local_transport.py` and `cloud_api.py`.
 
 ## Install on the router
 
-Copy the program to the router from a computer of the home network (the
-file `diy-hub-linux-arm64`; `-O` is for the SSH server of OpenWrt). The
-password is the password of the admin panel of the router:
+The package `diy-hub_<version>_all.ipk` has the program (for ARM64) and
+its service. On a GL.iNet router:
 
-```sh
-scp -O diy-hub-linux-arm64 root@192.168.8.1:/tmp/diy-hub
-```
+1. Open the admin panel (`http://192.168.8.1`), then **System >
+   Advanced Settings**, and go to LuCI. If LuCI is not installed, the
+   panel shows a button that installs it.
+2. In LuCI, open **System > Software**, tap **Upload Package…**, select
+   the file, and tap **Upload**, then **Install**.
+3. Open `http://192.168.8.1:8787` on a phone or a computer of the home
+   network. The firewall of the router does not let the internet open
+   this port.
+4. On that page, type the email and the password of the Pecron account,
+   and tap **Find my stations**.
+5. Tap **Open DIY** on each phone or computer where you want to see the
+   stations from anywhere.
 
-Then, on the router (`ssh root@192.168.8.1`):
+The package starts the service, and starts it again at each boot. The
+firmware of the router must use opkg (OpenWrt 24.10 and before, and the
+GL.iNet firmware that is not "op25"). The config stays after a firmware
+upgrade (`/etc/sysupgrade.conf`), but the package does not: install it
+again after an upgrade.
 
-```sh
-curl -fsSL https://raw.githubusercontent.com/sntran/DIY/feat/home-hub/tools/diy-hub/openwrt/install.sh | sh -s -- /tmp/diy-hub
-diy-hub setup      # the email and the password of the Pecron account
-diy-hub read       # one read of each station: check the numbers
-/etc/init.d/diy-hub enable
-/etc/init.d/diy-hub start
-```
+With SSH, `opkg install /tmp/diy-hub_<version>_all.ipk` does the same as
+step 2.
 
-The script checks the SHA-256 of the program before it installs it.
-With no file, it downloads the program from the release
-`diy-hub-v0.1.0` of the repository.
+The link of **Open DIY** has the pairing code after `#`, which the
+browser does not send to DIY. Keep the link private: it is the key of
+the hub. **Make a new link** makes a new code; the devices that you
+paired before then stop seeing the hub. **Change the Pecron account**
+does the setup again.
 
-Then open `http://192.168.8.1:8787` on a phone of the home network. The
-firewall of the router does not let the internet open this port.
+The page answers only a name of the home network (an address of the
+LAN, a name with no dot, or a name in `.lan`, `.local` or `.home.arpa`),
+so that a site on the internet cannot read it through the browser. The
+setup and a new link accept only a request of JSON from the page itself.
 
-To see the hub in DIY from anywhere, tap "See it in DIY from anywhere" on
-that page. Or run `diy-hub pair`, and open its link on the phone. The
-link has the pairing code after `#`, which the browser does not send to
-DIY. Keep the code private: it is the key of the hub. `diy-hub pair -new`
-makes a new code; the devices that you paired before then stop seeing
-the hub. `diy-hub pair -site https://…` sends the state to a different
-address of the app, for example the preview of a branch; restart the
-service after it.
+`diy-hub pair -site https://…` sends the state to a different address of
+the app, for example the preview of a branch; restart the service after
+it (`/etc/init.d/diy-hub restart`).
 
 To see the log: `logread -e diy-hub`.
 
@@ -99,16 +105,20 @@ To see the log: `logread -e diy-hub`.
 | `listen` | `:8787` | The address of the page |
 | `interval_seconds` | `5` | The time between two reads (2 or more) |
 | `leases_file` | `/tmp/dhcp.leases` | The DHCP leases of the router |
-| `site` | `https://diy.mkfifo.com` | The app that gets the sealed state |
-| `pairing_code` | (from the setup) | The key of the seal; with none, nothing goes out |
+| `site` | (empty: `https://diy.mkfifo.com`) | The app that gets the sealed state |
+| `pairing_code` | (made at the first start) | The key of the seal; with none, nothing goes out |
 | `devices[].ip` | (from the leases) | A fixed address of a station |
 
 ## Build and test
 
 ```sh
 go test -race -cover ./...
-CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "-s -w -X main.version=0.1.0" -o diy-hub-linux-arm64 .
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "-s -w -X main.version=0.2.0" -o diy-hub-linux-arm64 .
+sh openwrt/build-ipk.sh 0.2.0 diy-hub-linux-arm64 .
 ```
+
+A build for a test of a preview of the app gives its address:
+`-X main.DefaultSite=https://feat-home-hub-diy.mkfifo.workers.dev`.
 
 The tests use a fake station that follows the protocol of pecron-monitor,
 and a fake relay with the checks of `relay.js`. They do not replace a

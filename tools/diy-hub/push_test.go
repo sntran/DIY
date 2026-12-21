@@ -161,27 +161,12 @@ func TestPair(t *testing.T) {
 	if cfg, _ = loadConfig(path); cfg.Site != "https://feat-x-diy.example.dev" || !strings.Contains(out.String(), "https://feat-x-diy.example.dev/settings#hub=") {
 		t.Fatalf("site %q: %s", cfg.Site, out.String())
 	}
-	if err := pair(filepath.Join(t.TempDir(), "none.json"), false, "", &out); err == nil {
-		t.Fatal("no config gave no error")
+	// With no config, pair makes one with a code and no station.
+	none := filepath.Join(t.TempDir(), "none.json")
+	if err := pair(none, false, "", &out); err != nil {
+		t.Fatal(err)
 	}
-
-	// The page of the hub gives the link.
-	srv := httptest.NewServer(handler(newHub(cfg.Devices), cfg))
-	defer srv.Close()
-	resp, _ := http.Get(srv.URL + "/pair")
-	var got map[string]string
-	json.NewDecoder(resp.Body).Decode(&got)
-	resp.Body.Close()
-	if got["link"] != pairLink(cfg) {
-		t.Fatalf("%v", got)
-	}
-	cfg.Code = ""
-	srv2 := httptest.NewServer(handler(newHub(cfg.Devices), cfg))
-	defer srv2.Close()
-	resp, _ = http.Get(srv2.URL + "/pair")
-	json.NewDecoder(resp.Body).Decode(&got)
-	resp.Body.Close()
-	if got["link"] != "" {
-		t.Fatalf("%v", got)
+	if c, err := loadConfig(none); err != nil || c.Code == "" || len(c.Devices) != 0 {
+		t.Fatalf("%+v %v", c, err)
 	}
 }

@@ -173,7 +173,6 @@ func TestWatchAndPage(t *testing.T) {
 		{Name: "F5000LFP", Model: "F5000LFP", DeviceKey: "5037CD3A3B91", AuthKey: fake.authKey(), IP: host},
 		{Name: "E3600LFP", Model: "E3600LFP", DeviceKey: "AABBCCDDEEFF", AuthKey: fake.authKey()},
 	}}
-	hub := newHub(cfg.Devices)
 	dial := func(addr, key string, n *Names, timeout time.Duration) (Reader, error) {
 		s, err := Dial(fake.addr(), key, n, timeout) // the port of the fake, not 6607
 		if err != nil {
@@ -182,12 +181,13 @@ func TestWatchAndPage(t *testing.T) {
 		s.SetPartWait(100 * time.Millisecond)
 		return s, nil
 	}
-	stop := make(chan struct{})
-	defer close(stop)
-	for _, d := range cfg.Devices {
-		go watch(cfg, d, hub, dial, stop)
+	a := newApp(filepath.Join(t.TempDir(), "c.json"))
+	a.dial = dial
+	if err := a.start(cfg); err != nil {
+		t.Fatal(err)
 	}
-	srv := httptest.NewServer(handler(hub, cfg))
+	defer a.close()
+	srv := httptest.NewServer(a.handler())
 	defer srv.Close()
 
 	deadline := time.Now().Add(5 * time.Second)
@@ -245,9 +245,10 @@ func TestConfig(t *testing.T) {
 	if c.Listen != ":8787" || c.interval() != minInterval || c.Leases != "/tmp/dhcp.leases" {
 		t.Fatalf("got %+v", c)
 	}
-	os.WriteFile(path, []byte(`{"devices":[]}`), 0o600)
-	if _, err := loadConfig(path); err == nil {
-		t.Fatal("no device gave no error")
+	// A config with no station: the page shows the setup.
+	os.WriteFile(path, []byte(`{"listen":"","site":""}`), 0o600)
+	if c, err = loadConfig(path); err != nil || c.Devices == nil || c.site() != DefaultSite {
+		t.Fatalf("got %+v %v", c, err)
 	}
 	os.WriteFile(path, []byte(`{`), 0o600)
 	if _, err := loadConfig(path); err == nil {

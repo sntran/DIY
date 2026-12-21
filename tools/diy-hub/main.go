@@ -1,13 +1,14 @@
 // Command diy-hub is the home hub of DIY (docs/design.md, "The home
 // hub"). It runs on a computer of the home network, for example the
 // router, and reads each Pecron station over the home Wi-Fi. It shows the
-// stations on a page of the home network. With a pairing code, it also
-// sends their state, sealed, to the app, which shows it from anywhere.
+// stations on a page of the home network, and the page does the setup.
+// With a pairing code, it also sends their state, sealed, to the app,
+// which shows it from anywhere.
 //
-//	diy-hub setup  # one time: sign in to Pecron, keep the keys of the devices
+//	diy-hub serve  # read the stations, serve the page, send the state
+//	diy-hub setup  # the setup in a terminal, in place of the page
 //	diy-hub read   # read each station one time and show all its fields
 //	diy-hub pair   # show the link that pairs the app with this hub
-//	diy-hub serve  # read the stations, serve the page, send the state
 package main
 
 import (
@@ -19,7 +20,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"io/fs"
 	"log"
 	"net/http"
 	"os"
@@ -73,11 +73,11 @@ func usage() {
   diy-hub version`)
 }
 
-const defaultConfig = "/etc/diy-hub.json"
+const configPath = "/etc/diy-hub.json"
 
 func runSetup(args []string) error {
 	fl := flag.NewFlagSet("setup", flag.ExitOnError)
-	path := fl.String("config", defaultConfig, "the file of the config")
+	path := fl.String("config", configPath, "the file of the config")
 	region := fl.String("region", "na", "the region of the Pecron account: na or eu")
 	fl.Parse(args)
 	r, ok := Regions[*region]
@@ -101,40 +101,75 @@ func setup(in *bufio.Reader, out io.Writer, path string, r Region, client *http.
 	if err != nil {
 		return err
 	}
+	old, _ := loadConfig(path)
+	cfg, results, err := fetchConfig(r, email, password, client, old)
+	password = ""
+	for _, res := range results {
+		if res.OK {
+			fmt.Fprintf(out, "  %s (%s, %s): OK\n", res.Name, res.Model, res.Key)
+		} else {
+			fmt.Fprintf(out, "  %s (%s): %s\n", res.Name, res.Key, res.Note)
+		}
+	}
+	if err != nil {
+		return err
+	}
+	if err := saveConfig(path, cfg); err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "Saved %d stations in %s. Now run: diy-hub read\n", len(cfg.Devices), path)
+	return nil
+}
+
+// Result tells what the setup got for one station.
+type Result struct {
+	Name  string `json:"name"`
+	Model string `json:"model"`
+	Key   string `json:"key"`
+	OK    bool   `json:"ok"`
+	Note  string `json:"note,omitempty"`
+}
+
+// fetchConfig signs in to the cloud and makes a new config with the key
+// and the names of each station. It keeps the other values of the old
+// config, and the address of each station that it knows.
+func fetchConfig(r Region, email, password string, client *http.Client, old *Config) (*Config, []Result, error) {
 	cloud, err := SignIn(r, email, password, client)
 	password = ""
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 	devices, err := cloud.Devices()
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 	if len(devices) == 0 {
-		return errors.New("the account has no station")
+		return nil, nil, errors.New("the Pecron account has no station")
 	}
-	old, _ := loadConfig(path)
-	cfg := &Config{Listen: ":8787", Interval: 5}
+	cfg := defaultConfig()
 	if old != nil {
 		cfg.Listen, cfg.Interval, cfg.Leases, cfg.Site, cfg.Code = old.Listen, old.Interval, old.Leases, old.Site, old.Code
 	}
 	if cfg.Code == "" {
 		if cfg.Code, err = NewCode(); err != nil {
-			return err
+			return nil, nil, err
 		}
 	}
+	var results []Result
 	namesOf := map[string]*Names{}
 	for _, d := range devices {
+		res := Result{Name: d.Name, Model: d.Product, Key: d.DeviceKey}
 		key, err := cloud.AuthKey(d.ProductKey, d.DeviceKey)
 		if err != nil {
-			fmt.Fprintf(out, "  %s (%s): no key: %v\n", d.Name, d.DeviceKey, err)
+			res.Note = "no key: " + err.Error()
+			results = append(results, res)
 			continue
 		}
 		if namesOf[d.ProductKey] == nil {
 			if n, err := cloud.Names(d.ProductKey); err == nil {
 				namesOf[d.ProductKey] = n
 			} else {
-				fmt.Fprintf(out, "  %s: no data model (%v); the program uses the known names\n", d.Name, err)
+				res.Note = "no data model; the hub uses the known names"
 			}
 		}
 		dc := DeviceConfig{Name: d.Name, Model: d.Product, ProductKey: d.ProductKey,
@@ -147,27 +182,24 @@ func setup(in *bufio.Reader, out io.Writer, path string, r Region, client *http.
 			}
 		}
 		cfg.Devices = append(cfg.Devices, dc)
-		fmt.Fprintf(out, "  %s (%s, %s): OK\n", d.Name, d.Product, d.DeviceKey)
+		res.OK = true
+		results = append(results, res)
 	}
 	if len(cfg.Devices) == 0 {
-		return errors.New("no station gave a key")
+		return nil, results, errors.New("no station gave a key")
 	}
-	if err := saveConfig(path, cfg); err != nil {
-		return err
-	}
-	fmt.Fprintf(out, "Saved %d stations in %s. Now run: diy-hub read\n", len(cfg.Devices), path)
-	return nil
+	return cfg, results, nil
 }
 
 // pairLink is the link that pairs the app with the hub. The code is
 // after "#": a browser does not send it to the app.
 func pairLink(cfg *Config) string {
-	return strings.TrimRight(cfg.Site, "/") + "/settings#hub=" + cfg.Code
+	return cfg.site() + "/settings#hub=" + cfg.Code
 }
 
 func runPair(args []string) error {
 	fl := flag.NewFlagSet("pair", flag.ExitOnError)
-	path := fl.String("config", defaultConfig, "the file of the config")
+	path := fl.String("config", configPath, "the file of the config")
 	fresh := fl.Bool("new", false, "make a new code: the devices that you paired before stop seeing the hub")
 	site := fl.String("site", "", "the address of the app (for example a preview of a branch)")
 	fl.Parse(args)
@@ -175,11 +207,11 @@ func runPair(args []string) error {
 }
 
 func pair(path string, fresh bool, site string, out io.Writer) error {
-	cfg, err := loadConfig(path)
+	cfg, err := openConfig(path)
 	if err != nil {
 		return err
 	}
-	if site != "" && site != cfg.Site {
+	if site != "" && strings.TrimRight(site, "/") != cfg.site() {
 		if !strings.HasPrefix(site, "https://") {
 			return errors.New("the address of the app must start with https://")
 		}
@@ -233,11 +265,14 @@ func readSecret(in *bufio.Reader) (string, error) {
 
 func runRead(args []string) error {
 	fl := flag.NewFlagSet("read", flag.ExitOnError)
-	path := fl.String("config", defaultConfig, "the file of the config")
+	path := fl.String("config", configPath, "the file of the config")
 	fl.Parse(args)
 	cfg, err := loadConfig(*path)
 	if err != nil {
 		return err
+	}
+	if len(cfg.Devices) == 0 {
+		return errors.New("the config has no station: do the setup on the page of the hub")
 	}
 	for _, d := range cfg.Devices {
 		fmt.Printf("== %s (%s, %s)\n", d.Name, d.Model, d.DeviceKey)
@@ -268,88 +303,29 @@ func runRead(args []string) error {
 
 func runServe(args []string) error {
 	fl := flag.NewFlagSet("serve", flag.ExitOnError)
-	path := fl.String("config", defaultConfig, "the file of the config")
+	path := fl.String("config", configPath, "the file of the config")
 	fl.Parse(args)
-	cfg, err := loadConfig(*path)
+	cfg, err := openConfig(*path)
 	if err != nil {
 		return err
 	}
-	hub := newHub(cfg.Devices)
-	stop := make(chan struct{})
-	for _, d := range cfg.Devices {
-		go watch(cfg, d, hub, dialStation, stop)
+	a := newApp(*path)
+	if err := a.start(cfg); err != nil {
+		return err
 	}
-	if cfg.Code != "" {
-		k, err := KeysOf(cfg.Code)
-		if err != nil {
-			return err
-		}
-		go push(&http.Client{Timeout: 20 * time.Second}, cfg.Site, k, hub, cfg.interval(), stop)
-		log.Printf("sending the sealed state to %s", cfg.Site)
-	}
-	srv := &http.Server{Addr: cfg.Listen, Handler: handler(hub, cfg)}
+	srv := &http.Server{Addr: cfg.Listen, Handler: a.handler()}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	go func() {
 		<-ctx.Done()
-		close(stop)
+		a.close()
 		sctx, c := context.WithTimeout(context.Background(), 3*time.Second)
 		defer c()
 		srv.Shutdown(sctx)
 	}()
-	log.Printf("diy-hub %s: %d stations, page on %s", version, len(cfg.Devices), cfg.Listen)
+	log.Printf("diy-hub %s: page on %s", version, cfg.Listen)
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
 	return nil
-}
-
-// handler serves the page, the state (/state), the changes (/events) and
-// the link that pairs the app (/pair).
-func handler(hub *Hub, cfg *Config) http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /pair", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Cache-Control", "no-store")
-		link := ""
-		if cfg.Code != "" {
-			link = pairLink(cfg)
-		}
-		json.NewEncoder(w).Encode(map[string]string{"link": link})
-	})
-	static, _ := fs.Sub(webFiles, "web")
-	mux.Handle("GET /", http.FileServerFS(static))
-	mux.HandleFunc("GET /state", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Cache-Control", "no-store")
-		w.Write(hub.snapshot())
-	})
-	mux.HandleFunc("GET /events", func(w http.ResponseWriter, r *http.Request) {
-		flusher, ok := w.(http.Flusher)
-		if !ok {
-			http.Error(w, "no streaming", http.StatusInternalServerError)
-			return
-		}
-		w.Header().Set("Content-Type", "text/event-stream")
-		w.Header().Set("Cache-Control", "no-store")
-		ch := hub.subscribe()
-		defer hub.unsubscribe(ch)
-		fmt.Fprintf(w, "data: %s\n\n", hub.snapshot())
-		flusher.Flush()
-		ping := time.NewTicker(25 * time.Second)
-		defer ping.Stop()
-		for {
-			select {
-			case <-r.Context().Done():
-				return
-			case data := <-ch:
-				fmt.Fprintf(w, "data: %s\n\n", data)
-				flusher.Flush()
-			case <-ping.C:
-				fmt.Fprint(w, ": ping\n\n")
-				flusher.Flush()
-			}
-		}
-	})
-	return mux
 }

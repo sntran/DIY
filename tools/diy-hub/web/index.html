@@ -45,15 +45,58 @@
   summary { cursor: pointer; color: var(--muted); }
   pre { overflow: auto; max-height: 320px; background: var(--bg); padding: 8px; border-radius: 8px; }
   .empty { color: var(--muted); }
-  .pair { flex-basis: 100%; font-size: 14px; color: var(--in); }
+  .panel { margin: 12px 16px 0; }
+  .panel h2 { margin-bottom: 6px; }
+  .panel p { margin: 6px 0; color: var(--muted); font-size: 14px; }
+  form { display: grid; gap: 10px; margin-top: 10px; max-width: 420px; }
+  label { display: grid; gap: 4px; font-size: 14px; }
+  input, select, button, .button { font: inherit; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--text); }
+  button, .button { background: var(--in); border-color: var(--in); color: #fff; cursor: pointer; text-decoration: none;
+    display: inline-block; text-align: center; }
+  button.quiet { background: transparent; color: var(--muted); border-color: var(--line); }
+  button:disabled { opacity: .6; cursor: default; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+  .row input { flex: 1 1 240px; min-width: 0; font-size: 13px; }
+  .error { color: var(--bad); font-size: 14px; }
+  ul.results { margin: 8px 0 0; padding-left: 18px; font-size: 14px; }
 </style>
 </head>
 <body>
 <header>
   <h1>Home hub</h1>
   <span id="link">Connecting…</span>
-  <a id="pair" class="pair" hidden>See it in DIY from anywhere</a>
 </header>
+
+<section id="setup" class="card panel" hidden>
+  <h2 id="setup-title">Find your Pecron stations</h2>
+  <p>The hub signs in to your Pecron account one time, to get the key of each station. Then it reads
+    the stations on your home Wi-Fi. It keeps the keys, not your password.</p>
+  <form id="setup-form">
+    <label>Where you made the Pecron account
+      <select name="region"><option value="na">North America</option><option value="eu">Europe</option></select></label>
+    <label>Email <input name="email" type="email" autocomplete="username" required></label>
+    <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+    <button type="submit">Find my stations</button>
+    <div id="setup-error" class="error" role="alert"></div>
+    <ul id="setup-results" class="results"></ul>
+  </form>
+</section>
+
+<section id="pair" class="card panel" hidden>
+  <h2>See the hub in DIY from anywhere</h2>
+  <p>Open this link on each phone or computer where you want to see your stations in DIY.
+    Keep the link private: it is the key to your hub.</p>
+  <div class="row">
+    <a id="pair-open" class="button" target="_blank" rel="noopener">Open DIY</a>
+    <input id="pair-link" readonly aria-label="The link that pairs DIY with this hub">
+  </div>
+  <div class="row">
+    <button id="pair-new" type="button" class="quiet">Make a new link</button>
+    <button id="setup-again" type="button" class="quiet">Change the Pecron account</button>
+  </div>
+</section>
+
 <main id="cards"><p class="empty">Waiting for the first data…</p></main>
 <script>
 "use strict";
@@ -150,15 +193,17 @@ function card(s, now) {
 function render() {
   if (!last) return;
   const now = Date.now() + skew;
-  const open = new Set([...document.querySelectorAll("details[open]")].map((d) => d.closest("section")?.querySelector("h2")?.textContent));
-  cards.innerHTML = last.stations.length ? last.stations.map((s) => card(s, now)).join("") : `<p class="empty">No station in the config.</p>`;
-  document.querySelectorAll("section").forEach((sec) => {
+  const open = new Set([...cards.querySelectorAll("details[open]")].map((d) => d.closest("section")?.querySelector("h2")?.textContent));
+  cards.innerHTML = last.stations.length ? last.stations.map((s) => card(s, now)).join("") : `<p class="empty">No station yet.</p>`;
+  cards.querySelectorAll("section").forEach((sec) => {
     if (open.has(sec.querySelector("h2").textContent)) sec.querySelector("details").open = true;
   });
 }
 
+let es = null;
 function connect() {
-  const es = new EventSource("events");
+  if (es) es.close();
+  es = new EventSource("events");
   es.onopen = () => { link.textContent = "Connected"; };
   es.onmessage = (e) => {
     last = JSON.parse(e.data);
@@ -171,12 +216,73 @@ connect();
 setInterval(render, 1000);
 // The link that pairs DIY with this hub: the pairing code goes after "#",
 // so the browser does not send it to DIY.
-fetch("pair").then((r) => r.json()).then(({link: url}) => {
-  if (!url) return;
-  const a = document.getElementById("pair");
-  a.href = url;
-  a.hidden = false;
+const setup = document.getElementById("setup");
+const form = document.getElementById("setup-form");
+const setupError = document.getElementById("setup-error");
+const results = document.getElementById("setup-results");
+const pairBox = document.getElementById("pair");
+const pairLink = document.getElementById("pair-link");
+
+function showLink(url) {
+  pairBox.hidden = !url;
+  document.getElementById("pair-open").href = url;
+  pairLink.value = url;
+}
+
+async function send(path, body) {
+  const r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const data = await r.json().catch(() => ({}));
+  return {ok: r.ok, data};
+}
+
+fetch("pair").then((r) => r.json()).then(({link: url, stations}) => {
+  showLink(url);
+  if (!stations) {
+    setup.hidden = false;
+    cards.hidden = true;
+  }
 }).catch(() => {});
+
+pairLink.addEventListener("focus", () => pairLink.select());
+
+document.getElementById("setup-again").addEventListener("click", () => {
+  setup.hidden = false;
+  document.getElementById("setup-title").textContent = "Sign in to Pecron again";
+  form.email.focus();
+});
+
+document.getElementById("pair-new").addEventListener("click", async (e) => {
+  if (!confirm("Make a new link? The phones and computers that use the old link stop seeing the hub.")) return;
+  e.target.disabled = true;
+  const {ok, data} = await send("pair/new", {}).catch(() => ({ok: false, data: {}}));
+  e.target.disabled = false;
+  if (ok) showLink(data.link);
+  else alert(data.error || "The hub did not make a new link.");
+});
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const button = form.querySelector("button");
+  button.disabled = true;
+  button.textContent = "Signing in…";
+  setupError.textContent = "";
+  results.innerHTML = "";
+  const body = {region: form.region.value, email: form.email.value, password: form.password.value};
+  const {ok, data} = await send("setup", body).catch(() => ({ok: false, data: {error: "The hub did not answer."}}));
+  form.password.value = "";
+  button.disabled = false;
+  button.textContent = "Find my stations";
+  results.innerHTML = (data.stations || []).map((s) =>
+    `<li>${esc(s.name || s.key)} (${esc(s.model || "")}): ${s.ok ? "found" : esc(s.note || "no key")}</li>`).join("");
+  if (!ok) {
+    setupError.textContent = data.error || "The setup failed.";
+    return;
+  }
+  setup.hidden = true;
+  cards.hidden = false;
+  cards.innerHTML = `<p class="empty">Reading the stations…</p>`;
+  connect();
+});
 </script>
 </body>
 </html>

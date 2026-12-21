@@ -4314,7 +4314,11 @@ I run the hub on my router (a GL.iNet Flint 2, OpenWrt). The parts:
 
 1. The hub reads each Pecron station on its local link (TCP port 6607),
    each 5 seconds, and serves a page on the home network (port 8787).
-   The protocol, the setup and the limits are in `tools/diy-hub/README.md`.
+   The page also does the setup: the sign-in to Pecron one time, and the
+   link that pairs the app. On OpenWrt, the hub is a package that the
+   admin page of the router installs (LuCI, System > Software, "Upload
+   Package"). The protocol, the setup and the limits are in
+   `tools/diy-hub/README.md`.
 2. The hub sends the state of its stations, sealed, to the relay of the
    app (`relay.js`, `/hub/<home>`). The hub opens no port of the router:
    it only sends.
@@ -4326,8 +4330,9 @@ I run the hub on my router (a GL.iNet Flint 2, OpenWrt). The parts:
 The keys (`assets/js/hub.js`, `tools/diy-hub/seal.go`):
 
 - The key K of the hub is 32 random bytes. The pairing code is `dh1_` and
-  the base64url of K. The hub makes it at the setup (`diy-hub pair -new`
-  makes a new one).
+  the base64url of K. The hub makes it when it starts with no config.
+  "Make a new link" on the page of the hub (or `diy-hub pair -new`) makes
+  a new one.
 - From K, with HKDF-SHA256 and no salt: the seal key (info
   `diy-hub seal`) and the write key (info `diy-hub write`).
 - The home is the first 22 characters of the base64url of the SHA-256
@@ -4342,8 +4347,8 @@ The keys (`assets/js/hub.js`, `tools/diy-hub/seal.go`):
 - The tests of the page and of the hub use the same key and the same
   sealed state: the two must agree.
 
-The pairing: the page of the hub has the link "See it in DIY from
-anywhere": `https://diy.mkfifo.com/settings#hub=<code>`. The hook takes
+The pairing: the page of the hub has the link "Open DIY":
+`https://diy.mkfifo.com/settings#hub=<code>`. The hook takes
 the code from the address one time, keeps it on the device (IndexedDB,
 as a token of a maker), and takes it out of the address. A browser does
 not send the part after `#`, so the server never sees the code. The card

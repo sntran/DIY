@@ -17,8 +17,9 @@ import (
 	"time"
 )
 
-// DefaultSite is the app.
-const DefaultSite = "https://diy.mkfifo.com"
+// DefaultSite is the app. A build for a test can give the address of a
+// preview: go build -ldflags "-X main.DefaultSite=https://...".
+var DefaultSite = "https://diy.mkfifo.com"
 
 var (
 	// The time between two states when no page looks.

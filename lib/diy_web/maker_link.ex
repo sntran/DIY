@@ -651,7 +651,7 @@ defmodule DIYWeb.MakerLink do
 
   defp help(%{maker: "hub"} = assigns) do
     ~H"""
-    On your phone, open the page of the hub on your home network, and tap "See it in DIY from anywhere". Or run "diy-hub pair" on the hub, and copy the code or the link.
+    On your phone, open the page of the hub on your home network, and tap "Open DIY". Or copy the link from that page.
     """
   end
 

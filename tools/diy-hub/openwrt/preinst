@@ -1,0 +1,7 @@
+#!/bin/sh
+# The program is for an ARM64 processor (for example the GL.iNet Flint 2).
+[ -n "${IPKG_INSTROOT:-}" ] && exit 0
+case "$(uname -m)" in
+	aarch64) exit 0 ;;
+	*) echo "diy-hub: this router has a $(uname -m) processor. The package is for aarch64." >&2; exit 1 ;;
+esac
