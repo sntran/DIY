@@ -59,6 +59,27 @@ defmodule DIYWeb.SaveHouseTest do
     refute has_element?(view, "#share-saved")
   end
 
+  test "a link with no rooms on its page saves the house with its rooms", %{conn: conn} do
+    user = user_fixture()
+    scope = Scope.for_user(user)
+    view = conn |> log_in_user(user) |> sheet()
+
+    "http://www.example.com/s/" <> with_rooms =
+      view |> element("#share-link") |> render() |> attr("value")
+
+    view |> form("#share-inside", %{"inside" => "false"}) |> render_change()
+
+    "http://www.example.com/s/" <> outside =
+      view |> element("#share-link") |> render() |> attr("value")
+
+    assert outside != with_rooms
+
+    view |> element("#share-save") |> render_click()
+    assert has_element?(view, "#share-saved")
+    assert [%{data: ^with_rooms}] = Accounts.list_houses(scope)
+    assert {:ok, _build, %{inside: true}} = DIY.Share.decode(with_rooms)
+  end
+
   test "a full account shows a notice", %{conn: conn} do
     user = user_fixture()
     scope = Scope.for_user(user)
@@ -76,7 +97,7 @@ defmodule DIYWeb.SaveHouseTest do
     # The page keeps the share: a bad DATA in it gives the error of the
     # changeset.
     :sys.replace_state(view.pid, fn state ->
-      share = %{state.socket.assigns.share | data: "1bad"}
+      share = %{state.socket.assigns.share | save_data: "1bad"}
       put_in(state.socket.assigns.share, share)
     end)
 

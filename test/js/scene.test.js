@@ -315,9 +315,10 @@ function element() {
   }
 }
 
-function setup(sceneFacts = facts, {three = fakeThree(), root = true, storage = {}} = {}) {
+function setup(sceneFacts = facts, {three = fakeThree(), root = true, storage = {}, readonly = false} = {}) {
   const frames = []
   const status = {textContent: ""}
+  const picked = {textContent: ""}
   const canvasBox = {clientWidth: 360, clientHeight: 640, children: [], appendChild(el) { this.children.push(el) }}
   const button = (key, v) => ({dataset: {[key]: v}, attrs: {}, setAttribute(k, x) { this.attrs[k] = x }, hasAttribute(k) { return k === "data-names" && "names" in this.dataset }})
   const buttons = ["top", "3d"].map((v) => button("view", v)).concat(sceneFacts.levels.map((l) => button("level", l.id)), [button("names", "")])
@@ -336,22 +337,28 @@ function setup(sceneFacts = facts, {three = fakeThree(), root = true, storage = 
     MutationObserver: class { constructor(f) { watched = f } observe(el, o) { this.o = o } disconnect() { three.log.unwatched = true } },
   }
   const attrs = {"data-scene": JSON.stringify(sceneFacts), "data-item": null, "data-room": null, "data-states": "{}"}
+  if (readonly) attrs["data-readonly"] = ""
   const listeners = {}
   const rootEl = {listeners: {}, addEventListener(t, f) { this.listeners[t] = f }, removeEventListener(t) { delete this.listeners[t] }}
   const el = {
     ownerDocument: {defaultView: win},
     getAttribute: (k) => attrs[k],
+    hasAttribute: (k) => k in attrs && attrs[k] !== null,
+    // The hook changes the attributes of a scene that only shows: the page
+    // sees the change as for a change of the server.
+    setAttribute: (k, v) => ((attrs[k] = v), watched()),
+    removeAttribute: (k) => ((attrs[k] = null), watched()),
     addEventListener: (t, f) => (listeners[t] = f),
     removeEventListener: (t) => delete listeners[t],
     closest: () => (root ? rootEl : null),
-    querySelector: (sel) => (sel === "[data-canvas]" ? canvasBox : status),
+    querySelector: (sel) => (sel === "[data-canvas]" ? canvasBox : sel === "[data-picked]" ? picked : status),
     querySelectorAll: (sel) => buttons.filter((b) => (sel.includes("data-view") ? b.dataset.view : sel.includes("data-names") ? "names" in b.dataset : b.dataset.level)),
   }
   const pushed = []
   const hook = Object.assign({el, pushEvent: (n, p, cb) => (pushed.push([n, p]), cb && cb())}, sceneHook(() => Promise.resolve()))
   const flush = () => { while (frames.length) frames.shift()() }
   const change = (k, v) => ((attrs[k] = v), watched())
-  return {hook, three, attrs, status, canvasBox, buttons, listeners, rootEl, el, pushed, flush, frames, change, resize: () => observed(), win, storage}
+  return {hook, three, attrs, status, picked, canvasBox, buttons, listeners, rootEl, el, pushed, flush, frames, change, resize: () => observed(), win, storage}
 }
 
 const click = (t, b) => t.listeners.click({target: {closest: () => b}})
@@ -727,6 +734,7 @@ test("a tap on an item opens it, a tap on a ghost adds its item, and a tap on a 
   const t = setup()
   t.hook.mounted()
   await t.hook.ready
+  assert.equal(t.hook.three.renderer.domElement.style.touchAction, "none")
   pointer(t, "pointerup", 0, 0)
   // A tap on a part of a part of an item: the item opens.
   const inner = new t.three.Obj()
@@ -783,4 +791,61 @@ test("in 3D a drag turns the house; a tap opens an item; a tap on a floor choose
   assert.equal(t.hook.drag, null)
   // A cancel with no drag.
   t.hook.three.renderer.domElement.listeners.pointercancel()
+})
+
+test("a scene that only shows: no drag, no event; a tap chooses an item or a room and tells its name", async () => {
+  const t = setup(facts, {readonly: true})
+  t.hook.mounted()
+  await t.hook.ready
+  t.flush()
+  // A finger scrolls the page over the plan; in 3D it turns the house.
+  const canvas = t.hook.three.renderer.domElement
+  assert.equal(canvas.style.touchAction, "pan-y")
+  // A drag of an item moves nothing.
+  t.three.setHit(part(t, "i1"))
+  t.three.setFloor({x: 0, z: 0})
+  pointer(t, "pointerdown", 10, 10)
+  pointer(t, "pointermove", 50, 10)
+  pointer(t, "pointerup", 50, 10)
+  const {x, y, z} = part(t, "i1").parent.position
+  assert.deepEqual([x, y, z], [0, 0, 0])
+  assert.equal(t.attrs["data-item"], null)
+  // A tap on an item chooses it, with the name of its room.
+  pointer(t, "pointerdown", 10, 10)
+  pointer(t, "pointerup", 10, 10)
+  assert.equal(t.attrs["data-item"], "i1")
+  assert.equal(t.picked.textContent, "Fridge · Kitchen")
+  t.flush()
+  assert.equal(labels(t).filter((l) => /border-dashed/.test(l.className)).length, 1)
+  // A tap on a ghost or on a floor chooses the room under it.
+  t.three.setHit(part(t, "d1"))
+  t.three.setFloor({x: -1.5, z: -1.5})
+  pointer(t, "pointerdown", 10, 10)
+  pointer(t, "pointerup", 10, 10)
+  assert.equal(t.attrs["data-item"], null)
+  assert.equal(t.attrs["data-room"], "kitchen")
+  assert.equal(t.picked.textContent, "Kitchen")
+  t.flush()
+  assert.ok(labels(t).some((l) => l.textContent === "Kitchen"))
+  // A tap with no floor under it, or on nothing, takes the choice away.
+  t.three.setHit(null)
+  t.three.setFloor(null)
+  pointer(t, "pointerdown", 10, 10)
+  pointer(t, "pointerup", 10, 10)
+  assert.equal(t.attrs["data-room"], null)
+  assert.equal(t.picked.textContent, "")
+  // In 3D, a tap on an item chooses it; a tap on a floor chooses nothing.
+  click(t, t.buttons.find((b) => b.dataset.view === "3d"))
+  assert.equal(canvas.style.touchAction, "none")
+  t.three.setHit(part(t, "i2"))
+  pointer(t, "pointerdown", 10, 10)
+  pointer(t, "pointerup", 10, 10)
+  assert.equal(t.attrs["data-item"], "i2")
+  assert.equal(t.picked.textContent, "Hub")
+  t.three.setHit(null)
+  t.three.setFloor({x: -1.5, z: -1.5})
+  pointer(t, "pointerdown", 10, 10)
+  pointer(t, "pointerup", 10, 10)
+  assert.equal(t.attrs["data-room"], null)
+  assert.deepEqual(t.pushed, [])
 })

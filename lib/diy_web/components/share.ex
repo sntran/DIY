@@ -6,16 +6,19 @@ defmodule DIYWeb.Share do
   use DIYWeb, :html
 
   alias DIY.Share
-  alias DIYWeb.{Format, Inside, Outside}
+  alias DIYWeb.{Format, Inside, Outside, SceneView}
 
   attr :share, :map,
     required: true,
     doc: """
     the link. It has `build`, `summary` (`DIY.Share.summary/3`), `zip`,
-    `title`, `url`, `picture`, `data` and `short`. `zip` is true when the
-    link has the ZIP code. `data` is the `DATA` of the long link. `short`
-    is true when `url` is a short link (`DIY.Links`). `url`, `picture` and
-    `data` are `nil` for a house that is too large for a link
+    `title`, `url`, `picture`, `data`, `save_data`, `inside` and `short`.
+    `zip` is true when the link has the ZIP code. `inside` is true when
+    the page of the link shows the rooms. `data` is the `DATA` of the long
+    link. `save_data` is the `DATA` that Save to my account keeps: it
+    always shows the rooms. `short` is true when `url` is a short link
+    (`DIY.Links`). `url`, `picture`, `data` and `save_data` are `nil` for
+    a house that is too large for a link
     """
 
   attr :short_error, :atom,
@@ -35,7 +38,7 @@ defmodule DIYWeb.Share do
 
   @doc """
   The sheet of the share: what the link shows, the box of the ZIP code,
-  the button Share (the hook Share, `assets/js/share.js`), and the button
+  the box of the rooms, the button Share (the hook Share, `assets/js/share.js`), and the button
   that saves the link in the account (`DIY.Accounts.save_house/2`).
   """
   def sheet(assigns) do
@@ -84,6 +87,24 @@ defmodule DIYWeb.Share do
           />
           {gettext("Put the ZIP code in the link. The weather and the plans need it.")}
         </label>
+      </form>
+      <form id="share-inside" phx-change="share_inside">
+        <label class="label cursor-pointer gap-2 text-sm whitespace-normal">
+          <input type="hidden" name="inside" value="false" />
+          <input
+            type="checkbox"
+            name="inside"
+            value="true"
+            checked={@share.inside}
+            class="checkbox checkbox-sm"
+          />
+          {gettext("Show the rooms of each floor on the page of the link.")}
+        </label>
+        <p :if={not @share.inside} id="share-outside-note" class="text-xs opacity-70 mt-1">
+          {gettext(
+            "The page then shows only the outside. The link still carries the rooms: a person sees them after Start from this house."
+          )}
+        </p>
       </form>
       <%= if @share.url do %>
         <label class="text-sm block">
@@ -185,8 +206,10 @@ defmodule DIYWeb.Share do
 
   @doc """
   The page of the link of a shared house. It shows the house, the numbers
-  of its year and a bar for each month. It has the button Start from
-  this house.
+  of its year and a bar for each month. When the link shows the rooms,
+  the page has the scene of the house (`DIYWeb.HouseScene`): a person
+  looks at each floor from above and in 3D, and changes nothing. It has
+  the button Start from this house.
   """
   def page(assigns) do
     ~H"""
@@ -219,6 +242,21 @@ defmodule DIYWeb.Share do
               </dd>
             </div>
           </dl>
+          <section :if={shared.scene} id="shared-inside" aria-labelledby="shared-inside-title">
+            <h2 id="shared-inside-title" class="text-lg font-semibold">{gettext("Inside")}</h2>
+            <p class="text-sm opacity-70 mb-2">
+              {gettext("Tap a room or an item to see its name. Nothing changes.")}
+            </p>
+            <%!-- The scene is in English, as the page Rooms. --%>
+            <div lang="en">
+              <SceneView.scene
+                id="shared-scene"
+                facts={shared.scene}
+                readonly
+                class="h-[min(60dvh,520px)]"
+              />
+            </div>
+          </section>
           <.bars months={shared.summary.months} />
           <p>
             {gettext(
