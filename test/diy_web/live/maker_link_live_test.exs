@@ -696,13 +696,21 @@ defmodule DIYWeb.MakerLinkLiveTest do
 
     hub(view, "none", "format")
     assert has_element?(view, "#hub-error", "A pairing code of a home hub starts with dh1_.")
+    hub(view, "none", "storage")
+    assert has_element?(view, "#hub-error", "This browser cannot keep the pairing code.")
     hub(view, "offline", "unreachable")
     assert has_element?(view, "#hub-status", "The app has no new state of the home hub now.")
     assert has_element?(view, "#hub-error", "The home hub sent no state yet.")
     hub(view, "offline", "crypto")
     assert has_element?(view, "#hub-error", "This browser cannot open the state of the home hub.")
     hub(view, "refused", "token")
-    assert has_element?(view, "#hub-status", "The pairing code does not open the state of the hub.")
+
+    assert has_element?(
+             view,
+             "#hub-status",
+             "The pairing code does not open the state of the hub."
+           )
+
     assert has_element?(view, "#hub-form")
 
     {view, id} = station_page(conn)
