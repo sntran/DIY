@@ -46,6 +46,15 @@ defmodule DIYWeb.MakerLink do
   # station (tools/diy-hub/control.go).
   @errors ~w(format storage token denied unreachable offline timeout failed crypto refused unchanged unknown station)
   @numbers ~w(battery input output)
+  # More numbers of a station, for its panel, when the maker gives them (a
+  # home hub does): each input and output, and the voltage of the battery.
+  @details [
+    {"solar", "Solar in"},
+    {"grid", "AC in"},
+    {"ac_out", "AC out"},
+    {"dc_out", "DC out"},
+    {"volts", "Battery voltage"}
+  ]
   # The switches of a station of each maker, with their names. The DC part
   # of EcoFlow is its 12 V outlets only, as in DIYWeb.HomeAssistant.
   @switches %{
@@ -187,10 +196,16 @@ defmodule DIYWeb.MakerLink do
 
       numbers = Map.new(@numbers, &{String.to_atom(&1), parts && parts[&1]})
 
+      details =
+        for {part, label} <- @details, value = parts && parts[part], value != nil do
+          %{part: part, label: label, text: detail(part, value)}
+        end
+
       Map.merge(numbers, %{
         charge: charge(maker, device, parts, online, controls),
         rules: if(maker == "hub", do: HubRules.view(link, device)),
         io: if(maker == "hub", do: %{page: link.io_page, detail: link.io_detail}),
+        details: details,
         unit: unit,
         maker: maker,
         device: device,
@@ -653,7 +668,8 @@ defmodule DIYWeb.MakerLink do
   def read_stations(_stations), do: :error
 
   defp read_station(%{"id" => id} = station) do
-    numbers = Map.new(@numbers, &{&1, number(&1, station[&1])})
+    parts = @numbers ++ Enum.map(@details, &elem(&1, 0))
+    numbers = Map.new(parts, &{&1, number(&1, station[&1])})
     switches = Map.new(@switch_parts, &{&1, if(station[&1] in ~w(on off), do: station[&1])})
     charge = station["charge"]
     charge = if is_number(charge) and charge >= 0 and charge <= 100, do: charge
@@ -677,6 +693,11 @@ defmodule DIYWeb.MakerLink do
   defp number("battery", _value), do: nil
   defp number(_part, value) when is_number(value) and value >= 0 and value <= 1_000_000, do: value
   defp number(_part, _value), do: nil
+
+  # The text of a number of the panel: a voltage with one decimal, a power
+  # in watts.
+  defp detail("volts", value), do: :erlang.float_to_binary(value / 1, decimals: 1) <> " V"
+  defp detail(_part, value), do: Format.int(value) <> " W"
 
   # An empty name is no name: the page then tells the maker or the model.
   defp text(value) when is_binary(value) and byte_size(value) <= @max_text,
