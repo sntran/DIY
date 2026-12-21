@@ -1340,6 +1340,7 @@ defmodule DIYWeb.MakerLinkLiveTest do
     render_click(view, "hub_rule_save", %{})
     refute_push_event(view, "maker:hub_rules", %{})
     render_hook(view, "maker:command_done", %{"maker" => "hub", "cmd" => "link", "id" => "c26"})
+    done.("c26")
     render_click(view, "hub_rule_cancel", %{})
 
     # With no rule that opens, the events of a rule do nothing.
@@ -1383,8 +1384,12 @@ defmodule DIYWeb.MakerLinkLiveTest do
     render_click(view, "hub_rule_new", %{"key" => "AABBCCDDEE09"})
     refute has_element?(view, "#hub-rule-editor")
 
-    # A rule state with other errors, and a rule that made a change.
+    # A rule state with other errors, and a rule that made a change. The
+    # hub tells its last command in each state.
+    last = %{"id" => "c26", "cmd" => "rules", "state" => "done"}
+
     hub_state(view, %{
+      "setup" => last,
       "rules" => Enum.take(rules, 3),
       "rule_states" => [
         %{"id" => "r1", "error" => "busy"},
@@ -1397,14 +1402,21 @@ defmodule DIYWeb.MakerLinkLiveTest do
     assert has_element?(view, "#hub-rule-state-r2", "It made a change before. It waits now.")
 
     hub_state(view, %{
+      "setup" => last,
       "rules" => [%{Enum.at(rules, 2) | "on" => true}],
       "rule_states" => [%{"id" => "r3", "error" => "nopart"}]
     })
 
     assert has_element?(view, "#hub-rule-state-r3", "Home hub did not do it.")
-    hub_state(view, %{"rules" => [%{Enum.at(rules, 2) | "on" => true}], "rule_states" => "x"})
+
+    hub_state(view, %{
+      "setup" => last,
+      "rules" => [%{Enum.at(rules, 2) | "on" => true}],
+      "rule_states" => "x"
+    })
+
     assert has_element?(view, "#hub-rule-state-r3", "It waits.")
-    hub_state(view, %{"rules" => "x"})
+    hub_state(view, %{"setup" => last, "rules" => "x"})
     assert has_element?(view, "#hub-rule-list")
     refute has_element?(view, "[id^=hub-rule-r]")
 
