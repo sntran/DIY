@@ -3,7 +3,7 @@
 import {test} from "node:test"
 import assert from "node:assert/strict"
 import {
-  PREFIX, STALE, MAX_STATIONS, MAX_CONTROLS, base64url, fromBase64url, clean, validCode, keys, open, stationsOf, hubCloud,
+  PREFIX, STALE, MAX_STATIONS, MAX_CONTROLS, MAX_RULES, base64url, fromBase64url, clean, validCode, keys, open, stationsOf, hubCloud,
   sealCommand, hubOf,
 } from "../../assets/js/hub.js"
 import {
@@ -236,13 +236,18 @@ test("the part of a state about the hub", () => {
   assert.equal(hubOf(null), null)
   assert.equal(hubOf({v: 1}), null)
   assert.equal(hubOf({hub: 5}), null)
-  assert.deepEqual(hubOf({hub: {version: "0.3.0"}}), {version: "0.3.0", controls: [], setup: null})
-  assert.deepEqual(hubOf({hub: {version: 3, setup: 5, controls: 5}}), {version: null, controls: [], setup: null})
+  assert.deepEqual(hubOf({hub: {version: "0.3.0"}}), {version: "0.3.0", controls: [], rules: [], rule_states: [], setup: null})
+  assert.deepEqual(hubOf({hub: {version: 3, setup: 5, controls: 5}}), {version: null, controls: [], rules: [], rule_states: [], setup: null})
   // The changes of parts of stations: the last MAX_CONTROLS.
   assert.deepEqual(hubOf({hub: {controls: [{id: "x1", key: "K", part: "ac", state: "done"}, null,
     {id: 5, state: "failed", error: "unchanged"}, {}]}}).controls, [
     {id: "x1", state: "done", error: null}, {id: "5", state: "failed", error: "unchanged"}, {id: "", state: "", error: null},
   ])
+  // The rules and their states: objects only, at most MAX_RULES.
+  const rule = {id: "r1", key: "K", on: true, when: "output", max: 1300, part: "charge", value: 30}
+  assert.deepEqual(hubOf({hub: {rules: [rule, 5, null], rule_states: [{id: "r1", active: true}]}}).rules, [rule])
+  assert.deepEqual(hubOf({hub: {rule_states: [{id: "r1", active: true}]}}).rule_states, [{id: "r1", active: true}])
+  assert.equal(hubOf({hub: {rules: Array(MAX_RULES + 1).fill(rule)}}).rules.length, MAX_RULES)
   const many = Array.from({length: MAX_CONTROLS + 3}, (_, i) => ({id: `c${i}`, state: "done"}))
   const controls = hubOf({hub: {controls: many}}).controls
   assert.equal(controls.length, MAX_CONTROLS)
@@ -251,7 +256,7 @@ test("the part of a state about the hub", () => {
     {key: "5037CD3A3B91", name: "Home F5000", model: "F5000LFP", ok: true, linked: true},
     {key: "AABBCCDDEE02", name: "E3600", model: "E3600", ok: false, note: "no key", linked: "yes"},
     null,
-  ]}}}), {version: null, controls: [], setup: {id: "c1", cmd: "sign_in", state: "done", error: null, devices: [
+  ]}}}), {version: null, controls: [], rules: [], rule_states: [], setup: {id: "c1", cmd: "sign_in", state: "done", error: null, devices: [
     {key: "5037CD3A3B91", name: "Home F5000", model: "F5000LFP", ok: true, note: null, linked: true},
     {key: "AABBCCDDEE02", name: "E3600", model: "E3600", ok: false, note: "no key", linked: false},
     {key: "", name: "", model: "", ok: false, note: null, linked: false},
@@ -277,7 +282,7 @@ test("the cloud of a hub: the hub part of a state, and a command", async () => {
   const cloud = hubCloud(deps, CODE)
   const state = await seal(k, {v: 1, t: 1797800000000, stations: [], hub: {version: "0.3.0"}})
   reply = () => new Response(state)
-  assert.deepEqual(await cloud.stations(), {ok: true, body: {stations: [], hub: {version: "0.3.0", controls: [], setup: null}}})
+  assert.deepEqual(await cloud.stations(), {ok: true, body: {stations: [], hub: {version: "0.3.0", controls: [], rules: [], rule_states: [], setup: null}}})
 
   calls.length = 0
   reply = () => new Response(JSON.stringify({queued: true}), {status: 202})

@@ -4590,9 +4590,11 @@ The keys (`assets/js/hub.js`, `tools/diy-hub/seal.go`):
 - A sealed state is AES-256-GCM: the version (1), a nonce (12 bytes),
   the ciphertext and its tag. The additional data is the home. The state
   is JSON: `{"v": 1, "t": <Unix ms>, "stations": [...]}`. Each station
-  has the parts of a station of Pecron (`DIY.Pecron`), with no switches,
-  and more parts that the app does not read yet (solar, grid, AC out, DC
-  out, volts).
+  has the parts of a station of Pecron (`DIY.Pecron`), with its switches
+  (`ac`, `dc`) and the speed of its AC charge (`charge`), and more parts
+  that the app does not read yet (solar, grid, AC out, DC out, volts).
+  The part `hub` has the states of the last changes (`controls`), and the
+  rules with their states (`rules`, `rule_states`).
 - The tests of the page and of the hub use the same key and the same
   sealed state: the two must agree.
 
@@ -4644,7 +4646,19 @@ The limits and the open items:
   a request of the Worker. A limit for each address, or the hub only for
   an account, can come later. Home automation is the part of the app that
   I want to charge for: the relay can be its first part.
-- The hub has no controls: a station of a hub has no switches.
+- The hub changes a station only on a switch of a person in DIY (the
+  command `control`), or by a rule that the person set (the command
+  `rules`). A change goes on the local link (command 0x0013), between two
+  reads. The hub reads the station again, and tells done only when the
+  field has the new value. pecron-monitor tells that an F5000LFP can take
+  a change and not change: the hub then tells "unchanged". A test on a
+  real station is open.
+- The rules run on the hub, after each read (each 5 seconds), with no
+  cloud. For each part, the first rule that matches sets it. A rule that
+  lowers the AC charge or turns a part off acts at once. A rule that
+  raises the charge or turns a part on waits for its time first, and two
+  changes of one part have a gap of 10 seconds. After a change that did
+  not work, the hub tries that part again after one minute.
 
 ### The energy data
 

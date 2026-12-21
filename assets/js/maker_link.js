@@ -473,6 +473,11 @@ export function makerLinkHook(deps) {
           link("hub").command({cmd, keys: keys.filter((key) => typeof key === "string")})
         }
       })
+      // The rules of the person for a hub: the LiveView checks them, and the
+      // hub checks them again (tools/diy-hub/rules.go).
+      this.handleEvent("maker:hub_rules", ({rules}) => {
+        if (Array.isArray(rules)) link("hub").command({cmd: "rules", rules})
+      })
       this.handleEvent("maker:control", ({maker, device, part, on, value}) => {
         if (typeof device !== "string") return
         if (["ac", "dc"].includes(part)) link(maker)?.control(device, part, on === true)

@@ -91,10 +91,14 @@ export async function sealCommand(subtle, k, command, nonce = crypto.getRandomVa
 // The most states of changes of the parts of stations that the page reads
 // (tools/diy-hub/command.go).
 export const MAX_CONTROLS = 16
+// The most rules of a hub (tools/diy-hub/rules.go).
+export const MAX_RULES = 24
 
 // The part of a state about the hub: its version, the state of the last
-// command of a page (setup), and the states of the last changes of the
-// parts of stations (controls). Only the parts that the page uses.
+// command of a page (setup), the states of the last changes of the parts
+// of stations (controls), and the rules of the person with their states
+// (rules, rule_states). Only the parts that the page uses. The LiveView
+// checks each rule (DIYWeb.MakerLink.read_hub/1).
 export function hubOf(state) {
   const hub = state?.hub
   if (!hub || typeof hub !== "object") return null
@@ -106,9 +110,13 @@ export function hubOf(state) {
       state: String(control.state ?? ""),
       error: typeof control.error === "string" ? control.error : null,
     }))
+  const objects = (list) => (Array.isArray(list) ? list : []).slice(0, MAX_RULES)
+    .filter((one) => one !== null && typeof one === "object")
   return {
     version: typeof hub.version === "string" ? hub.version : null,
     controls,
+    rules: objects(hub.rules),
+    rule_states: objects(hub.rule_states),
     setup: setup && {
       id: String(setup.id ?? ""),
       cmd: String(setup.cmd ?? ""),
