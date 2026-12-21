@@ -119,6 +119,13 @@ defmodule DIYWeb.StationScreen do
       </span>
       <span id="screen-live">{live_text(@station)}</span>
     </div>
+    <p
+      :if={@station[:problem]}
+      id="screen-problem"
+      class="line-clamp-2 text-[10px] text-orange-300"
+    >
+      The hub cannot read it: {@station.problem}
+    </p>
     <div class="flex min-h-0 flex-1 items-center gap-2">
       <div class="flex flex-col items-center">
         <svg viewBox="0 0 80 80" class="size-[78px]" role="img" aria-labelledby="screen-battery">
@@ -326,6 +333,10 @@ defmodule DIYWeb.StationScreen do
       <div class="hub-panel flex justify-between gap-2">
         <dt>Link</dt>
         <dd>{if @station.online, do: "Connected", else: "Not connected"}</dd>
+      </div>
+      <div :if={@station[:problem]} class="hub-panel flex flex-col">
+        <dt>Problem</dt>
+        <dd id="screen-hub-problem" class="text-orange-300">{@station.problem}</dd>
       </div>
     </dl>
     """

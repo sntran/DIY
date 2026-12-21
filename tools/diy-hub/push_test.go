@@ -69,6 +69,7 @@ func TestPush(t *testing.T) {
 	now := time.Now()
 	hub.record("5037CD3A3B91", map[string]any{"battery_percentage": 44.0, "total_input_power": 401.0, "total_output_power": 354.0,
 		"dc_data_input_hm": map[string]any{"dc_input_power": 401.0}}, now)
+	hub.problem("AABBCCDDEE01", "", "The router has no address for this station. Is it on the home Wi-Fi?")
 
 	answer, err := sendState(srv.Client(), srv.URL+"/", k, hub, now, nil)
 	watched := answer.Watched
@@ -78,6 +79,10 @@ func TestPush(t *testing.T) {
 	got := relay.states[0]
 	if len(got) != 2 || got[0].ID != "5037CD3A3B91" || !got[0].Online || *got[0].Battery != 44 || *got[0].Solar != 401 || got[1].Online || got[1].Battery != nil {
 		t.Fatalf("stations %+v", got)
+	}
+	// The app tells why the hub cannot read a station.
+	if got[0].Problem != "" || !strings.Contains(got[1].Problem, "no address") {
+		t.Fatalf("problems %q %q", got[0].Problem, got[1].Problem)
 	}
 	// Old data: not online.
 	if _, err := sendState(srv.Client(), srv.URL, k, hub, now.Add(2*staleAfter), nil); err != nil || relay.states[1][0].Online {

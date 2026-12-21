@@ -1101,6 +1101,39 @@ defmodule DIYWeb.MakerLinkLiveTest do
     assert has_element?(view, "#hub-screens #hub-automation-screen")
   end
 
+  test "a home hub is as a router: its one F5000 shows on the one F5000 of the house", %{
+    conn: conn
+  } do
+    build = preset()
+    garage = Enum.find(build.rooms, &(&1.name == "Garage")).id
+    {:ok, build, id} = Build.add_item(build, garage, "power_station")
+    {:ok, build} = Build.update_item(build, id, %{"model" => "pecron_f5000lfp"})
+    view = open(conn, ~p"/inside?#{[item: id]}", build)
+    hub(view, "connected")
+    hub_stations(view, [f5000(%{"ac" => "on", "problem" => "No link: refused"})])
+
+    # No link: the station of the hub shows at once, with no key to unlink.
+    assert has_element?(view, "#maker-auto")
+    refute has_element?(view, "#maker-unlink")
+    refute has_element?(view, "#maker-choices")
+    assert has_element?(view, "#screen-battery", "44%")
+    # The hub tells why it cannot read the station.
+    assert has_element?(view, "#maker-problem", "No link: refused")
+    assert has_element?(view, "#screen-problem", "No link: refused")
+    view |> element("#screen-menu") |> render_click()
+    view |> element("#screen-menu-hub") |> render_click()
+    assert has_element?(view, "#screen-hub-problem", "No link: refused")
+    # A switch of the station works as with a link.
+    render_click(view, "station_page", %{"page" => "control"})
+    view |> element("#screen-switch-ac") |> render_click()
+    assert_push_event(view, "maker:control", %{maker: "hub", part: "ac", on: false})
+
+    # Two stations of the same model on the hub: the person links one.
+    hub_stations(view, [f5000(), f5000(%{"id" => "AABBCCDDEE02", "name" => "Garage F5000"})])
+    refute has_element?(view, "#maker-auto")
+    assert has_element?(view, "#screen-link-1", "Link to Garage F5000")
+  end
+
   test "a home hub: the touch screen of a station, on its model", %{conn: conn} do
     {view, id} = station_page(conn)
     hub(view, "connected")
