@@ -29,6 +29,9 @@ type fakeStation struct {
 	emptyAt  int  // the read (from 1) that gets no data; 0 for none
 	emptyAll bool // each read gets no data
 	badLogin bool
+	// After an empty read, the station sends the state by itself, with
+	// one other message first; or it closes the link.
+	pushAfterEmpty, closeAfterEmpty bool
 	// The answer to a write: "apply" (the field changes), "ignore" (the
 	// station takes it, and the field does not change), "refuse", or
 	// "silent" (no result).
@@ -39,7 +42,9 @@ type fakeStation struct {
 }
 
 // The tests do not wait after a login, or before a second ask.
-func init() { firstReadWait, retryWait = time.Millisecond, time.Millisecond }
+func init() {
+	firstReadWait, retryWait, listenWait = time.Millisecond, time.Millisecond, 50*time.Millisecond
+}
 
 func newFakeStation(t *testing.T, parts ...[]byte) *fakeStation {
 	t.Helper()
@@ -106,6 +111,20 @@ func (f *fakeStation) handle(c net.Conn) {
 			f.mu.Unlock()
 			c.Write(buildFrame(cmdReadAck, nil, fr.id))
 			if empty {
+				f.mu.Lock()
+				push, close := f.pushAfterEmpty, f.closeAfterEmpty
+				f.mu.Unlock()
+				if close && f.reads >= 2 {
+					time.Sleep(150 * time.Millisecond)
+					return
+				}
+				if push && f.reads >= 2 {
+					time.Sleep(150 * time.Millisecond)
+					c.Write(buildFrame(0x7777, []byte("hi"), 0))
+					for _, p := range f.parts {
+						c.Write(buildFrame(cmdReadData, encrypt(f.key, iv, p), 0))
+					}
+				}
 				continue
 			}
 			f.mu.Lock()

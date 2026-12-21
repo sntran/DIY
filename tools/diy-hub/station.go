@@ -21,6 +21,7 @@ import (
 	"net"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -43,6 +44,9 @@ type Session struct {
 	// What the station sent to the last read, in words, when it sent no
 	// data.
 	note string
+	// The address of the station, and the fields of its answer to the
+	// login, in words.
+	addr, loginNote string
 }
 
 // The wait before the first read after the login, and before a second
@@ -52,6 +56,16 @@ type Session struct {
 var (
 	firstReadWait = 500 * time.Millisecond
 	retryWait     = time.Second
+)
+
+// A test for a station that sends no data to a read: the hub keeps the
+// session open for listenWait and records all that the station sends by
+// itself. Some stations with the same Wi-Fi module send their state
+// without an ask. The hub does this test one time for each station, and
+// keeps the result in the problem of the station.
+var (
+	listenWait = 3 * time.Minute
+	listened   sync.Map // address -> result in words
 )
 
 // Dial opens a link to the station at addr (host:port) and logs in with
@@ -70,7 +84,7 @@ func Dial(addr, authKey string, names *Names, timeout time.Duration) (*Session, 
 	if err != nil {
 		return nil, err
 	}
-	s := &Session{conn: conn, r: bufio.NewReader(conn), key: key, names: names, partWait: 3 * time.Second}
+	s := &Session{conn: conn, r: bufio.NewReader(conn), key: key, names: names, partWait: 3 * time.Second, addr: addr}
 	if err := s.login(timeout); err != nil {
 		conn.Close()
 		return nil, err
@@ -130,11 +144,13 @@ func (s *Session) login(timeout time.Duration) error {
 	if f.cmd != cmdLoginReply {
 		return fmt.Errorf("the station sent 0x%04x, not the result of the login", f.cmd)
 	}
-	for _, fld := range parseFields(f.payload) {
+	login := parseFields(f.payload)
+	for _, fld := range login {
 		if fld.kind == kindNumber && fld.num != 0 {
 			return fmt.Errorf("the station refused the login (%v): check the key of the device", fld.num)
 		}
 	}
+	s.loginNote = fieldsNote(login)
 
 	iv := make([]byte, 16)
 	copy(iv, random)
@@ -160,9 +176,104 @@ func (s *Session) Read(timeout time.Duration) (map[string]any, error) {
 		return nil, err
 	}
 	if len(fields) == 0 {
+		fields = s.listenOnce()
+	}
+	if len(fields) == 0 {
 		return map[string]any{}, nil
 	}
 	return decode(fields, s.names), nil
+}
+
+// listenOnce does the listen test one time for each station. It adds the
+// result to the note of the read, and gives the fields that the station
+// sent by itself.
+func (s *Session) listenOnce() []field {
+	if v, ok := listened.Load(s.addr); ok {
+		s.note += "; " + v.(string)
+		return nil
+	}
+	fields, result := s.listen(listenWait)
+	result += "; the login answer was " + s.loginNote
+	listened.Store(s.addr, result)
+	s.note += "; " + result
+	return fields
+}
+
+// listen keeps the session open for d, and records all that the station
+// sends. It stops early when a state with data came.
+func (s *Session) listen(d time.Duration) ([]field, string) {
+	start := time.Now()
+	deadline := start.Add(d)
+	defer s.conn.SetReadDeadline(time.Time{})
+	counts := map[uint16]int{}
+	var order []uint16
+	var fields []field
+	opened := 0
+	end := "the link stayed open"
+	for time.Now().Before(deadline) {
+		s.conn.SetReadDeadline(deadline)
+		f, err := readFrame(s.r)
+		if err != nil {
+			var ne net.Error
+			if !errors.As(err, &ne) || !ne.Timeout() {
+				end = fmt.Sprintf("the station closed the link after %d s", int(time.Since(start).Seconds()))
+			}
+			break
+		}
+		if counts[f.cmd] == 0 {
+			order = append(order, f.cmd)
+		}
+		counts[f.cmd]++
+		if len(f.payload) > 0 && len(f.payload)%aes.BlockSize == 0 {
+			if plain, err := s.decrypt(f.payload); err == nil {
+				opened++
+				if f.cmd == cmdReadData {
+					fields = append(fields, parseFields(plain)...)
+				}
+			}
+		}
+		if len(fields) > 0 {
+			// Wait a short time for more parts of the state.
+			deadline = time.Now().Add(s.partWait)
+		}
+	}
+	minutes := "in " + waitText(d) + " of waiting"
+	if len(order) == 0 {
+		return nil, minutes + " it sent nothing, and " + end
+	}
+	var sent []string
+	for _, c := range order {
+		sent = append(sent, fmt.Sprintf("0x%04x ×%d", c, counts[c]))
+	}
+	return fields, fmt.Sprintf("%s it sent %s (%d that the key opens), and %s",
+		minutes, strings.Join(sent, ", "), opened, end)
+}
+
+// waitText gives a wait in words: "3 minutes" or "50 ms".
+func waitText(d time.Duration) string {
+	if d >= time.Minute && d%time.Minute == 0 {
+		return fmt.Sprintf("%d minutes", d/time.Minute)
+	}
+	return d.String()
+}
+
+// fieldsNote gives fields in words, for example "1=0, 2=(4 bytes)".
+func fieldsNote(fields []field) string {
+	if len(fields) == 0 {
+		return "empty"
+	}
+	var out []string
+	for _, f := range fields {
+		switch f.kind {
+		case kindNumber:
+			out = append(out, fmt.Sprintf("%d=%v", f.id, f.num))
+		case kindBool:
+			out = append(out, fmt.Sprintf("%d=%v", f.id, f.b))
+		default:
+			out = append(out, fmt.Sprintf("%d=(%d bytes)", f.id, len(f.bytes)))
+		}
+	}
+	return strings.Join(out, ", ")
 }
 
 // Note tells what the station sent to the last read with no data: the
