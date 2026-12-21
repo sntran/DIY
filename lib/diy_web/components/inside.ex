@@ -686,7 +686,7 @@ defmodule DIYWeb.Inside do
   # The energy of the battery of a station and its extra batteries, in kWh.
   defp battery_kwh(%{params: params}) do
     kwh = (params["kwh"] || 0) + (params["extra_kwh"] || 0)
-    if is_number(kwh) and kwh > 0, do: kwh
+    if kwh > 0, do: kwh
   end
 
   # A number of a power station, or "Not known".
