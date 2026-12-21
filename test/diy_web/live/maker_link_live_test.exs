@@ -782,8 +782,8 @@ defmodule DIYWeb.MakerLinkLiveTest do
 
     refute has_element?(view, "#hub-version")
     assert has_element?(view, "#hub-setup", "Select the ones to link")
-    assert has_element?(view, "#hub-link input[value=5037CD3A3B91]:not([disabled])")
-    assert has_element?(view, "#hub-link input[value=AABBCCDDEE01][disabled][checked]")
+    assert has_element?(view, "#hub-link input[value='5037CD3A3B91']:not([disabled])")
+    assert has_element?(view, "#hub-link input[value='AABBCCDDEE01'][disabled][checked]")
     assert has_element?(view, "#hub-link", "AABBCCDDEE01 (E3600): linked to the hub")
     assert has_element?(view, "#hub-link", "E3600_BE48 (unknown model): no key")
 
