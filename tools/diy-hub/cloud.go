@@ -6,8 +6,10 @@ package main
 // come from pecron-monitor (cloud_api.py and constants.py). The program
 // keeps no password and no token: only the keys of the devices.
 //
-// The setup uses only calls that read. It never calls regenerateAuthKey:
-// a new key can stop the link of the Pecron app to the station.
+// The setup reads the key of a station with getAuthKey. Some accounts do
+// not have that call (the cloud answers 404). For those, the person can
+// ask for a new key (regenerateAuthKey) in DIY, one station at a time: a
+// new key replaces the old key of the station in the cloud.
 
 import (
 	"bytes"
@@ -257,7 +259,18 @@ func (c *Cloud) Devices() ([]CloudDevice, error) {
 // AuthKey gives the key of the local link of a station. It uses only
 // getAuthKey, which reads the key.
 func (c *Cloud) AuthKey(pk, dk string) (string, error) {
-	a, err := c.call("POST", "/v2/binding/enduserapi/getAuthKey", url.Values{"pk": {pk}, "dk": {dk}})
+	return c.authKey("getAuthKey", pk, dk)
+}
+
+// NewAuthKey makes a new key of the local link of a station
+// (regenerateAuthKey), and gives it. The old key of the station stops.
+// The hub calls it only on a command of the person (command.go).
+func (c *Cloud) NewAuthKey(pk, dk string) (string, error) {
+	return c.authKey("regenerateAuthKey", pk, dk)
+}
+
+func (c *Cloud) authKey(call, pk, dk string) (string, error) {
+	a, err := c.call("POST", "/v2/binding/enduserapi/"+call, url.Values{"pk": {pk}, "dk": {dk}})
 	if err != nil {
 		return "", err
 	}

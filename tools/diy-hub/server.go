@@ -44,6 +44,7 @@ type app struct {
 	seen         []string
 	candidates   []DeviceConfig
 	candidatesAt time.Time
+	session      *session // the last sign-in, for a new key (command.go)
 }
 
 // The shortest time between two updates that pages of DIY ask for.

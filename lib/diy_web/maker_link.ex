@@ -391,6 +391,13 @@ defmodule DIYWeb.MakerLink do
 
   def handle_event("maker_hub_unlink", _params, socket), do: {:halt, socket}
 
+  # A new key of a station that gave no key: the hub asks the cloud of the
+  # maker for it. Only the person asks, one station at a time.
+  def handle_event("maker_hub_new_key", %{"key" => key}, socket),
+    do: hub_command(socket, "new_key", [key])
+
+  def handle_event("maker_hub_new_key", _params, socket), do: {:halt, socket}
+
   # The end of a command: it went to the relay, or an error. The hub tells
   # what it did in its next state.
   def handle_event("maker:command_done", %{"maker" => "hub"} = params, socket) do
@@ -450,7 +457,7 @@ defmodule DIYWeb.MakerLink do
     devices = if is_list(setup["devices"]), do: setup["devices"], else: []
 
     %{
-      cmd: if(setup["cmd"] in ~w(sign_in link unlink), do: setup["cmd"]),
+      cmd: if(setup["cmd"] in ~w(sign_in link unlink new_key), do: setup["cmd"]),
       state: if(setup["state"] in ~w(working done failed), do: setup["state"]),
       error: text(setup["error"]),
       devices:
@@ -478,12 +485,18 @@ defmodule DIYWeb.MakerLink do
   def setup_text(%{state: "working", cmd: "sign_in"}),
     do: "The hub signs in to your account."
 
+  def setup_text(%{state: "working", cmd: "new_key"}),
+    do: "The hub asks Pecron for a new key."
+
   def setup_text(%{state: "working"}), do: "The hub does it now."
   def setup_text(%{state: "failed", error: error}), do: error || "The hub did not do it."
   def setup_text(%{state: "done", cmd: "sign_in", devices: []}), do: "The account has no devices."
 
   def setup_text(%{state: "done", cmd: "sign_in"}),
     do: "The hub found these devices. Select the ones to link to the hub."
+
+  def setup_text(%{state: "done", cmd: "new_key"}),
+    do: "Pecron made a new key. Select the station to link it to the hub."
 
   def setup_text(%{state: "done"}), do: "Done. The hub reads its devices now."
   def setup_text(_setup), do: nil
@@ -795,6 +808,13 @@ defmodule DIYWeb.MakerLink do
         phx-submit="maker_hub_link"
         class="space-y-1"
       >
+        <p
+          :if={Enum.any?(@setup.devices, &(not &1.ok and not &1.linked))}
+          id="hub-new-key-help"
+          class="text-xs opacity-70"
+        >
+          When Pecron gives no key for a station, "Make a new key" asks Pecron for a new one. The old key of the station stops.
+        </p>
         <div :for={device <- @setup.devices} class="flex flex-wrap gap-2 items-center text-sm">
           <label class="flex gap-2 items-center">
             <input
@@ -807,6 +827,17 @@ defmodule DIYWeb.MakerLink do
             />
             <span>{device_label(device)}</span>
           </label>
+          <button
+            :if={not device.ok and not device.linked}
+            type="button"
+            id={"hub-new-key-#{device.key}"}
+            phx-click="maker_hub_new_key"
+            phx-value-key={device.key}
+            data-confirm="Pecron makes a new key for this station, and its old key stops. Make a new key?"
+            class="btn btn-xs"
+          >
+            Make a new key
+          </button>
           <button
             :if={device.linked}
             type="button"

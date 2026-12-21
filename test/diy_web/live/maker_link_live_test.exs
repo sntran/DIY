@@ -815,11 +815,35 @@ defmodule DIYWeb.MakerLinkLiveTest do
     assert_push_event(view, "maker:hub_command", %{cmd: "unlink", keys: ["AABBCCDDEE01"]})
     render_click(view, "maker_hub_unlink", %{})
 
+    # A new key of a station that gave no key, after a question of the
+    # browser.
+    assert has_element?(view, "#hub-new-key-help")
+    assert has_element?(view, "#hub-new-key-AABBCCDDEE02[data-confirm]")
+    refute has_element?(view, "#hub-new-key-5037CD3A3B91")
+    refute has_element?(view, "#hub-new-key-AABBCCDDEE01")
+    view |> element("#hub-new-key-AABBCCDDEE02") |> render_click()
+    assert_push_event(view, "maker:hub_command", %{cmd: "new_key", keys: ["AABBCCDDEE02"]})
+    render_click(view, "maker_hub_new_key", %{})
+
     # The hub tells what it did, or why it did not.
     hub_state(view, %{"setup" => %{"cmd" => "link", "state" => "done", "devices" => []}})
     assert has_element?(view, "#hub-setup", "Done. The hub reads its devices now.")
     hub_state(view, %{"setup" => %{"cmd" => "link", "state" => "working"}})
     assert has_element?(view, "#hub-setup", "The hub does it now.")
+    hub_state(view, %{"setup" => %{"cmd" => "new_key", "state" => "working"}})
+    assert has_element?(view, "#hub-setup", "The hub asks Pecron for a new key.")
+
+    hub_state(view, %{
+      "setup" => %{
+        "cmd" => "new_key",
+        "state" => "done",
+        "devices" => [%{"key" => "AABBCCDDEE02", "model" => "E3600", "ok" => true}]
+      }
+    })
+
+    assert has_element?(view, "#hub-setup", "Pecron made a new key.")
+    assert has_element?(view, "#hub-link input[value='AABBCCDDEE02']:not([disabled])")
+    refute has_element?(view, "#hub-new-key-help")
 
     hub_state(view, %{
       "setup" => %{"cmd" => "sign_in", "state" => "failed", "error" => "Wrong password."}

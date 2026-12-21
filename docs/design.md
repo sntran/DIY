@@ -4531,6 +4531,10 @@ I run the hub on my router (a GL.iNet Flint 2, OpenWrt). The parts:
    time and finds the keys of the stations), then the devices to link. A
    command goes through the relay, sealed with the pairing code
    (`tools/diy-hub/command.go`): the server cannot read the password.
+   When the cloud of Pecron gives no key for a station (some accounts do
+   not have `getAuthKey`), the card shows "Make a new key": the hub asks
+   the cloud for a new key (`regenerateAuthKey`), one station at a time,
+   only on my tap. The old key of the station stops.
 3. The hub sends the state of its stations, sealed, to the relay of the
    app (`relay.js`, `/hub/<home>`). The hub opens no port of the router:
    it only sends. The state also has the part `hub`: the version of the

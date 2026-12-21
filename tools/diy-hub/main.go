@@ -102,7 +102,7 @@ func setup(in *bufio.Reader, out io.Writer, path string, r Region, client *http.
 		return err
 	}
 	old, _ := loadConfig(path)
-	cfg, results, err := fetchConfig(r, email, password, client, old)
+	cfg, results, _, err := fetchConfig(r, email, password, client, old)
 	password = ""
 	for _, res := range results {
 		if res.OK {
@@ -131,20 +131,20 @@ type Result struct {
 }
 
 // fetchConfig signs in to the cloud and makes a new config with the key
-// and the names of each station. It keeps the other values of the old
-// config, and the address of each station that it knows.
-func fetchConfig(r Region, email, password string, client *http.Client, old *Config) (*Config, []Result, error) {
+// of each station. It also gives the sign-in and the stations with no key
+// (session), for a new key (command.go).
+func fetchConfig(r Region, email, password string, client *http.Client, old *Config) (*Config, []Result, *session, error) {
 	cloud, err := SignIn(r, email, password, client)
 	password = ""
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	devices, err := cloud.Devices()
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	if len(devices) == 0 {
-		return nil, nil, errors.New("the Pecron account has no station")
+		return nil, nil, nil, errors.New("the Pecron account has no station")
 	}
 	cfg := defaultConfig()
 	if old != nil {
@@ -152,43 +152,61 @@ func fetchConfig(r Region, email, password string, client *http.Client, old *Con
 	}
 	if cfg.Code == "" {
 		if cfg.Code, err = NewCode(); err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 	}
+	sess := &session{cloud: cloud, names: map[string]*Names{}, old: old}
 	var results []Result
-	namesOf := map[string]*Names{}
 	for _, d := range devices {
 		res := Result{Name: d.Name, Model: d.Product, Key: d.DeviceKey}
 		key, err := cloud.AuthKey(d.ProductKey, d.DeviceKey)
 		if err != nil {
 			res.Note = "no key: " + err.Error()
+			sess.missing = append(sess.missing, d)
 			results = append(results, res)
 			continue
 		}
-		if namesOf[d.ProductKey] == nil {
-			if n, err := cloud.Names(d.ProductKey); err == nil {
-				namesOf[d.ProductKey] = n
-			} else {
-				res.Note = "no data model; the hub uses the known names"
-			}
-		}
-		dc := DeviceConfig{Name: d.Name, Model: d.Product, ProductKey: d.ProductKey,
-			DeviceKey: d.DeviceKey, AuthKey: key, Names: namesOf[d.ProductKey]}
-		if old != nil {
-			for _, o := range old.Devices {
-				if o.DeviceKey == d.DeviceKey {
-					dc.IP = o.IP
-				}
-			}
-		}
+		dc, note := sess.station(d, key)
+		res.OK, res.Note = true, note
 		cfg.Devices = append(cfg.Devices, dc)
-		res.OK = true
 		results = append(results, res)
 	}
 	if len(cfg.Devices) == 0 {
-		return nil, results, errors.New("no station gave a key")
+		return nil, results, sess, errors.New("no station gave a key")
 	}
-	return cfg, results, nil
+	return cfg, results, sess, nil
+}
+
+// session is a sign-in to the cloud: its client (with the token), the
+// stations with no key, the data models that it read, and the old config.
+type session struct {
+	cloud   *Cloud
+	missing []CloudDevice
+	names   map[string]*Names
+	old     *Config
+}
+
+// station makes the config of a station with its key. The note tells when
+// the hub has no data model of the station.
+func (s *session) station(d CloudDevice, key string) (DeviceConfig, string) {
+	note := ""
+	if s.names[d.ProductKey] == nil {
+		if n, err := s.cloud.Names(d.ProductKey); err == nil {
+			s.names[d.ProductKey] = n
+		} else {
+			note = "no data model; the hub uses the known names"
+		}
+	}
+	dc := DeviceConfig{Name: d.Name, Model: d.Product, ProductKey: d.ProductKey,
+		DeviceKey: d.DeviceKey, AuthKey: key, Names: s.names[d.ProductKey]}
+	if s.old != nil {
+		for _, o := range s.old.Devices {
+			if o.DeviceKey == d.DeviceKey {
+				dc.IP = o.IP
+			}
+		}
+	}
+	return dc, note
 }
 
 // pairLink is the link that pairs the app with the hub. The code is

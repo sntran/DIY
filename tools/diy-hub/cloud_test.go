@@ -25,6 +25,8 @@ type fakeCloud struct {
 	mu        sync.Mutex
 	paths     []string
 	noDevices bool
+	noNewKey  bool // regenerateAuthKey refuses
+	noKeys    bool // the cloud has no getAuthKey (404)
 }
 
 func (c *fakeCloud) handler(t *testing.T) http.Handler {
@@ -74,12 +76,23 @@ func (c *fakeCloud) handler(t *testing.T) http.Handler {
 				{"productKey": "p11wV4", "deviceKey": "AABBCCDDEE02", "productName": "E3600LFP"},
 			}})
 		case "/v2/binding/enduserapi/getAuthKey":
+			if c.noKeys {
+				http.NotFound(w, r)
+				return
+			}
 			r.ParseForm()
 			if r.Form.Get("dk") == "AABBCCDDEE02" {
 				reply(4007, nil)
 				return
 			}
 			reply(200, map[string]string{"authKey": "MDEyMzQ1Njc4OWFiY2RlZg=="})
+		case "/v2/binding/enduserapi/regenerateAuthKey":
+			if c.noNewKey {
+				reply(5000, nil)
+				return
+			}
+			r.ParseForm()
+			reply(200, map[string]string{"authKey": "bmV3a2V5LSIgKyBkaw==" + r.Form.Get("dk")})
 		case "/v2/binding/enduserapi/productTSL":
 			if r.URL.Query().Get("pk") == "p11wV4" {
 				reply(500, nil)
