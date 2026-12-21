@@ -36,7 +36,7 @@ type app struct {
 	cfg     *Config
 	hub     *Hub
 	stop    chan struct{}
-	lastAsk time.Time // the last update that a page of DIY asked for
+	lastAsk time.Time      // the last update that a page of DIY asked for
 	readers sync.WaitGroup // the watchers of the stations
 
 	// The commands of the pages (command.go): the state of the last one,
