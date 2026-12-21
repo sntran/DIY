@@ -1242,13 +1242,13 @@ defmodule DIYWeb.MakerLinkLiveTest do
       "when" => "output",
       "min" => "2800",
       "max" => "",
-      "for" => "",
+      "for" => "15",
       "then" => "charge:0"
     })
 
     assert_push_event(view, "maker:hub_rules", %{rules: sent})
     new = List.last(sent)
-    assert %{key: "5037CD3A3B91", on: true, when: "output", min: 2800.0, max: nil, for: 0} = new
+    assert %{key: "5037CD3A3B91", on: true, when: "output", min: 2800.0, max: nil, for: 15} = new
     assert %{part: "charge", value: 0} = new
     assert new.id =~ ~r/\Ar[0-9a-f]{12}\z/
     render_hook(view, "maker:command_done", %{"maker" => "hub", "cmd" => "rules", "id" => "c23"})
