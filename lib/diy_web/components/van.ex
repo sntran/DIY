@@ -22,7 +22,7 @@ defmodule DIYWeb.VanPage do
   use DIYWeb, :html
 
   alias DIY.{Build, Catalog, Layout, Van}
-  alias DIYWeb.{Cutaway, Format, Icon, Inside, Scene}
+  alias DIYWeb.{Format, Icon, Inside, SceneView}
 
   attr :build, :map, required: true
   attr :van_id, :string, default: nil
@@ -93,7 +93,12 @@ defmodule DIYWeb.VanPage do
         </nav>
 
         <div class="flex items-center justify-between gap-2">
-          <p class="text-sm">{model_name(@van)}</p>
+          <div>
+            <p class="text-sm">{model_name(@van)}</p>
+            <p id="van-belts" class="text-sm font-bold">
+              {Van.belts(@build, @van.id)} seats with belts
+            </p>
+          </div>
           <.link patch={~p"/van?#{[id: @van.id, item: @van.id]}"} id="van-numbers" class="btn btn-sm">
             The numbers of the van
           </.link>
@@ -105,19 +110,17 @@ defmodule DIYWeb.VanPage do
             else: "These numbers are typical of the model. Check them on the label in the door frame."}
         </p>
 
-        <div id="van-picture" class="overflow-hidden rounded-box">
-          <Scene.van id="van-scene" parts={@scene} />
-        </div>
-
         <.plan
           :if={@view}
           build={@build}
           van={@van}
+          item={@item}
           view={@view}
           zone={@zone}
           status={@status}
           temps={@temps}
         />
+        <.side :if={@view} build={@build} van={@van} />
         <.weight weight={@weight} />
         <.power power={@power} hours={@van.params["drive_hours"]} />
         <.notes warnings={Van.warnings(@build, @van)} />
@@ -162,6 +165,156 @@ defmodule DIYWeb.VanPage do
       {_zone, item} -> {:ok, item}
       nil -> {:error, :item}
     end
+  end
+
+  attr :build, :map, required: true
+  attr :van, :map, required: true
+
+  # The van from its side, with the front at the left (as the plan): the
+  # height of each item over the floor. The seats are gray. An item on the
+  # roof of the van is over the roof. A list gives the same facts to a
+  # screen reader.
+  defp side(assigns) do
+    size = Catalog.van_size(assigns.van.params["model"])
+    long = size.cargo_length + Layout.cab()
+    high = size.cargo_height
+    parts = side_parts(assigns.build, assigns.van, high)
+    # Room over the roof for the items on it.
+    over = parts |> Enum.map(&(&1.z + &1.h - high)) |> Enum.max(fn -> 0 end) |> max(0)
+
+    assigns =
+      assign(assigns,
+        long: long,
+        high: high,
+        top: high + over + 6,
+        cargo: size.cargo_length,
+        rear: Van.axles(assigns.van).rear,
+        seats: side_seats(size),
+        parts: parts,
+        ground: size.height + over
+      )
+
+    ~H"""
+    <div id="van-side" class="card card-border p-4 space-y-2">
+      <h2 class="text-lg font-bold">Side view</h2>
+      <svg
+        viewBox={"-14 -4 #{@long + 18} #{@top + 8}"}
+        class="w-full h-auto"
+        aria-hidden="true"
+      >
+        <rect
+          x="0"
+          y={@top - @high}
+          width={@long}
+          height={@high}
+          class="fill-base-200 stroke-base-300"
+        />
+        <rect x="0" y={@top - @high} width={@long - @cargo} height={@high} class="fill-base-300/50" />
+        <rect
+          x={@long - @rear - 17}
+          y={@top - 11}
+          width="34"
+          height="11"
+          rx="3"
+          class="fill-base-300"
+        />
+        <g
+          :for={z <- Enum.filter([12, 24, 36, 48, 60, 72], &(&1 < @high))}
+          class="text-base-content/50"
+        >
+          <line x1="-3" x2={@long} y1={@top - z} y2={@top - z} class="stroke-base-content/10" />
+          <text x="-4" y={@top - z + 1.5} font-size="4.5" text-anchor="end" fill="currentColor">
+            {z}
+          </text>
+        </g>
+        <rect
+          :for={{y, d, h} <- @seats}
+          x={@long - y - d}
+          y={@top - h}
+          width={d}
+          height={h}
+          rx="2"
+          class="fill-base-content/30"
+        />
+        <g :for={part <- @parts} id={"van-side-#{part.id}"}>
+          <rect
+            x={@long - part.y - part.d}
+            y={@top - part.z - part.h}
+            width={part.d}
+            height={part.h}
+            rx="1.5"
+            class="fill-primary/25 stroke-primary"
+            stroke-width="0.6"
+          />
+        </g>
+        <g :for={part <- @parts} aria-hidden="true">
+          <circle
+            cx={@long - part.y - part.d + 4.5}
+            cy={@top - part.z - part.h + 4.5}
+            r="3.6"
+            class="fill-primary"
+          />
+          <text
+            x={@long - part.y - part.d + 4.5}
+            y={@top - part.z - part.h + 6}
+            font-size="4.5"
+            text-anchor="middle"
+            class="fill-primary-content font-bold"
+          >
+            {part.n}
+          </text>
+        </g>
+        <text x="2" y={@top - @high - 1.5} font-size="4.5" class="fill-base-content/60">
+          Front
+        </text>
+      </svg>
+      <p id="van-side-top" class="text-sm">
+        The top of the van is {Inside.feet(@ground)} over the ground.
+      </p>
+      <ol id="van-side-list" class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-sm">
+        <li :for={part <- Enum.sort_by(@parts, & &1.n)} class="flex items-center gap-2">
+          <span class="badge badge-primary badge-sm" aria-hidden="true">{part.n}</span>
+          <span class="flex-1">{part.name}</span>
+          <span class="tabular-nums" aria-label={"#{part.z} to #{part.z + part.h} in over the floor"}>
+            {if part.z > 0, do: "#{part.z}–"}{part.z + part.h} in
+          </span>
+        </li>
+      </ol>
+    </div>
+    """
+  end
+
+  # The seats of the cab from the side: `{y, d, height}` in inches, 40 in
+  # high (as on the plan). A seat in the back is an item.
+  defp side_seats(size), do: [{size.cargo_length + 6, 22, 40}]
+
+  # The items of the van from the side: the place of each one along the
+  # van, its bottom over the floor and its height (inches). An item of the
+  # roof is on the roof. The shell has no place.
+  defp side_parts(build, van, high) do
+    for zone <- Build.zones(build, van.id),
+        zone.plan != nil and zone.place != :engine,
+        item <- Build.items_in(build, zone.id) do
+      {_w, _d, h} = Layout.size(item)
+      {_ew, ed} = Layout.extent(item)
+      z = if zone.place == :van_roof, do: high, else: 0
+      z = z + Catalog.lift(item.type)
+
+      %{
+        id: item.id,
+        name: Catalog.name(item),
+        y: zone.plan.y + item.at.y,
+        d: ed,
+        z: z,
+        h: h
+      }
+    end
+    # A number for each item from the front, and the tall items paint
+    # first, so that an item under a bed shows on it.
+    |> Enum.sort_by(&(-&1.y))
+    |> Enum.with_index(1)
+    |> Enum.map(fn {part, n} -> Map.put(part, :n, n) end)
+    |> Enum.sort_by(&(-&1.h))
   end
 
   attr :weight, :map, required: true
@@ -380,28 +533,22 @@ defmodule DIYWeb.VanPage do
   attr :zone, :map, default: nil
   attr :status, :string, default: nil
   attr :temps, :map, default: %{}, doc: "the mean temperature (°F) of January and July"
+  attr :item, :string, default: nil
 
-  # The inside of the van, cut open: the plan of its zones and its items
-  # (the hook Plan). Then the bar of the chosen zone, and the list.
+  # The inside of the van: the scene of the van, from above and in 3D
+  # (`DIYWeb.SceneView.scene/1`). Then the bar of the chosen zone, and the
+  # list.
   defp plan(assigns) do
     ~H"""
     <div class="space-y-1">
       <h2 class="text-lg font-bold">Inside the van</h2>
-      <div id={"van-plan-#{@van.id}"} phx-hook="Plan" class="space-y-2">
-        <div class="flex items-center gap-2 overflow-x-auto pb-1">
-          <button
-            :for={level <- Enum.reverse(@view.levels)}
-            type="button"
-            data-focus={level.id}
-            class="btn btn-sm btn-ghost shrink-0 px-2 aria-pressed:bg-base-300 aria-pressed:shadow-[inset_0_-3px_0_var(--color-base-content)]"
-          >
-            {level.name}
-          </button>
-        </div>
-        <div class="relative h-[min(60dvh,95vw)] overflow-hidden rounded-box border border-base-300">
-          <Cutaway.cutaway view={@view} selected={@zone && @zone.id} />
-          <Inside.zoom all="Show all the van" />
-        </div>
+      <div id={"van-plan-#{@van.id}"} data-plan-root class="space-y-2">
+        <SceneView.scene
+          id={"van-scene-#{@van.id}"}
+          facts={DIYWeb.VanScene.scene(@build, @van)}
+          item={@item}
+          room={@zone && @zone.id}
+        />
         <.zone_bar :if={@zone} van={@van} zone={@zone} build={@build} />
         <.shell build={@build} van={@van} />
         <details id="van-sources" class="text-xs">

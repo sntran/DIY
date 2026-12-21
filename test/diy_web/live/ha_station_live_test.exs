@@ -451,8 +451,8 @@ defmodule DIYWeb.HaStationLiveTest do
     # The plan shows no state of the device: it is "on" when one of its
     # modes is on. The panel tells why the numbers and the switches went.
     assert HomeAssistant.item_states(assigns) == %{}
-    assert has_element?(view, "#plan-item-#{item}")
-    refute has_element?(view, ~s(#plan-item-#{item}[data-ha]))
+    assert DIYWeb.SceneFacts.item(DIYWeb.SceneFacts.facts(view), item)
+    assert has_element?(view, ~s(#house-scene[data-states="{}"]))
 
     assert has_element?(
              view,

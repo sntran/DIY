@@ -161,6 +161,15 @@ defmodule DIY.Catalog do
        "rear_empty" => 2520
      },
      "The rating (9,070 lb) and the empty weight (5,552 lb, rear wheel drive): Ford, 2025 Transit Technical Specifications. 55% of the empty weight is on the front axle of the van with all wheel drive (3,135 and 2,605 lb): Cars.com. The app uses this split. It does not know the ratings of the axles."},
+    {"transit_148_passenger", "Ford Transit 350 passenger van, 148 in, high roof",
+     %{
+       "gvwr" => 9250,
+       "front_gawr" => 0,
+       "rear_gawr" => 0,
+       "front_empty" => 3511,
+       "rear_empty" => 2873
+     },
+     "The rating (9,250 lb) and the empty weight (6,384 lb, EcoBoost, rear wheel drive, 12 seats): Ford, 2025 Transit Technical Specifications, the passenger van with the long body and the high roof. The empty weight has the seats in it. The app does not know the ratings of the axles. 55% of the empty weight on the front axle is a guess of the app."},
     {"sprinter_144", "Mercedes-Benz Sprinter 2500, 144 in, high roof",
      %{
        "gvwr" => 9050,
@@ -199,6 +208,69 @@ defmodule DIY.Catalog do
   # height. "other" is a station
   # that the app does not know. It keeps its numbers, and it has the look
   # and the size of the kind (the F5000LFP).
+  # The models of some items of a van, with their numbers, their size and
+  # their source (the panel shows it). The size is in inches: across the
+  # van, along it, and high (`{w, d, h}`). "other" is an item that the app
+  # does not know: it keeps its numbers and the typical size of its kind.
+  @item_models %{
+    "van_table" => [
+      {"lagun", "Lagun table", %{"weight" => 10}, {22, 19, 28},
+       "A Lagun kit (VanSpeed): a top of 22 by 19 in, and 10 lb. The leg is 23 in to the top of its plate (Sandy Vans), so the top is near 28 in over the floor."}
+    ],
+    "van_fridge" => [
+      {"glacier_38", "EcoFlow Glacier, 38 L", %{"weight" => 51}, {15, 31, 18},
+       "Wild Oak Trail, the EcoFlow Glacier: 30.6 by 15.2 by 17.5 in with no wheels and no handle (33.6 in long with them), and 50.7 lb."}
+    ],
+    "water_tank" => [
+      {"nw_sp_c_36", "NW Conversions 36 gal wheel well tank", %{"weight" => 31}, {16, 48, 16},
+       "Vanlife Outfitters, the NW Conversions SP-C-36: 48 by 16 by 16 in, and 31 lb empty. It goes against the wall, with its arch over a wheel well."}
+    ],
+    "van_toilet" => [
+      {"natures_head", "Nature's Head", %{"weight" => 28}, {19, 21, 21},
+       "The sellers of the Nature's Head give 19 by 19 in to 19 by 21 in, 21 in high, and 28 lb. The app uses the larger size."}
+    ],
+    "van_ac" => [
+      {"wave_3", "EcoFlow WAVE 3", %{"cool_w" => 690, "heat_w" => 645, "weight" => 34},
+       {12, 20, 13},
+       "EcoFlow, the specifications of the WAVE 3: 6,100 BTU of cooling with 690 W from an outlet, 6,800 BTU of heat with 645 W, 33.7 lb, and 20.4 by 11.7 by 13.2 in. Its add-on battery (1,024 Wh, 21.4 lb) is not in these numbers."}
+    ],
+    "van_solar" => [
+      {"ecoworthy_195", "ECO-WORTHY 195 W bifacial", %{"watts" => 195, "weight" => 21},
+       {53, 26, 2},
+       "ECO-WORTHY, the page of the 195 W 12 V bifacial panel: 52.6 by 26.4 by 1.4 in, and 20.5 lb. On a rack, the long side goes across the van. For more panels, add one for each panel."}
+    ],
+    "roof_deck" => [
+      {"flatline_32x18", "Flatline deck, 31.6 by 17.75 in", %{"weight" => 9}, {18, 32, 1},
+       "Flatline, the universal decking panels: 3/16 in aluminum, for 80/20 crossbars, 31.6 by 17.75 in and 8.7 lb. Unaka and DIYvan say not to stand on their racks, and Flatline gives no load to stand on."},
+      {"flatline_32x12", "Flatline deck, 31.6 by 11.75 in", %{"weight" => 6}, {12, 32, 1},
+       "Flatline, the universal decking panels: 31.6 by 11.75 in and 6.2 lb. Unaka and DIYvan say not to stand on their racks."},
+      {"flatline_17x18", "Flatline deck, 16.6 by 17.75 in", %{"weight" => 5}, {18, 17, 1},
+       "Flatline, the universal decking panels: 16.6 by 17.75 in and 4.5 lb. Unaka and DIYvan say not to stand on their racks."},
+      {"flatline_17x12", "Flatline deck, 16.6 by 11.75 in", %{"weight" => 3}, {12, 17, 1},
+       "Flatline, the universal decking panels: 16.6 by 11.75 in and 3.2 lb. Unaka and DIYvan say not to stand on their racks."}
+    ],
+    "van_seat" => [
+      {"transit_bench_54", "Ford bench, 3 seats, 54 in", %{"seats" => 3, "weight" => 0},
+       {54, 22, 40},
+       "Ford Transit USA Forum (\"3-2-3 rear seat configuration ideas\", \"2 person seat 32 vs 36\") and Truck Seat Warehouse give the widths and depths. The height (40 in) is a guess of the app. The empty weight of a passenger van has the seats of the factory, so a seat of the factory adds no weight. For a seat from another place, give its weight."},
+      {"transit_bench_36", "Ford bench, 2 seats, 36 in", %{"seats" => 2, "weight" => 0},
+       {36, 21, 40},
+       "Ford Transit USA Forum (\"3-2-3 rear seat configuration ideas\", \"2 person seat 32 vs 36\") and Truck Seat Warehouse give the widths and depths. The height (40 in) is a guess of the app. The empty weight of a passenger van has the seats of the factory, so a seat of the factory adds no weight. For a seat from another place, give its weight."},
+      {"transit_bench_31d", "Ford bench, 2 seats, 31 in, driver side",
+       %{"seats" => 2, "weight" => 0}, {31, 21, 40},
+       "Ford Transit USA Forum (\"3-2-3 rear seat configuration ideas\", \"2 person seat 32 vs 36\") and Truck Seat Warehouse give the widths and depths. The height (40 in) is a guess of the app. The empty weight of a passenger van has the seats of the factory, so a seat of the factory adds no weight. For a seat from another place, give its weight. The two 31 in benches are not the same: each has its legs for its side."},
+      {"transit_bench_31p", "Ford bench, 2 seats, 31 in, door side",
+       %{"seats" => 2, "weight" => 0}, {31, 21, 40},
+       "Ford Transit USA Forum (\"3-2-3 rear seat configuration ideas\", \"2 person seat 32 vs 36\") and Truck Seat Warehouse give the widths and depths. The height (40 in) is a guess of the app. The empty weight of a passenger van has the seats of the factory, so a seat of the factory adds no weight. For a seat from another place, give its weight. The two 31 in benches are not the same: each has its legs for its side."},
+      {"transit_single", "Ford single seat, 16 in", %{"seats" => 1, "weight" => 0}, {16, 20, 40},
+       "Ford Transit USA Forum (\"3-2-3 rear seat configuration ideas\", \"2 person seat 32 vs 36\") and Truck Seat Warehouse give the widths and depths. The height (40 in) is a guess of the app. The empty weight of a passenger van has the seats of the factory, so a seat of the factory adds no weight. For a seat from another place, give its weight."}
+    ],
+    "scooter" => [
+      {"segway_max_g30p", "Segway Ninebot Max G30P", %{"weight" => 41}, {19, 46, 21},
+       "Segway, the specifications of the Ninebot Max: 45.9 by 18.6 in, 21 in high when it is folded (47.4 in open), and 41.2 lb."}
+    ]
+  }
+
   @station_models [
     {"pecron_f5000lfp", "Pecron F5000LFP",
      %{"kwh" => 5.12, "output_w" => 7200, "charge_w" => 1800, "solar_w" => 5800, "weight" => 124},
@@ -208,6 +280,10 @@ defmodule DIY.Catalog do
      %{"kwh" => 3.84, "output_w" => 4200, "charge_w" => 1800, "solar_w" => 3000, "weight" => 87},
      {18, 12, 15},
      "Pecron, the page of the E3800LFP: 3,840 Wh, 4,200 W at 120 V, an AC charge of 3,200 W with the 30 A cable (1,800 W with the 15 A cable), 3,000 W of solar input, 87.3 lb, and 17.5 by 12.1 by 14.7 in. The front is 17.5 in wide. It has no wheels: its cart is an accessory that the app does not show."},
+    {"pecron_e3600lfp", "Pecron E3600LFP",
+     %{"kwh" => 3.072, "output_w" => 3600, "charge_w" => 1800, "solar_w" => 2400, "weight" => 79},
+     {18, 12, 14},
+     "Pecron, the page of the E3600LFP: 3,072 Wh, 3,600 W at 120 V, an AC charge of 3,200 W with the 30 A cable (1,800 W with the 15 A cable), 2,400 W of solar input (two ports of 1,200 W), 79 lb, and 17.5 by 12.1 by 13.8 in."},
     {"ecoflow_delta_pro", "EcoFlow DELTA Pro",
      %{"kwh" => 3.6, "output_w" => 3600, "charge_w" => 1800, "solar_w" => 1600, "weight" => 99},
      {11, 25, 16},
@@ -300,6 +376,19 @@ defmodule DIY.Catalog do
       wells: 55,
       source:
         "The source of the size is Ford, 2025 Transit Technical Specifications. The van is 263.9 in long, 81.3 in wide with no mirrors, and 110.4 in high. The front axle is 40.3 in from the front. The cargo area is 172.2 in long and 81.5 in high, with 54.8 in between the wheel wells. The width of the cargo area (70.2 in) is the width of the high roof: Ford Middle East."
+    },
+    "transit_148_passenger" => %{
+      length: 236,
+      width: 81,
+      height: 109,
+      wheelbase: 148,
+      front: 40,
+      cargo_length: 142,
+      cargo_width: 70,
+      cargo_height: 77,
+      wells: 55,
+      source:
+        "The source of the size is Ford, 2025 Transit Technical Specifications, the passenger van with the long body and the high roof. The van is 235.5 in long, 81.3 in wide with no mirrors, and 108.6 in high. The wheelbase is 147.6 in, and the front axle is 40.3 in from the front. The floor is 141.7 in long, and 77 in under the roof. Ford does not give the space between the wheel wells of the passenger van: the app uses 54.8 in, the space of the cargo van. The width of the cargo area (70.2 in) is the width of the high roof: Ford Middle East."
     },
     "sprinter_144" => %{
       length: 234,
@@ -1236,6 +1325,13 @@ defmodule DIY.Catalog do
       places: [:galley, :living],
       features: [:weight, :van_power],
       params: [
+        choice(
+          "model",
+          "Model",
+          Enum.map(@item_models["van_fridge"], &{elem(&1, 0), elem(&1, 1)}) ++
+            [{"other", "Another fridge"}],
+          "other"
+        ),
         int(
           "wh_day",
           "Power in one day",
@@ -1283,6 +1379,13 @@ defmodule DIY.Catalog do
       places: [:galley, :bed, :bay, :living],
       features: [:weight],
       params: [
+        choice(
+          "model",
+          "Model",
+          Enum.map(@item_models["water_tank"], &{elem(&1, 0), elem(&1, 1)}) ++
+            [{"other", "Another tank"}],
+          "other"
+        ),
         choice("water", "Water", [{"fresh", "Fresh water"}, {"grey", "Grey water"}], "fresh"),
         int(
           "gallons",
@@ -1322,7 +1425,104 @@ defmodule DIY.Catalog do
       name: "Table",
       places: [:living],
       features: [:weight],
-      params: [weight(20)]
+      params: [
+        choice(
+          "model",
+          "Model",
+          Enum.map(@item_models["van_table"], &{elem(&1, 0), elem(&1, 1)}) ++
+            [{"other", "Another table"}],
+          "other"
+        ),
+        weight(20)
+      ]
+    },
+    %{
+      type: "van_toilet",
+      name: "Composting toilet",
+      places: [:bed, :living, :galley, :bay],
+      features: [:weight],
+      params: [
+        choice(
+          "model",
+          "Model",
+          Enum.map(@item_models["van_toilet"], &{elem(&1, 0), elem(&1, 1)}) ++
+            [{"other", "Another toilet"}],
+          "natures_head"
+        ),
+        weight(28)
+      ]
+    },
+    %{
+      type: "van_ac",
+      name: "Air conditioner and heater",
+      places: [:living, :bed, :galley, :bay],
+      features: [:weight, :van_power],
+      params: [
+        choice(
+          "model",
+          "Model",
+          Enum.map(@item_models["van_ac"], &{elem(&1, 0), elem(&1, 1)}) ++
+            [{"other", "Another one"}],
+          "wave_3"
+        ),
+        int("cool_w", "Power when it cools", "W", 690, 0, 3000, nil),
+        int("heat_w", "Power when it heats", "W", 645, 0, 3000, nil),
+        float(
+          "hours",
+          "Hours in one day",
+          "h",
+          6.0,
+          0.0,
+          24.0,
+          "It cools from April to October, and it heats from November to March."
+        ),
+        weight(34)
+      ]
+    },
+    %{
+      type: "van_seat",
+      name: "Seat",
+      places: [:living, :bed],
+      features: [:weight],
+      params: [
+        choice(
+          "model",
+          "Model",
+          Enum.map(@item_models["van_seat"], &{elem(&1, 0), elem(&1, 1)}) ++
+            [{"other", "Another seat"}],
+          "transit_bench_54"
+        ),
+        int("seats", "Seats with belts", nil, 3, 1, 4, nil),
+        weight(0, "The empty weight of the van has the seats of the factory.")
+      ]
+    },
+    %{
+      type: "ebike",
+      name: "E-bike",
+      places: [:bed, :living, :bay],
+      features: [:weight],
+      params: [
+        weight(
+          70,
+          "Give the size of your bike under Its space: its length, its width at the bars, and its height."
+        )
+      ]
+    },
+    %{
+      type: "scooter",
+      name: "Scooter",
+      places: [:bed, :living, :bay],
+      features: [:weight],
+      params: [
+        choice(
+          "model",
+          "Model",
+          Enum.map(@item_models["scooter"], &{elem(&1, 0), elem(&1, 1)}) ++
+            [{"other", "Another scooter"}],
+          "segway_max_g30p"
+        ),
+        weight(41)
+      ]
     },
     %{
       type: "van_fan",
@@ -1395,7 +1595,16 @@ defmodule DIY.Catalog do
       name: "Bed and mattress",
       places: [:bed],
       features: [:weight],
-      params: [weight(120)]
+      params: [
+        choice(
+          "base",
+          "Under the bed",
+          [{"drawers", "Drawers"}, {"open", "Room for gear"}],
+          "drawers",
+          "Set the height of its top under Its space. The side view shows what fits under it."
+        ),
+        weight(120)
+      ]
     },
     %{
       type: "storage",
@@ -1541,6 +1750,13 @@ defmodule DIY.Catalog do
       places: [:van_roof],
       features: [:weight, :van_power],
       params: [
+        choice(
+          "model",
+          "Model",
+          Enum.map(@item_models["van_solar"], &{elem(&1, 0), elem(&1, 1)}) ++
+            [{"other", "Other panels"}],
+          "other"
+        ),
         int(
           "watts",
           "Power",
@@ -1551,6 +1767,43 @@ defmodule DIY.Catalog do
           "The label of each panel gives its watts. Add them."
         ),
         weight(60, "The panels and their mounts.")
+      ]
+    },
+    %{
+      type: "roof_rack",
+      name: "Roof rack",
+      places: [:van_roof],
+      features: [:weight],
+      params: [
+        int(
+          "length",
+          "Length of the rails",
+          "in",
+          112,
+          48,
+          140,
+          "Two rails of 80/20 1515-LITE stand on brackets at the factory holes of the roof, 58.5 in apart. A crossbar goes at each end, and under each end of each panel. DIYvan says that a rail does not go more than 4 in past its last bracket."
+        ),
+        weight(
+          50,
+          "The rails and the crossbars: 80/20 1515-LITE is 0.0873 lb for each inch. The brackets and the bolts add more."
+        )
+      ]
+    },
+    %{
+      type: "roof_deck",
+      name: "Deck panel",
+      places: [:van_roof],
+      features: [:weight],
+      params: [
+        choice(
+          "model",
+          "Model",
+          Enum.map(@item_models["roof_deck"], &{elem(&1, 0), elem(&1, 1)}) ++
+            [{"other", "Another deck"}],
+          "flatline_32x18"
+        ),
+        weight(9)
       ]
     },
     %{
@@ -1752,6 +2005,16 @@ defmodule DIY.Catalog do
     "bench" => {40, 20, 32},
     # No source: a table that you build.
     "van_table" => {28, 20, 28},
+    # No source: a composting toilet of a common size.
+    "van_toilet" => {19, 21, 21},
+    # No source: a portable air conditioner of a common size.
+    "van_ac" => {12, 20, 13},
+    # A common 20 in fat-tire e-bike, along the van: 68 in long, 27 in at
+    # the bars, 43 in high.
+    "ebike" => {27, 68, 43},
+    # No source: a folded scooter.
+    "scooter" => {19, 46, 21},
+    "van_seat" => {54, 22, 40},
     # MaxxAir MaxxFan Deluxe 7500K: 16 1/2 by 22 1/2 by 5 in (retailer listing).
     "van_fan" => {17, 23, 5},
     # No source: a window of a van.
@@ -1784,6 +2047,11 @@ defmodule DIY.Catalog do
     "shore_power" => {6, 3, 6},
     # One panel of 400 W, as the solar panels of a house.
     "van_solar" => {45, 68, 2},
+    # The rails of the roof rack (58.5 in apart, 1.5 in wide) on brackets
+    # of 1 in.
+    "roof_rack" => {60, 112, 3},
+    # A Flatline deck panel of 31.6 by 17.75 in.
+    "roof_deck" => {18, 32, 1},
     # No source: a part of the insulation.
     "insulation" => {48, 24, 6},
     # No source: a panel of a wall.
@@ -1822,7 +2090,12 @@ defmodule DIY.Catalog do
     # No source: on a wall, near the panel.
     "transfer_switch" => 40,
     # No source: the blades are 7 ft over the floor.
-    "ceiling_fan" => 84
+    "ceiling_fan" => 84,
+    # On the roof rack of a van: the bracket (1 in), the rail (1.5 in) and
+    # a spacer of 1/4 in (Unaka). Without a rack, the brackets of the panels
+    # are near this height too (a guess).
+    "van_solar" => 3,
+    "roof_deck" => 3
   }
 
   @doc "All the kinds, in the order of the list of a new item."
@@ -1863,6 +2136,21 @@ defmodule DIY.Catalog do
   size is in inches, `{w, d, h}`.
   """
   def station_models, do: @station_models
+
+  @doc """
+  The models of an item of a van: `{key, name, numbers, size, source}`,
+  or `[]` for a type with no models. The size is in inches, `{w, d, h}`.
+  """
+  def item_models(type), do: Map.get(@item_models, type, [])
+
+  @doc "The types of items of a van that have models."
+  def model_types, do: Map.keys(@item_models)
+
+  @doc "The model of an item of a van, or `nil` (\"other\")."
+  def item_model(%{type: type, params: %{"model" => model}}),
+    do: List.keyfind(item_models(type), model, 0)
+
+  def item_model(_item), do: nil
 
   @doc "The kinds of a tree: the key and the name."
   def tree_kinds, do: for({key, name, _size} <- @tree_kinds, do: {key, name})
@@ -2124,6 +2412,13 @@ defmodule DIY.Catalog do
     name
   end
 
+  def name(%{type: type, params: %{"model" => model}}) when is_map_key(@item_models, type) do
+    case List.keyfind(@item_models[type], model, 0) do
+      {_key, name, _numbers, _size, _source} -> name
+      nil -> kind(type).name
+    end
+  end
+
   def name(%{type: type}), do: kind(type).name
 
   @doc """
@@ -2135,8 +2430,13 @@ defmodule DIY.Catalog do
       when model != "other",
       do: name(item)
 
-  def text_name(item) do
-    name = name(item)
+  def text_name(%{type: type} = item) when is_map_key(@item_models, type) do
+    if item_model(item), do: name(item), else: lower_name(name(item))
+  end
+
+  def text_name(item), do: lower_name(name(item))
+
+  defp lower_name(name) do
     {first, rest} = String.split_at(name, 1)
     second = String.slice(rest, 0, 1)
     if String.downcase(second) == second, do: String.downcase(first) <> rest, else: name

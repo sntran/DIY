@@ -76,7 +76,7 @@ defmodule DIYWeb.StationLiveTest do
     assert has_element?(
              view,
              "#station-source",
-             "The numbers of the model: Pecron, the page of the E3800LFP"
+             "Pecron, the page of the E3800LFP"
            )
 
     assert has_element?(view, "#use-model", "Use the numbers of the model")

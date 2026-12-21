@@ -119,6 +119,10 @@ defmodule DIYWeb.Icon.Shapes do
     if model in StationShapes.models(), do: {"power_station", model}, else: "power_station"
   end
 
+  def look(%{type: "bed_platform", params: %{"base" => "open"}}), do: {"bed_platform", "open"}
+
+  def look(%{type: "van_seat", params: %{"seats" => n}}) when n in 1..4, do: {"van_seat", n}
+
   def look(%{type: type}), do: type
 
   @doc """
@@ -2010,6 +2014,58 @@ defmodule DIYWeb.Icon.Shapes do
       [disc({c + 0.052, c, 0.031}, :top, 0.006, "i-led")]
   end
 
+  # A composting toilet: a light body with round corners, a dark seat and
+  # lid on its top, and the crank of the mixer on its side.
+  def model("van_toilet") do
+    {w, d, h} = {0.48, 0.53, 0.53}
+
+    rbox({0, 0, 0}, {w, d, h - 0.05}, 0.06, "white") ++
+      rbox({0.03, 0.03, h - 0.05}, {w - 0.06, d - 0.06, 0.05}, 0.08, "dark") ++
+      [front({w / 2 - 0.05, d, h - 0.2}, {0.1, 0.04}, "i-steel-r")]
+  end
+
+  # A portable air conditioner: a white body with round corners, the
+  # vents on its front and its top, and a small screen.
+  def model("van_ac") do
+    {w, d, h} = {0.3, 0.52, 0.34}
+
+    rbox({0, 0, 0}, {w, d, h}, 0.03, "white") ++
+      for(k <- 0..3, do: front({0.04, d, 0.08 + k * 0.05}, {w - 0.08, 0.02}, "i-line")) ++
+      [
+        top({0.04, 0.06, h}, {w - 0.08, 0.2}, "i-black", 0.001),
+        top({0.1, d - 0.12, h}, {0.1, 0.05}, "i-screen", 0.001)
+      ]
+  end
+
+  # An e-bike along y: two fat wheels, the frame between them, the seat
+  # and the bars across at the front.
+  def model("ebike") do
+    {w, d, h} = {0.69, 1.73, 1.09}
+    r = 0.3
+    x = w / 2 - 0.045
+
+    tube({x, r + 0.02, r}, r, 0.09, :x, "dark") ++
+      tube({x, d - r - 0.02, r}, r, 0.09, :x, "dark") ++
+      box({w / 2 - 0.025, 2 * r + 0.06, r}, {0.05, d - 4 * r - 0.2, 0.06}, "red") ++
+      box({w / 2 - 0.025, d - 2 * r - 0.1, r}, {0.05, 0.05, h - r - 0.05}, "red") ++
+      box({0, d - r - 0.1, h - 0.05}, {w, 0.04, 0.04}, "steel") ++
+      box({w / 2 - 0.08, 0.55, 0.85}, {0.16, 0.26, 0.06}, "dark")
+  end
+
+  # A folded scooter along y: two small wheels, the low deck, and the stem
+  # that lies on the deck.
+  def model("scooter") do
+    {w, d} = {0.47, 1.17}
+    r = 0.12
+    x = w / 2 - 0.03
+
+    tube({x, r, r}, r, 0.06, :x, "dark") ++
+      tube({x, d - r, r}, r, 0.06, :x, "dark") ++
+      box({w / 2 - 0.08, 2 * r + 0.02, 0.1}, {0.16, d - 4 * r - 0.04, 0.06}, "gray") ++
+      box({w / 2 - 0.03, 0.15, 0.4}, {0.06, d - 0.3, 0.05}, "steel") ++
+      box({0, d - 0.12, 0.46}, {w, 0.05, 0.05}, "dark")
+  end
+
   # A bed on its platform: the platform has drawers, and the mattress has
   # round corners, a duvet and two pillows.
   def model("bed_platform") do
@@ -2028,6 +2084,87 @@ defmodule DIYWeb.Icon.Shapes do
       rbox({0.02, 0.6, 0.51}, {w - 0.04, d - 0.62, 0.03}, 0.08, "cloth") ++
       rbox({0.12, 0.08, 0.51}, {0.58, 0.36, 0.1}, 0.08, "white") ++
       rbox({w - 0.7, 0.08, 0.51}, {0.58, 0.36, 0.1}, 0.08, "white")
+  end
+
+  # A roof rack: two rails along y on their brackets, and five crossbars
+  # between them.
+  def model("roof_rack") do
+    {w, d, h} = {1.52, 2.84, 0.076}
+    {rail, foot} = {0.038, 0.025}
+
+    for(
+      x <- [0, w - rail],
+      y <- [0.2, d / 2, d - 0.26],
+      part <- box({x, y, 0}, {rail, 0.06, foot}, "dark"),
+      do: part
+    ) ++
+      for(x <- [0, w - rail], part <- box({x, 0, foot}, {rail, d, h - foot}, "steel"), do: part) ++
+      for(
+        k <- 0..4,
+        part <- box({rail, k * (d - rail) / 4, foot + 0.005}, {w - 2 * rail, rail, rail}, "steel"),
+        do: part
+      )
+  end
+
+  # A deck panel of aluminum, with its slots along its long side.
+  def model("roof_deck") do
+    {w, d, h} = {0.46, 0.81, 0.025}
+
+    box({0, 0, 0}, {w, d, h}, "steel") ++
+      for(k <- 1..4, do: top({k * w / 5 - 0.01, 0.05, h}, {0.02, d - 0.1}, "i-dark-t", 0.001))
+  end
+
+  # A bed with room for gear under it: a leg at each corner, three beams
+  # across, the deck on them, and the mattress with two pillows on top.
+  def model({"bed_platform", "open"}) do
+    {w, d, h} = {1.78, 1.52, 1.02}
+    {leg, beam, deck} = {0.04, 0.06, 0.02}
+    top = h - 0.15
+
+    for(
+      x <- [0, w - leg],
+      y <- [0, d - leg],
+      part <- box({x, y, 0}, {leg, leg, top - deck - beam}, "dark"),
+      do: part
+    ) ++
+      for(
+        y <- [0, (d - leg) / 2, d - leg],
+        part <- box({0, y, top - deck - beam}, {w, leg, beam}, "steel"),
+        do: part
+      ) ++
+      box({0, 0, top - deck}, {w, d, deck}, "wood") ++
+      rbox({0.02, 0.02, top}, {w - 0.04, d - 0.04, 0.12}, 0.06, "white") ++
+      rbox({0.02, 0.45, top + 0.12}, {w - 0.04, d - 0.47, 0.03}, 0.06, "cloth") ++
+      rbox({0.12, 0.06, top + 0.12}, {0.6, 0.32, 0.03}, 0.06, "white") ++
+      rbox({w - 0.72, 0.06, top + 0.12}, {0.6, 0.32, 0.03}, 0.06, "white")
+  end
+
+  # A seat of a van: the frame on the floor, and for each seat with a belt
+  # a cushion, a back at the back end and a headrest. A bench of 3 seats is the model of
+  # the kind (54 by 22 in, 40 in high). The back of the seat is at y = 0.
+  def model("van_seat"), do: model({"van_seat", 3})
+
+  def model({"van_seat", n}) do
+    {w, d, h} = {seat_width(n), 0.56, 1.02}
+    gap = 0.025
+    place = (w - gap * (n - 1)) / n
+    back = 0.13
+
+    box({0.025, back + 0.02, 0}, {w - 0.05, d - back - 0.02, 0.3}, "dark") ++
+      for(
+        i <- 0..(n - 1),
+        x = i * (place + gap),
+        part <-
+          rbox({x, back, 0.3}, {place, d - back, 0.12}, 0.04, "gray") ++
+            rbox({x, 0, 0.3}, {place, back, 0.6}, 0.04, "gray") ++
+            rbox(
+              {x + place * 0.2, 0.01, 0.92},
+              {place * 0.6, back - 0.02, h - 0.92},
+              0.03,
+              "gray"
+            ),
+        do: part
+      )
   end
 
   # Storage: a cabinet of three drawers, each with a bar for a handle.
@@ -2307,4 +2444,11 @@ defmodule DIYWeb.Icon.Shapes do
         disc({cx - 0.05, d + 0.024, cz + 0.05}, :front, 0.05, "i-shine")
       ]
   end
+
+  # The width of a seat for its seats with belts (meters): 16 in for one
+  # seat, 36 in for two, 54 in for three, and 70 in for four.
+  defp seat_width(1), do: 0.41
+  defp seat_width(2), do: 0.91
+  defp seat_width(3), do: 1.37
+  defp seat_width(4), do: 1.78
 end

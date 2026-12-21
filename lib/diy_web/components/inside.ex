@@ -1,13 +1,13 @@
 defmodule DIYWeb.Inside do
   @moduledoc """
-  The inside of the house: the plan at scale (`DIYWeb.Cutaway`). The house
-  is cut open: each floor is a layer, from the ground up to the roof. Each
-  item stands at its place in its room. The person drags an item to move
-  it, also to a different room. A tap on an item brings it to the front
-  (`DIYWeb.Stage`), and a tap on a room chooses it. A chosen room has
-  handles on its walls, and a bar with its size and its buttons. The hook
-  Plan (`assets/js/plan.js`) does the drag and the zoom. The panel of an
-  item and the bar of a room have buttons that move them with no drag.
+  The inside of the house: the house as one scene (`DIYWeb.HouseScene`,
+  `DIYWeb.SceneView`), from above and in 3D. Each floor is a level, from
+  the ground up to the roof. Each item stands at its place in its room.
+  From above, the person drags an item to move it, also to a different
+  room. A tap on an item brings it to the front (`DIYWeb.Stage`), and a
+  tap on a room chooses it. A drag on the chosen room moves it. A chosen
+  room has a bar with its size and its buttons. The panel of an item and
+  the bar of a room have buttons that move them with no drag.
 
   The plan is for the eyes. A list of the rooms and their items gives the
   same facts to a screen reader and to a keyboard. It shows when it has
@@ -16,7 +16,7 @@ defmodule DIYWeb.Inside do
   use DIYWeb, :html
 
   alias DIY.{Build, Catalog, Estimate, Layout, Power, Prices, Solar}
-  alias DIYWeb.{Camera, Cutaway, Format, HomeAssistant, Icon, MakerLink, Stage, Wires}
+  alias DIYWeb.{Camera, Format, HomeAssistant, Icon, MakerLink, SceneView, Stage, Wires}
 
   @place_names %{indoor: "Inside", outdoor: "Outside", roof: "On the roof"}
 
@@ -27,7 +27,7 @@ defmodule DIYWeb.Inside do
   attr :estimate, :map, required: true, doc: "the estimate with the planned items"
   attr :bill, :map, default: nil, doc: "the bill of today (DIY.Bill)"
   attr :price, :map, required: true
-  attr :view, :map, required: true, doc: "the layers of the plan (`DIYWeb.Cutaway.view/1`)"
+  attr :scene, :map, required: true, doc: "the house as one scene (`DIYWeb.HouseScene.scene/2`)"
   attr :item, :string, default: nil
   attr :add, :string, default: nil
   attr :add_query, :string, default: "", doc: "the text of the search of the sheet Add"
@@ -183,33 +183,21 @@ defmodule DIYWeb.Inside do
         </div>
       </div>
 
-      <div id="house-plan" phx-hook="Plan" class="space-y-2">
-        <div class="flex items-center gap-2 overflow-x-auto pb-1">
-          <button
-            :for={level <- Enum.reverse(@view.levels)}
-            type="button"
-            data-focus={level.id}
-            class="btn btn-sm btn-ghost shrink-0 px-2 aria-pressed:bg-base-300 aria-pressed:shadow-[inset_0_-3px_0_var(--color-base-content)]"
-          >
-            {level.name}
-          </button>
-        </div>
-
-        <%!-- Under the plan: the bar of the chosen room, or the button to add a room. --%>
-        <div class={[
-          "relative overflow-hidden rounded-box border border-base-300",
-          if(@chosen, do: "h-[calc(100dvh-24rem)]", else: "h-[calc(100dvh-17rem)]"),
-          "min-h-48"
-        ]}>
-          <%!-- Only an item of the house: the hook puts its id in a selector. --%>
-          <Cutaway.cutaway
-            view={@view}
-            selected={@chosen && @chosen.id}
-            open={if match?({:ok, _}, Build.item(@build, @item)), do: @item}
-            states={@item_states}
-          />
-          <.zoom all="Show all the house" />
-        </div>
+      <div id="house-plan" data-plan-root class="space-y-2">
+        <%!-- Under the picture: the bar of the chosen room, or the button to add a room. --%>
+        <SceneView.scene
+          id="house-scene"
+          facts={@scene}
+          item={if match?({:ok, _}, Build.item(@build, @item)), do: @item}
+          room={@chosen && @chosen.id}
+          states={@item_states}
+          class={
+            if(@chosen,
+              do: "h-[max(12rem,calc(100dvh-26rem))]",
+              else: "h-[max(12rem,calc(100dvh-19rem))]"
+            )
+          }
+        />
         <div :if={!@chosen} class="flex justify-end">
           <.link
             patch={~p"/inside?#{[sheet: "new_room"]}"}
@@ -279,36 +267,6 @@ defmodule DIYWeb.Inside do
         ha_sync={@ha_sync}
       />
     </section>
-    """
-  end
-
-  attr :all, :string, required: true, doc: "the label of the button that shows all the plan"
-
-  @doc """
-  The buttons of the zoom of a plan, at its top right (the hook Plan). At
-  its top left, a note tells how to zoom with the mouse wheel. It shows
-  after the wheel with no Ctrl.
-  """
-  def zoom(assigns) do
-    ~H"""
-    <p
-      data-hint
-      aria-hidden="true"
-      class="absolute top-2 left-2 rounded-box bg-base-100 px-2 py-1 text-sm shadow opacity-0 transition-opacity pointer-events-none"
-    >
-      Use Ctrl and the mouse wheel to zoom.
-    </p>
-    <div class="absolute top-2 right-2 flex flex-col gap-2">
-      <button type="button" data-zoom="in" class="btn btn-sm btn-square shadow" aria-label="Zoom in">
-        <.icon name="hero-plus" class="size-4" />
-      </button>
-      <button type="button" data-zoom="out" class="btn btn-sm btn-square shadow" aria-label="Zoom out">
-        <.icon name="hero-minus" class="size-4" />
-      </button>
-      <button type="button" data-zoom="fit" class="btn btn-sm btn-square shadow" aria-label={@all}>
-        <.icon name="hero-arrows-pointing-out" class="size-4" />
-      </button>
-    </div>
     """
   end
 
@@ -1472,9 +1430,10 @@ defmodule DIYWeb.Inside do
         >
           Use the numbers of the model
         </button>
-        <p :if={station_source(@item)} id="station-source" class="stage-help">
-          The numbers of the model: {station_source(@item)}
-        </p>
+        <details :if={station_source(@item)} id="station-source" class="stage-help">
+          <summary class="cursor-pointer">Where the numbers come from</summary>
+          {station_source(@item)}
+        </details>
         <p :if={own_station_numbers?(@item)} id="station-own" class="stage-help">
           Your numbers are not the numbers of the model. The key gives them.
         </p>
@@ -1897,8 +1856,11 @@ defmodule DIYWeb.Inside do
           @item.size ->
             "You gave this size."
 
-          station_source(@item) ->
+          @item.type == "power_station" and station_source(@item) ->
             "These are the sizes of the model. Change them only when your station has a different size, for example on a cart."
+
+          station_source(@item) ->
+            "These are the sizes of the model."
 
           @item.type == "ev" ->
             "These are the sizes of the body of the car. Change them only when your car has a different size."
@@ -2179,6 +2141,14 @@ defmodule DIYWeb.Inside do
   def model_said(%{type: "power_station", params: %{"model" => "other"}}),
     do: "Another station. The numbers stay."
 
+  def model_said(%{type: type, params: %{"model" => "other"}}) when type != "power_station",
+    do: "#{Catalog.kind(type).name}: the numbers stay, and the size is typical."
+
+  def model_said(%{type: type} = item) when type != "power_station" do
+    {_key, name, _numbers, {w, d, h}, _source} = Catalog.item_model(item)
+    "#{name}: #{w} by #{d} by #{h} in. Its numbers are in the fields."
+  end
+
   def model_said(%{type: "power_station", params: params} = station) do
     {_key, name, numbers, {w, d, h}, _source} =
       List.keyfind(Catalog.station_models(), params["model"], 0)
@@ -2194,15 +2164,18 @@ defmodule DIYWeb.Inside do
     end
   end
 
-  # The source of the numbers of a model of power station, or nil for a
-  # different item and for another station.
+  # The source of the numbers of a model of power station or of an item of
+  # a van (`DIY.Catalog.item_models/1`), or nil for a different item and
+  # for another one.
   defp station_source(%{type: "power_station", params: %{"model" => model}}) do
     with {_key, _name, _numbers, _size, source} <-
            List.keyfind(Catalog.station_models(), model, 0),
          do: source
   end
 
-  defp station_source(_item), do: nil
+  defp station_source(item) do
+    with {_key, _name, _numbers, _size, source} <- Catalog.item_model(item), do: source
+  end
 
   # True when a station of a model has numbers that are not the numbers of
   # the model.

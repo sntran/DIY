@@ -77,6 +77,17 @@ defmodule DIY.Van do
         do: {zone.place, item}
   end
 
+  @doc """
+  The seats with belts in a van: the two seats of the cab, and the seats of
+  each seat or bench in its zones.
+  """
+  def belts(build, van_id) do
+    2 +
+      Enum.sum(
+        for {_place, %{type: "van_seat"} = seat} <- items(build, van_id), do: seat.params["seats"]
+      )
+  end
+
   @doc "The weight of an item, in pounds: with the water of a tank."
   def weight(%{type: "water_tank", params: p}), do: p["weight"] + p["gallons"] * @water_lb
   def weight(%{params: %{"weight" => weight}}), do: weight / 1
@@ -286,6 +297,12 @@ defmodule DIY.Van do
     do: p["watts"] * p["hours"] / if(p["outlet"] == "ac", do: @inverter, else: 1)
 
   defp day_use(%{type: "inverter", params: p}, _month), do: p["idle_w"] * p["hours"]
+  # An air conditioner cools in the warm months, and heats in the others.
+  defp day_use(%{type: "van_ac", params: p}, month) do
+    watts = if month in Catalog.season_months("warm"), do: p["cool_w"], else: p["heat_w"]
+    watts * p["hours"]
+  end
+
   defp day_use(_item, _month), do: 0.0
 
   @doc """

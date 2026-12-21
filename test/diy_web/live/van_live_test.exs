@@ -88,7 +88,7 @@ defmodule DIYWeb.VanLiveTest do
     assert has_element?(view, "#van-weight")
     assert has_element?(view, "#van-power")
     assert has_element?(view, "#van-list h3", "Galley")
-    assert has_element?(view, "#plan-svg [data-room]")
+    assert has_element?(view, "#van-scene-#{van.id}[phx-hook=Scene]")
     assert render(view) =~ "Ram ProMaster 2500, 159 in, high roof"
     assert render(view) =~ "These numbers are typical of the model"
     assert has_element?(view, "#weight-total", "of 8,900 lb")
@@ -98,6 +98,67 @@ defmodule DIYWeb.VanLiveTest do
     render_patch(view, ~p"/estimate")
     assert has_element?(view, "#items")
     refute has_element?(view, "#items", "Camper van")
+  end
+
+  test "a seat is an item of the van: the seats with belts count it", %{conn: conn} do
+    {build, van} = with_van()
+    view = open(conn, ~p"/van?id=#{van}", build)
+    # The van has its two seats in the cab, and no seats in the back.
+    assert has_element?(view, "#van-belts", "2 seats with belts")
+
+    {build, bench} = add(build, van, :living, "van_seat")
+    {build, single} = add(build, van, :bed, "van_seat", %{"model" => "transit_single"})
+    view = open(conn, ~p"/van?id=#{van}&item=#{single}", build)
+    assert has_element?(view, "#van-belts", "6 seats with belts")
+
+    # A model gives its seats and its size.
+    render_change(view, "item", %{
+      "item_id" => single,
+      "item" => %{"model" => "transit_bench_31d"}
+    })
+
+    assert has_element?(view, "#item-said", "Ford bench, 2 seats, 31 in, driver side")
+    assert has_element?(view, "#van-belts", "7 seats with belts")
+    assert has_element?(view, "#station-source", "Truck Seat Warehouse")
+    {:ok, bench} = Build.item(build, bench)
+    assert DIY.Layout.size(bench) == {54, 22, 40}
+  end
+
+  test "an item of a model: its numbers, its size and its source", %{conn: conn} do
+    {build, van} = with_van()
+    {build, fridge} = add(build, van, :galley, "van_fridge")
+    view = open(conn, ~p"/van?id=#{van}&item=#{fridge}", build)
+
+    render_change(view, "item", %{"item_id" => fridge, "item" => %{"model" => "glacier_38"}})
+    assert has_element?(view, "#item-said", "EcoFlow Glacier, 38 L: 15 by 31 by 18 in.")
+    assert has_element?(view, "#station-source summary", "Where the numbers come from")
+    assert has_element?(view, "#station-source", "Wild Oak Trail")
+    assert has_element?(view, "#size-help", "These are the sizes of the model.")
+    refute has_element?(view, "#use-model")
+
+    render_change(view, "item", %{"item_id" => fridge, "item" => %{"model" => "other"}})
+    assert has_element?(view, "#item-said", "12 V fridge: the numbers stay")
+    refute has_element?(view, "#station-source")
+  end
+
+  test "the side view: the height of each item, and the items on the roof", %{conn: conn} do
+    {build, van} = with_van()
+    {build, bed} = add(build, van, :bed, "bed_platform", %{"base" => "open"})
+    {build, scooter} = add(build, van, :bed, "scooter")
+    {build, _fan} = add(build, van, :van_roof, "van_fan")
+    view = open(conn, ~p"/van?id=#{van}", build)
+
+    assert has_element?(view, "#van-side-#{bed}")
+    assert has_element?(view, "#van-side-#{scooter}")
+    # The list gives the top of each item over the floor. An item on the
+    # roof starts at the roof (76 in in this van).
+    assert has_element?(view, "#van-side-list li", "Bed and mattress")
+    assert has_element?(view, "#van-side-list li", "40 in")
+    assert has_element?(view, "#van-side-list li", "Segway Ninebot Max G30P")
+    assert has_element?(view, "#van-side-list li", "Roof fan")
+    assert has_element?(view, "#van-side-list li span[aria-label='76 to 81 in over the floor']")
+    # The fan is 5 in over the roof: the van is 5 in higher.
+    assert has_element?(view, "#van-side-top", "8 ft 11 in over the ground")
   end
 
   test "the items of the zones, their numbers, and the safety notes", %{conn: conn} do

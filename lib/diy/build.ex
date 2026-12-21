@@ -90,6 +90,8 @@ defmodule DIY.Build do
 
   alias DIY.{Catalog, Layout, Wire}
 
+  @model_types DIY.Catalog.model_types()
+
   @version 1
   @doors ~w(my_house planning)
   @heats ~w(gas heat_pump electric)
@@ -1019,6 +1021,23 @@ defmodule DIY.Build do
       params["model"] == old["model"] -> %{station | params: params, typical: false}
       params["model"] == "other" or own_numbers?(station) -> %{station | params: params}
       true -> model_numbers(%{station | params: params})
+    end
+  end
+
+  # A new model of an item of a van gives its numbers and its size
+  # (`DIY.Catalog.item_models/1`). Another model ("other") keeps the
+  # numbers, and the item gets the typical size of its kind.
+  defp checked(%{type: type, params: old} = item, params) when type in @model_types do
+    cond do
+      params["model"] == old["model"] ->
+        %{item | params: params, typical: false}
+
+      model = Catalog.item_model(%{item | params: params}) ->
+        {_key, _name, numbers, _size, _source} = model
+        %{item | params: Map.merge(params, numbers), size: nil, typical: false}
+
+      true ->
+        %{item | params: params, size: nil, typical: false}
     end
   end
 

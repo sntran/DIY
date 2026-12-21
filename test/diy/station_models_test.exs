@@ -36,7 +36,7 @@ defmodule DIY.StationModelsTest do
 
   test "each model has the numbers of its maker, a size and a source" do
     models = Catalog.station_models()
-    assert length(models) == 8
+    assert length(models) == 9
     assert {"other", "Another station", %{}, nil, nil} = List.last(models)
 
     for {key, name, numbers, {w, d, h}, source} <- Enum.drop(models, -1) do
