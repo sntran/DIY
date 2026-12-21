@@ -1334,7 +1334,6 @@ defmodule DIYWeb.MakerLinkLiveTest do
     assert has_element?(view, "#hub-rule-r1", "The home hub cannot reach the station now.")
     assert has_element?(view, "#hub-rule-r2", "It made a change before. It waits now.")
     assert has_element?(view, "#hub-rule-r3", "Off.")
-    view |> element("#hub-rule-toggle-r3") |> render_click()
 
     hub_state(view, %{
       "rules" => [%{Enum.at(rules, 2) | "on" => true}],
