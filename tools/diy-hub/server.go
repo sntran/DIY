@@ -134,6 +134,7 @@ func (a *app) start(cfg *Config) error {
 		a.hub.end()
 	}
 	a.cfg, a.hub, a.stop = cfg, newHub(cfg.Devices), make(chan struct{})
+	a.hub.setRules(cfg.Rules)
 	for _, d := range cfg.Devices {
 		a.readers.Add(1)
 		go func(d DeviceConfig, hub *Hub, stop chan struct{}) {

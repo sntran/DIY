@@ -18,6 +18,8 @@ package main
 //   - link: the hub keeps the candidates with these device keys in its
 //     config, and reads them.
 //   - unlink: the hub stops reading the devices with these keys.
+//   - rules: the hub keeps these rules in its config, in place of its
+//     rules, and checks them after each read (rules.go).
 //   - control: the hub changes a part of one station (control.go): the
 //     AC outlets or the DC outlets (on), or the speed of the AC charge
 //     (value). Only a person asks for it, with a switch of DIY.
@@ -55,6 +57,7 @@ type command struct {
 	Part     string   `json:"part,omitempty"`
 	On       *bool    `json:"on,omitempty"`
 	Value    *float64 `json:"value,omitempty"`
+	Rules    []Rule   `json:"rules,omitempty"`
 }
 
 // Control is the state of a change of a part of a station, for the app.
@@ -106,6 +109,12 @@ func (a *app) info() map[string]any {
 	}
 	if len(a.controls) > 0 {
 		out["controls"] = slices.Clone(a.controls)
+	}
+	if a.cfg != nil {
+		out["rules"] = slices.Clone(a.cfg.Rules)
+		if a.hub != nil {
+			out["rule_states"] = a.hub.ruleStates()
+		}
 	}
 	return out
 }
@@ -163,6 +172,8 @@ func (a *app) run(c command) {
 		a.link(c)
 	case "control":
 		a.change(c)
+	case "rules":
+		a.setRules(c)
 	default:
 		a.report(&Setup{ID: c.ID, Cmd: c.Cmd, State: "failed", Error: "The hub does not know this command. Update the hub."})
 	}
@@ -350,4 +361,36 @@ func (a *app) control(ctl Control) {
 	if len(a.controls) > maxControls {
 		a.controls = a.controls[len(a.controls)-maxControls:]
 	}
+}
+
+// setRules keeps the rules of a command in the config. The hub tells the
+// end as the state of the command (setup).
+func (a *app) setRules(c command) {
+	a.mu.Lock()
+	old := a.cfg
+	hub := a.hub
+	devices := a.setupDevices()
+	a.mu.Unlock()
+	var keys []string
+	for _, d := range old.Devices {
+		keys = append(keys, d.DeviceKey)
+	}
+	s := &Setup{ID: c.ID, Cmd: c.Cmd, State: "done", Devices: devices}
+	if err := checkRules(c.Rules, keys); err != nil {
+		s.State, s.Error = "failed", "The hub did not take the rules: a rule is not complete."
+		a.report(s)
+		return
+	}
+	cfg := *old
+	cfg.Rules = slices.Clone(c.Rules)
+	if err := saveConfig(a.path, &cfg); err != nil {
+		s.State, s.Error = "failed", err.Error()
+		a.report(s)
+		return
+	}
+	a.mu.Lock()
+	a.cfg = &cfg
+	a.mu.Unlock()
+	hub.setRules(cfg.Rules)
+	a.report(s)
 }

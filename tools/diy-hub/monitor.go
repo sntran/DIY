@@ -25,6 +25,8 @@ type Config struct {
 	// AutoUpdate tells if the hub installs a new release by itself, once
 	// in a day (update.go). With no value, it does.
 	AutoUpdate *bool `json:"auto_update,omitempty"`
+	// The rules of the person (rules.go).
+	Rules []Rule `json:"rules,omitempty"`
 }
 
 // autoUpdate tells if the hub installs a new release by itself.
@@ -158,6 +160,8 @@ type Hub struct {
 	subs   map[chan []byte]bool
 	// The changes that wait for the session of each station (control.go).
 	jobs map[string]chan job
+	// The rules of the person (rules.go).
+	book *ruleBook
 }
 
 func newHub(devices []DeviceConfig) *Hub {
@@ -350,6 +354,9 @@ func readSession(d DeviceConfig, ip string, every time.Duration, hub *Hub, dial 
 		}
 		got = true
 		hub.record(d.DeviceKey, fields, time.Now())
+		if !hub.runRules(d, r) {
+			return got
+		}
 		select {
 		case <-stop:
 			return got
