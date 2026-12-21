@@ -298,11 +298,17 @@ export class MakerLink {
   // did ("maker:hub"). A poll comes soon after.
   async command(command) {
     const generation = this.generation
+    // The page shows that the command goes, also for a sign-in, which goes
+    // to the hook only (the LiveView never has the password).
+    this.push("maker:command_start", {maker: this.maker, cmd: command.cmd})
     const answer = this.token && MAKERS[this.maker].update
       ? await this.direct((cloud, signal) => cloud.command(command, signal))
       : {ok: false, error: "failed"}
     if (generation !== this.generation) return
-    this.push("maker:command_done", {maker: this.maker, cmd: command.cmd, error: answer.ok ? null : answer.error})
+    // The id of a command that went: the page waits for the hub to tell
+    // its end (the part "setup" of the state, with the same id).
+    const end = {maker: this.maker, cmd: command.cmd, error: answer.ok ? null : answer.error}
+    this.push("maker:command_done", answer.ok ? {...end, id: answer.id} : end)
     if (answer.ok) this.after(null)
   }
 

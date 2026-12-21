@@ -156,7 +156,8 @@ export function hubCloud(deps, code) {
     // and only a recent one.
     async command(command, signal) {
       const k = await keysOf()
-      const body = await sealCommand(deps.subtle, k, {...command, id: deps.id(), t: deps.now()})
+      const id = deps.id()
+      const body = await sealCommand(deps.subtle, k, {...command, id, t: deps.now()})
       const response = await deps.fetch(`/hub/${k.home}/command`, {
         method: "POST",
         headers: {authorization: `Bearer ${k.write}`},
@@ -167,7 +168,8 @@ export function hubCloud(deps, code) {
       }).catch(() => null)
       if (!response) return {ok: false, error: signal?.aborted ? "timeout" : "offline"}
       if (response.status === 403) return {ok: false, error: "token"}
-      return response.ok ? {ok: true} : {ok: false, error: "failed"}
+      // The id of the command: the state of the hub tells its end with it.
+      return response.ok ? {ok: true, id} : {ok: false, error: "failed"}
     },
     async update(signal) {
       const k = await keysOf()
