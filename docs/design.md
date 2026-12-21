@@ -1358,8 +1358,8 @@ The power budget, for each month:
   limit. The page names the month with the fewest days.
 
 The models of vans give typical numbers (`DIY.Catalog.van_models/0`), and
-the page shows their sources. There are 9 models: 3 lengths or roofs of
-each make.
+the page shows their sources. There are 10 models: 3 lengths or roofs of
+each make, and the passenger van of Ford.
 
 - Ram ProMaster: 136 in and 159 in with a high roof, and 159 in extended
   (3500). For the 136 in and the 159 in extended, the source is the
@@ -1373,6 +1373,13 @@ each make.
   the high roof, Autopadre gives the rating and the empty weight. The
   split of the high roof is a guess of the app. The app does not know
   the axles of a Transit.
+- Ford Transit passenger van: 148 in with a high roof (350, 12 seats).
+  The technical specifications of Ford (2025) give the rating, the empty
+  weight and the size. The empty weight has the seats in it, so a build
+  that keeps the seats does not add them. Ford does not give the space
+  between the wheel wells of this van: the app uses the space of the
+  cargo van. The split of the empty weight is a guess of the app. The
+  shape is the shape of the cargo van with a high roof.
 - Mercedes-Benz Sprinter: 144 in, 170 in, and 170 in extended, with a
   high roof. For the 144 in and the 170 in extended, the site mbvans.com
   (2026) gives the rating and the axles. The drawings for upfitters give
@@ -1389,6 +1396,199 @@ changes a number of the label or says that they are correct. A short van
 gives the bed less of its draft, so that each zone keeps its smallest
 size (24 in). In the picture of the house, the drive is 7.6 m long from
 the garage to the street. So the longest van (290 in) fits in it.
+
+### Seats are items
+
+My own van is a Ford Transit passenger van, 148 in, high roof, with 12
+seats. A van in DIY is a room like the others, so a seat is an item:
+
+- A van starts with the two seats of the cab and nothing in the back. The
+  person adds the seats and the benches that they want, in the living
+  area or the bed, and moves them as any other item. There is no layout
+  to choose and no row to set.
+- Seat is a kind of item, with the seats and the benches of the Ford
+  Transit passenger van as models: a 3-seat bench (54 in), a 2-seat bench
+  of 36 in, two 2-seat benches of 31 in (each has its legs for its side)
+  and a single seat (16 in) (Ford Transit USA Forum, "3-2-3 rear seat
+  configuration ideas" and "2 person seat 32 vs 36"; Truck Seat
+  Warehouse). "Another seat" has 1 to 4 seats with belts.
+- The model of a seat has its frame, its back at its back end, and a
+  cushion for each seat with a belt.
+- The page Van shows the seats with belts: the two of the cab, and the
+  seats of each seat in the van.
+- The empty weight of a passenger van has the seats of the factory, so a
+  seat of the factory adds no weight (0 lb). The height (40 in) is a
+  guess of the app.
+- The model of a seat has, for each seat with a belt, a cushion, a back
+  and a headrest.
+- The plan of a passenger van shows its windows (`DIYWeb.VanCutaway`):
+  the middle window and the rear quarter window behind the sliding door,
+  the window of the passenger door in the cab, and the windows of the
+  doors at the back, under the cut of the wall. The glass sizes are of the
+  aftermarket windows that fit the factory openings (VWD TR202 and TR204,
+  AM Auto FT14). The places and the heights are from photos, so they are a
+  guess. A cargo van has no windows.
+
+### One scene for the van, from above and in 3D
+
+The plan of boxes (`DIYWeb.VanCutaway`) cannot show the curves of a van:
+its hood, its windshield and its round high roof. Planners that work
+(Sweet Home 3D, for example) keep one scene in 3D and show it two ways:
+a view from above to place the items, and a 3D view to look. Each change
+in the plan shows in the 3D view at once. I try this on the page Van
+first, and then on the house.
+
+- The server gives the facts of the scene (`DIYWeb.VanScene`): the model
+  and the sizes of the van, its zones, and its items with their places,
+  sizes, turns, heights and looks. The look of an item is the model of
+  its kind (`DIYWeb.Icon.Shapes.model/1`), as data. The server does not
+  draw.
+- The browser draws the scene with three.js 0.128 (the hook Scene,
+  `assets/js/scene.js`). The scripts of three.js (MIT license) and the
+  model of the Ford Transit of World (sntran/World) are in
+  `priv/static/scene`. They load only on the pages Van and Rooms.
+- A Ford Transit, 148 in, high roof, has the model of World. Another van
+  has a simple shell for now: its floor and low walls.
+- "From above" opens first. There, a drag moves an item and the drop puts
+  it at its new place (the event "place_item"). A tap opens an item, and
+  a tap on the floor chooses the zone under it. "3D" turns the van with a
+  finger or a mouse. It starts farther on a narrow screen, so the van
+  fits.
+- "Inside" cuts the van 58 in over the floor, over the heads of the seats
+  of the cab, and shows the items of the floor. "Roof" shows the whole
+  van, and the items on its roof.
+- The scene draws only after a change, so a phone does not draw when
+  nothing moves.
+
+Not in the scene yet: the materials of the shell, a swivel seat in place
+of a seat of the cab, and the handles that move and size a zone.
+
+### The house in the same scene
+
+The page Rooms uses the same scene as the van. One hook draws both (the
+hook Scene, `assets/js/scene.js`), and one component puts it on a page
+(`DIYWeb.SceneView`). The facts of the house come from
+`DIYWeb.HouseScene`, and they have the same shape as the facts of the van:
+the levels, the rooms (or the zones), the items and their looks.
+
+- The heights are real. A floor is 2.7 m over the floor under it: walls of
+  2.4 m on a slab of 0.3 m. A roof has its slopes (`DIY.Roof.height/2`) on
+  a grid of 3 by 3 points, and its ends close it down to its eaves.
+- A room inside has its walls on its sides. A side on a room that it is
+  open to has no wall. A door is an opening of 2.05 m, with the wall over
+  it. A wall on the outside has a window from 0.9 m to 2.1 m over the
+  floor, 4 feet wide at most, with its glass and a white sill. A long wall
+  has one window for each 10 feet. The attic has no windows.
+- The walls are light, with a dark top where the level cuts them. The
+  floors have their patterns: the planks of wood and of a deck, the joints
+  of tiles, of concrete and of sheets of ply, and the stripes of a lawn.
+- The sun is at the back on the left, high. The walls, the roofs and the
+  items cast soft shadows. A floor takes the shadows and casts none.
+- The buttons of the levels show Floor 1 (with the yards), the other
+  floors, the attic and the roof. A level shows the levels under it. Its
+  walls stop 1.2 m over its floor, so the view from above shows their tops
+  as the lines of a plan. The roof shows the whole house.
+- From above, the back of the house (y = 0) is at the top of the screen,
+  as the move buttons have it. A drag moves an item. A tap on a floor
+  chooses the room, and a drag on the chosen room moves it, with its
+  items, on the grid of 6 in.
+- The button Names shows the names of the rooms and of the items from
+  above. It is off at first, so the names do not hide the plan: then only
+  the chosen room has its name. The device keeps the choice. A name that
+  would cover a name already there does not show, and the rooms go first.
+  A ghost always has its name, and a device of Home Assistant its state.
+- From above is a blueprint: a grid with a line for each foot and a darker
+  line for each 5 feet, in the house and in the van. The lines are at the
+  feet of the plan, so they meet the walls. A drag puts the back corner of
+  an item on a grid of 3 in, and the server puts it there too. Then a snap
+  to an item or a wall near it can move it (`DIY.Stack`). From above, the
+  floors have their colors and no patterns, so the grid is easy to read.
+  The patterns show in 3D.
+- The furniture of the rooms (`DIYWeb.Decor`) is in the scene, and a tap
+  goes through it. A ghost of a device of Home Assistant is pale, with its
+  name, and a tap adds its item. A planned item is pale. The hub has its
+  pill with the light of the link, and a device shows its state (on, off,
+  or unavailable) as a dot.
+- The 3D view starts over the front corner on the right of the house, far
+  enough to show the whole lot.
+- The arrow keys in the list of the rooms move an item or a room as the
+  view from above shows it.
+
+The old picture of the house (`DIYWeb.Cutaway`) stays for the picture of
+a share. No page uses the hook Plan (`assets/js/plan.js`) now, so it is
+gone.
+
+Not in the scene of the house yet: the handles that size a room (the
+sheet of a room still sizes it), panels at the angle of a slope, and the
+loops of a flame or a coil that runs.
+
+### Items of a model
+
+Some items of a van have models, as a power station has
+(`DIY.Catalog.item_models/1`). A model gives the numbers of its maker,
+its size and its source. The panel shows the source under "Where the
+numbers come from". A size that the person gives stays until the model
+changes. "Another one" keeps the numbers, and the item gets the typical
+size of its kind.
+
+- Table: the Lagun table (a top of 22 by 19 in, 10 lb).
+- 12 V fridge: the EcoFlow Glacier, 38 L (30.6 by 15.2 by 17.5 in, 50.7
+  lb).
+- Water tank: the NW Conversions 36 gal wheel well tank (48 by 16 by 16
+  in, 31 lb empty).
+- Composting toilet (a new kind): the Nature's Head (19 by 21 in, 21 in
+  high, 28 lb).
+- Air conditioner and heater (a new kind): the EcoFlow WAVE 3. It cools
+  with 690 W from April to October, and it heats with 645 W from November
+  to March, for its hours in one day.
+- Scooter (a new kind): the Segway Ninebot Max G30P, folded (45.9 by 18.6
+  by 21 in, 41.2 lb).
+- E-bike (a new kind): no model. It starts at the size of a common 20 in
+  fat-tire e-bike (68 in long, 27 in at the bars, 43 in high, 70 lb), and
+  the person gives the size of the bike.
+- Power station: the Pecron E3600LFP (3,072 Wh, 3,600 W, 79 lb). Its
+  expansion battery goes in "Extra batteries".
+
+### A high bed, and the side view
+
+In many vans the bed is high, and the gear goes under it: bikes, a
+scooter, a water tank. My van planner had a bed of slats on beams at 34
+in, with a mattress of 6 in.
+
+- The bed has the choice "Under the bed": drawers (as before) or room
+  for gear. A bed with room for gear goes across the van, wall to wall:
+  70 by 60 in, and its top is 40 in over the floor. Its look has a leg at
+  each corner, three beams across and the deck on them. The person sets
+  its height under "Its space".
+- The page Van has a side view, under the plan: the van from its side,
+  with the front at the left (as the plan). Each item is a box at its
+  place along the van, from its bottom to its top, with a number. A list
+  under the view gives the number, the name and the top of each item. An
+  item of the roof of the van is on the roof. The seats are gray. Lines
+  each 12 in give the height.
+
+### The roof rack
+
+My van planner had a roof rack of 80/20, with solar panels and deck
+panels on it. DIY has it on the roof of the van:
+
+- The roof rack is a kind of item: two rails of 80/20 1515-LITE (58.5 in
+  apart) on brackets at the factory holes of the roof, with crossbars
+  between them (DIYvan, Unaka). The person gives the length of the rails
+  (48 to 140 in, 112 in at first), and the rack has that length. A new
+  rack goes at the middle of the roof across, 11 in from its back end.
+- A solar panel has a model: the ECO-WORTHY 195 W bifacial panel (52.6 by
+  26.4 by 1.4 in, 20.5 lb). The deck panel is a kind of item, with the
+  four sizes of the Flatline decking panels.
+- A new panel goes on the rack, at a free place. With no free place on
+  the rack, it goes to a free place of the roof. The rack is not in the
+  way of a panel.
+- A panel is 3 in over the roof: the bracket (1 in), the rail (1.5 in)
+  and a spacer (1/4 in, Unaka).
+- The side view tells how high the top of the van is over the ground:
+  the height of the model, and the items on its roof.
+- Unaka and DIYvan say not to stand on their racks. The source of each
+  deck panel says so.
 
 ### The safety notes
 

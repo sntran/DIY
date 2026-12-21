@@ -62,10 +62,10 @@ defmodule DIYWeb.HaControlLiveTest do
     assert has_element?(view, "#part-link #ha-power #ha-switch[role=switch][aria-checked=false]")
     assert has_element?(view, "#ha-switch[aria-disabled=true]")
     assert has_element?(view, "#ha-power-state[role=status]", "The app waits for its state.")
-    refute has_element?(view, "#plan-svg [data-ha]")
+    assert DIYWeb.SceneFacts.states(view) == %{}
 
     states(view, %{"d1" => "on", "d2" => "on"})
-    assert has_element?(view, "#plan-svg g[data-item=#{item}][data-ha=on]")
+    assert DIYWeb.SceneFacts.states(view)[item] == "on"
     assert has_element?(view, "#item-stage .stage[data-ha=on]")
     assert has_element?(view, "#item-#{item}", "Lights")
     assert view |> element("#item-#{item}") |> render() =~ ", on now"
@@ -74,14 +74,14 @@ defmodule DIYWeb.HaControlLiveTest do
     assert has_element?(view, "#ha-power-state", "It is on.")
 
     states(view, %{"d1" => "off"})
-    assert has_element?(view, "#plan-svg g[data-item=#{item}][data-ha=off]")
+    assert DIYWeb.SceneFacts.states(view)[item] == "off"
     assert has_element?(view, "#item-stage .stage[data-ha=off]")
     assert view |> element("#item-#{item}") |> render() =~ ", off now"
     assert has_element?(view, "#ha-switch[aria-checked=false][phx-value-on=true]")
     assert has_element?(view, "#ha-power-state", "It is off.")
 
     states(view, %{"d1" => "unavailable"})
-    assert has_element?(view, "#plan-svg g[data-item=#{item}][data-ha=unavailable]")
+    assert DIYWeb.SceneFacts.states(view)[item] == "unavailable"
 
     assert view |> element("#item-#{item}") |> render() =~
              ", Home Assistant cannot reach it now"
@@ -186,16 +186,16 @@ defmodule DIYWeb.HaControlLiveTest do
     assert has_element?(view, "#ha-power-state", "The app has no link to Home Assistant now.")
     view |> element("#ha-switch") |> render_click()
     refute_push_event(view, "ha:control", _payload)
-    refute has_element?(view, "#plan-svg [data-ha]")
+    assert DIYWeb.SceneFacts.states(view) == %{}
     states(view, %{"d1" => "on"})
-    refute has_element?(view, "#plan-svg [data-ha]")
+    assert DIYWeb.SceneFacts.states(view) == %{}
     assert :sys.get_state(view.pid).socket.assigns.ha_control == %{}
 
     # Connected again: the states come again from the hook.
     connected(view)
     assert has_element?(view, "#ha-power-state", "The app waits for its state.")
     states(view, %{"d1" => "on"})
-    assert has_element?(view, "#plan-svg g[data-item=#{item}][data-ha=on]")
+    assert DIYWeb.SceneFacts.states(view)[item] == "on"
 
     # A disconnect forgets the devices: no switch then.
     render_hook(view, "ha:status", %{"state" => "none"})
@@ -252,8 +252,8 @@ defmodule DIYWeb.HaControlLiveTest do
         else: assert(now == before)
 
       case now["d1"] do
-        nil -> refute has_element?(view, "#plan-svg [data-ha]")
-        state -> assert has_element?(view, "#plan-svg g[data-item=#{item}][data-ha=#{state}]")
+        nil -> assert DIYWeb.SceneFacts.states(view) == %{}
+        state -> assert DIYWeb.SceneFacts.states(view)[item] == state
       end
     end
   end

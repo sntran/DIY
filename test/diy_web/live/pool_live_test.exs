@@ -40,10 +40,9 @@ defmodule DIYWeb.PoolLiveTest do
     render_click(view, "add_item", %{"room" => backyard, "type" => "pool"})
     assert [pool] = Enum.filter(build(view).items, &(&1.type == "pool"))
     assert pool.room == backyard
-    assert has_element?(view, "#plan-item-#{pool.id} polygon.p-paver")
-    assert has_element?(view, "#plan-item-#{pool.id} polygon.p-pool-wall")
-    assert has_element?(view, "#plan-item-#{pool.id} polygon.p-water")
-    assert has_element?(view, "#tex-water path.p-tex-wave")
+
+    assert %{"look" => "pool", "room" => ^backyard} =
+             DIYWeb.SceneFacts.item(DIYWeb.SceneFacts.facts(view), pool.id)
 
     # A spa: a pool in a room inside.
     kitchen = room(view, "Kitchen").id

@@ -290,6 +290,10 @@
 .i-ha-light { fill: #9ca3af }
 [data-ha=signing_in] .i-ha-light, [data-ha=connecting] .i-ha-light, [data-ha=offline] .i-ha-light { fill: #f59e0b }
 [data-ha=connected] .i-ha-light { fill: #22c55e }
+/* The pill of the hub over the scene (assets/js/scene.js) is text. */
+span.i-ha-light { color: #9ca3af }
+[data-ha=signing_in] span.i-ha-light, [data-ha=connecting] span.i-ha-light, [data-ha=offline] span.i-ha-light { color: #f59e0b }
+[data-ha=connected] span.i-ha-light { color: #22c55e }
 .i-led { fill: #34d399 } .i-hot { fill: #ef4444 } .i-flame { fill: #f59e0b } .i-bulb { fill: #fcd34d }
 /* A light that is off, and the orange line of the label of Victron. */
 .i-off { fill: #4b5563 } .i-stripe { fill: #e8562a } .i-cyan { fill: #5fd5f5 }
@@ -698,31 +702,6 @@
    to its item (DIYWeb.Cutaway.hub_label/4). */
 .p-hub-label { cursor: pointer }
 .p-hub-label .p-label { pointer-events: auto }
-/* A ghost of a device of Home Assistant (DIYWeb.Cutaway.ghost_view/5): the
-   model of its kind, pale and blue, with a dashed edge and no shadow. The
-   id of the plan gives the rule more weight than the colors of the items
-   of the house. The edge has a contrast of 3:1 at least on each floor
-   (#0b3375 in the light mode, #bbdefb in the dark mode). Its pill has a
-   dashed edge too. A tap on the ghost or on its pill adds its item. With
-   motion, the ghost comes in, and its opacity goes down and up one time. */
-.p-ghost { cursor: pointer; --p-ghost: #0b3375; --p-ghost-fill: #1e88e5 }
-#plan-svg .p-ghost polygon { fill: color-mix(in oklab, var(--p-ghost-fill) 22%, transparent); stroke: var(--p-ghost);
-  stroke-width: 1.5; stroke-dasharray: 3 2; vector-effect: non-scaling-stroke }
-#plan-svg .p-ghost .p-shadow { display: none }
-.p-ghost-label { cursor: pointer; --p-ghost: #1565c0 }
-.p-ghost-label .p-label { pointer-events: auto; fill: var(--p-ghost) }
-.cutaway-house .p-ghost-label .p-pill { stroke: var(--p-ghost); stroke-dasharray: 4 3 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme=light]) .p-ghost { --p-ghost: #bbdefb; --p-ghost-fill: #90caf9 }
-  :root:not([data-theme=light]) .p-ghost-label { --p-ghost: #90caf9 }
-}
-[data-theme=dark] .p-ghost { --p-ghost: #bbdefb; --p-ghost-fill: #90caf9 }
-[data-theme=dark] .p-ghost-label { --p-ghost: #90caf9 }
-@media (prefers-reduced-motion: no-preference) {
-  .p-ghost { animation: p-ghost-in 700ms ease-out both, p-ghost-pulse 2.6s ease-in-out 700ms 1 }
-}
-@keyframes p-ghost-in { from { opacity: 0 } to { opacity: 1 } }
-@keyframes p-ghost-pulse { 50% { opacity: 0.6 } }
 /* The state of the device of an item on the plan and on its stage
    (data-ha, from DIYWeb.Cutaway.cutaway/1 and DIYWeb.Stage.stage/1): the
    shade and the bulb of a lamp glow when the device is on, and they are

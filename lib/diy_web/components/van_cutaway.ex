@@ -45,6 +45,19 @@ defmodule DIYWeb.VanCutaway do
   # The cut of a wall near the floor (meters).
   @low 0.25
 
+  # The windows of a passenger van, in inches. On the side of the sliding
+  # door, behind the door: the middle window and the rear quarter window
+  # (from the back, along y). The glass sizes are of the aftermarket
+  # windows that fit the factory openings (VWD TR202, 999 by 730 mm; VWD
+  # TR204, 668 by 712 mm), less 1 in at each edge under the body. In the
+  # doors at the back: the glass is 31.4 by 32.8 in (AM Auto FT14). The
+  # places along the van and the heights over the floor are from photos,
+  # so they are a guess. The window of the passenger door in the cab has
+  # its front edge on a slant, along the pillar of the windshield.
+  @windows %{
+    "transit_148_passenger" => %{side: [{44, 82}, {15, 40}], z: {33, 60}, rear: {31.4, 31, 63.8}}
+  }
+
   @doc """
   The two layers of a van (its floor and its roof), and the box of the
   SVG, as `DIYWeb.Cutaway.view/1` gives them.
@@ -121,6 +134,7 @@ defmodule DIYWeb.VanCutaway do
         walls(size, t, shell, camera) ++
           wells(size, axles.rear, camera) ++
           seats(size, swivels, camera) ++
+          windows(size, van.params["model"], camera) ++
           cab(size, camera) ++ engine_bay(t, axles.nose, van, camera) ++ item_views,
       labels: Enum.map(zones, &Cutaway.label(&1, 0.0, camera))
     })
@@ -212,6 +226,71 @@ defmodule DIYWeb.VanCutaway do
       ),
       wall("left", {cw, 0}, {t, cab_end}, {cw, 0, cw, cab_end}, {@low, @low}, classes)
     ]
+  end
+
+  # The glass of the windows of a passenger van, on the inner faces of the
+  # wall of the door side and of the wall at the back (`@windows`). The top
+  # of the wall at the back slopes down (the cut of the picture), so the
+  # glass there stops under the cut.
+  defp windows(size, model, camera) do
+    case @windows[model] do
+      nil -> []
+      w -> side_windows(w, camera) ++ cab_window(size, w, camera) ++ rear_windows(size, w, camera)
+    end
+  end
+
+  defp side_windows(%{side: side, z: {z0, z1}}, camera) do
+    x = 0.3 * @m
+
+    for {{y0, y1}, i} <- Enum.with_index(side, 1) do
+      glass = [
+        {x, y0 * @m, z0 * @m},
+        {x, y1 * @m, z0 * @m},
+        {x, y1 * @m, z1 * @m},
+        {x, y0 * @m, z1 * @m}
+      ]
+
+      fixture("window-side-#{i}", [{glass, "i-glass-dark i-face"}], nil, camera)
+    end
+  end
+
+  defp cab_window(size, %{z: {z0, z1}}, camera) do
+    {x, y0, y1} =
+      {0.3 * @m, (size.cargo_length + 4) * @m, (size.cargo_length + Layout.cab()) * @m}
+
+    glass = [
+      {x, y0, z0 * @m},
+      {x, y1, z0 * @m},
+      {x, y1 - 10 * @m, z1 * @m},
+      {x, y0, z1 * @m}
+    ]
+
+    [fixture("window-cab", [{glass, "i-glass-dark i-face"}], nil, camera)]
+  end
+
+  defp rear_windows(size, %{rear: {w, z0, z1}}, camera) do
+    {cw, full} = {size.cargo_width, size.cargo_height * @m}
+    top = fn x -> min(z1 * @m, Cutaway.slope(x, {0, cw}, {full, @low}) - 2 * @m) end
+    y = 0.3 * @m
+    half = cw / 2
+
+    for {id, x0} <- [{"door", (half - w) / 2}, {"driver", half + (half - w) / 2}],
+        x1 = min(x0 + w, under(top, x0, x0 + w, z0 * @m)),
+        x1 > x0 + 2 do
+      glass = [
+        {x0 * @m, y, z0 * @m},
+        {x1 * @m, y, z0 * @m},
+        {x1 * @m, y, top.(x1)},
+        {x0 * @m, y, top.(x0)}
+      ]
+
+      fixture("window-rear-" <> id, [{glass, "i-glass-dark i-face"}], nil, camera)
+    end
+  end
+
+  # The last x (inches) from x0 to x1 where the top is over the bottom z.
+  defp under(top, x0, x1, z) do
+    Enum.find(Enum.to_list(round(x1)..round(x0)//-1), x0, fn x -> top.(x) > z end)
   end
 
   # A wall: its box (inches), and its line for the order of the paint (as

@@ -45,6 +45,11 @@ defmodule DIY.Layout do
 
   alias DIY.Catalog
 
+  @model_types Catalog.model_types()
+
+  # The items that go on a roof rack.
+  @on_rack ~w(van_solar roof_deck)
+
   # The smallest and the largest side of a room, the largest size of an
   # item, and the largest distance from the origin, in inches.
   @min_room 24
@@ -199,6 +204,23 @@ defmodule DIY.Layout do
   # A power station has the size of its model, when the user gave no size.
   def size(%{type: "power_station", params: %{"model" => model}}),
     do: Catalog.station_size(model)
+
+  # A roof rack has the length of its rails.
+  def size(%{type: "roof_rack", params: %{"length" => length}}), do: {60, length, 3}
+
+  # A bed with room for gear under it goes across the van, wall to wall.
+  # Its top is 40 in over the floor: a deck on beams at 34 in, and a
+  # mattress of 6 in. These are the numbers of my van planner.
+  def size(%{type: "bed_platform", params: %{"base" => "open"}}), do: {70, 60, 40}
+
+  # An item of a van of a model (`DIY.Catalog.item_models/1`) has the size
+  # of its model, when the user gave no size.
+  def size(%{type: type} = item) when type in @model_types do
+    case Catalog.item_model(item) do
+      {_key, _name, _numbers, size, _source} -> size
+      nil -> Catalog.size(type)
+    end
+  end
 
   def size(%{type: type}), do: Catalog.size(type)
 
@@ -734,14 +756,38 @@ defmodule DIY.Layout do
     Enum.reduce(kept, kept, fn item, items ->
       if MapSet.member?(todo, item.id) do
         room = rooms[item.room]
-        others = for o <- items, o.room == room.id, o.at != nil, do: item_box(o)
-        at = free_at(item, room.plan, others)
+        in_room = for o <- items, o.room == room.id, o.at != nil, do: o
+        at = new_at(item, room.plan, in_room)
         Enum.map(items, &if(&1.id == item.id, do: %{&1 | at: at}, else: &1))
       else
         items
       end
     end)
   end
+
+  # The place of a new item in a room. A roof rack goes at the middle of
+  # the roof across, 11 in from its back end (as on my van). A solar panel
+  # or a deck panel goes on the rack, at a free place: else at a free place
+  # of the roof. The rack is not in the way of a panel.
+  defp new_at(%{type: "roof_rack"} = item, room, _others) do
+    {w, d} = extent(item)
+    %{x: max(0, div(room.w - w, 2)), y: max(0, min(11, room.d - d))}
+  end
+
+  defp new_at(%{type: type} = item, room, others) when type in @on_rack do
+    {racks, others} = Enum.split_with(others, &(&1.type == "roof_rack"))
+    boxes = for o <- others, o.type in @on_rack, do: item_box(o)
+
+    Enum.find_value(racks, fn rack ->
+      r = item_box(rack)
+      shifted = for b <- boxes, do: %{b | x: b.x - r.x, y: b.y - r.y}
+
+      with %{x: x, y: y} <- free_place(item, r, shifted),
+           do: %{x: r.x + x, y: r.y + y}
+    end) || free_at(item, room, Enum.map(others, &item_box/1))
+  end
+
+  defp new_at(item, room, others), do: free_at(item, room, Enum.map(others, &item_box/1))
 
   @doc """
   A free place for an item in a room, where it does not overlap the boxes

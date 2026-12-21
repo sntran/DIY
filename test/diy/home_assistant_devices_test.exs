@@ -190,7 +190,7 @@ defmodule DIY.HomeAssistantDevicesTest do
           String.starts_with?(key, maker <> "_"),
           do: {maker, key}
 
-    assert length(keys) == 5
+    assert length(keys) == 6
 
     check all(
             {maker, key} <- member_of(keys),

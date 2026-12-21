@@ -131,6 +131,15 @@ defmodule DIYWeb.IconTest do
     end
   end
 
+  test "a seat shows a cushion for each seat with a belt, at its width" do
+    for {n, inches} <- [{1, 16}, {2, 36}, {3, 54}, {4, 70}] do
+      seat = %{type: "van_seat", params: %{"seats" => n}}
+      assert Shapes.look(seat) == {"van_seat", n}
+      {{x0, _, _}, {x1, _, _}} = Shapes.bounds(Shapes.model({"van_seat", n}))
+      assert abs((x1 - x0) / (inches * 0.0254) - 1) <= 0.05
+    end
+  end
+
   test "a camper van shows its model" do
     van = fn model -> %{type: "camper_van", params: %{"model" => model}} end
     assert Shapes.look(van.("sprinter_144")) == {"camper_van", "sprinter_144"}

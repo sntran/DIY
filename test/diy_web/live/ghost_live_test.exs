@@ -80,11 +80,10 @@ defmodule DIYWeb.GhostLiveTest do
     # A ghost for each device with a kind in the area of a room: the
     # kitchen lights and the TV. The porch has no room, and a thermostat
     # has no kind.
-    assert has_element?(view, "#plan-svg g.p-ghost[data-ghost=d1] title", "Kitchen Lights")
-    assert has_element?(view, "#plan-svg g.p-ghost[data-ghost=d2]")
-    refute has_element?(view, "#plan-svg [data-ghost=d3]")
-    refute has_element?(view, "#plan-svg [data-ghost=d4]")
-    assert has_element?(view, "#plan-svg g.p-ghost-label[data-ghost=d1] text", "Kitchen Lights")
+    assert DIYWeb.SceneFacts.ghost(view, "d1")["name"] == "Kitchen Lights"
+    assert DIYWeb.SceneFacts.ghost(view, "d2")
+    refute DIYWeb.SceneFacts.ghost(view, "d3")
+    refute DIYWeb.SceneFacts.ghost(view, "d4")
 
     assert has_element?(
              view,
@@ -124,15 +123,15 @@ defmodule DIYWeb.GhostLiveTest do
 
     # A second connect reads them again. A disconnect forgets them.
     render_hook(view, "ha:status", %{"state" => "offline", "url" => "https://ha.example.com"})
-    assert has_element?(view, "#plan-svg [data-ghost=d1]")
+    assert DIYWeb.SceneFacts.ghost(view, "d1")
     connected(view)
     assert_push_event(view, "ha:devices_fetch", %{})
     render_hook(view, "ha:status", %{"state" => "none"})
-    refute has_element?(view, "#plan-svg [data-ghost]")
+    assert DIYWeb.SceneFacts.ghosts(view) == []
     refute has_element?(view, "#ha-ghosts div")
     # A late answer after the disconnect changes nothing.
     devices(view)
-    refute has_element?(view, "#plan-svg [data-ghost]")
+    assert DIYWeb.SceneFacts.ghosts(view) == []
   end
 
   test "a tap on a ghost puts its item in the house, with a link to the device", %{conn: conn} do
@@ -167,7 +166,7 @@ defmodule DIYWeb.GhostLiveTest do
            )
 
     refute has_element?(view, "#ha-twin")
-    refute has_element?(view, "#plan-svg [data-ghost=d1]")
+    refute DIYWeb.SceneFacts.ghost(view, "d1")
     assert has_element?(view, "#ha-ghosts", "1 device of Home Assistant is not in the house yet.")
 
     # The TV: the house has a TV with no device. It can be the same TV.
@@ -320,9 +319,9 @@ defmodule DIYWeb.GhostLiveTest do
     connected(view)
     devices(view)
     render_hook(view, "ha:devices", %{"nothing" => true})
-    assert has_element?(view, "#plan-svg [data-ghost=d1]")
+    assert DIYWeb.SceneFacts.ghost(view, "d1")
     render_hook(view, "ha:devices", %{"error" => "offline"})
-    refute has_element?(view, "#plan-svg [data-ghost]")
+    assert DIYWeb.SceneFacts.ghosts(view) == []
 
     assert has_element?(
              view,
@@ -351,7 +350,7 @@ defmodule DIYWeb.GhostLiveTest do
     connected(view)
     devices(view)
     render_patch(view, ~p"/inside")
-    assert has_element?(view, "#plan-svg [data-ghost=d1]")
+    assert DIYWeb.SceneFacts.ghost(view, "d1")
     render_patch(view, ~p"/estimate")
     refute has_element?(view, "#ha-ghosts")
   end
@@ -379,7 +378,7 @@ defmodule DIYWeb.GhostLiveTest do
            )
 
     assert has_element?(view, "#ha-ghosts", "The plan shows 8 of them now.")
-    assert view |> render() |> String.split("class=\"p-ghost\"") |> length() == 9
+    assert length(DIYWeb.SceneFacts.ghosts(view)) == 8
 
     # A stored build can link a hub to a device: its panel has one part
     # Home Assistant, the card of the link.
@@ -390,7 +389,7 @@ defmodule DIYWeb.GhostLiveTest do
     view = page(conn, ~p"/inside?#{[item: hub]}", build)
     assert view |> render() |> String.split("id=\"part-link\"") |> length() == 2
     assert has_element?(view, "#part-link #home-assistant-card")
-    # The pill of the hub on the plan has a space after its light.
-    assert render(view) =~ ~r{<tspan class="i-ha-light">● </tspan>Home Assistant}
+    # The hub has its pill on the scene (the hook).
+    assert DIYWeb.SceneFacts.item(DIYWeb.SceneFacts.facts(view), hub)["hub"]
   end
 end

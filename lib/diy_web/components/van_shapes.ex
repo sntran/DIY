@@ -216,6 +216,7 @@ defmodule DIYWeb.Icon.VanShapes do
     "transit_148_medium" => {:transit, @transit_medium},
     "transit_148" => {:transit, @transit_high},
     "transit_148_el" => {:transit, @transit_high},
+    "transit_148_passenger" => {:transit, @transit_high},
     "sprinter_144" => {:sprinter, @sprinter_high},
     "sprinter_170" => {:sprinter, @sprinter_high},
     "sprinter_170_ext" => {:sprinter, @sprinter_high},

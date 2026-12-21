@@ -43,7 +43,9 @@ defmodule DIYWeb.FurnitureLiveTest do
     refute has_element?(view, "#add-tree")
     render_click(view, "add_item", %{"room" => living, "type" => "fireplace"})
     assert [fire] = Enum.filter(build(view).items, &(&1.type == "fireplace"))
-    assert has_element?(view, "#plan-item-#{fire.id} polygon.i-fire")
+
+    assert %{"look" => "fireplace"} =
+             DIYWeb.SceneFacts.item(DIYWeb.SceneFacts.facts(view), fire.id)
 
     # Its sheet has no use and no cost: furniture uses no power. A
     # station does not run it.

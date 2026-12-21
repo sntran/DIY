@@ -5,11 +5,11 @@ import {LiveSocket} from "phoenix_live_view"
 import {hooks as colocatedHooks} from "phoenix-colocated/diy"
 import topbar from "../vendor/topbar"
 import {deviceHook, storeOf, CHANNEL} from "./device.js"
-import {planHook} from "./plan.js"
 import {sheetHook} from "./sheet.js"
 import {shareHook} from "./share.js"
 import {stageHook} from "./stage.js"
 import {topHook} from "./top.js"
+import {sceneHook, loader} from "./scene.js"
 import {usageHook} from "./usage.js"
 import {eflHook, eflLinksHook} from "./efl.js"
 import {homeAssistantHook, browserParts, signInHook, signInParts} from "./home_assistant.js"
@@ -25,8 +25,6 @@ const liveSocket = new LiveSocket("/live", Socket, {
       store: () => storeOf(window),
       channel: () => typeof BroadcastChannel === "function" ? new BroadcastChannel(CHANNEL) : null,
     }),
-    // The plan of the house at scale: the drag and the zoom (assets/js/plan.js).
-    Plan: planHook,
     // A sheet over the page: the Escape key and the focus (assets/js/sheet.js).
     Sheet: sheetHook,
     // The share of the link of a house (assets/js/share.js).
@@ -34,6 +32,9 @@ const liveSocket = new LiveSocket("/live", Socket, {
     Stage: stageHook(),
     // A new page starts at its top (assets/js/top.js).
     Top: topHook,
+    // The house or the van as one scene, from above and in 3D
+    // (assets/js/scene.js).
+    Scene: sceneHook(loader(document)),
     // A usage file of a meter, read on the device (assets/js/usage.js).
     UsageFile: usageHook,
     // The EFL of a plan, read on the device (assets/js/efl.js).
