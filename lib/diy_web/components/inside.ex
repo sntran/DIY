@@ -617,7 +617,7 @@ defmodule DIYWeb.Inside do
     <%!-- A part that the station does not have has no switch: only its
       name and its status. The rows are in one element that stays: a row
       that comes moves no key below it. --%>
-    <div :if={@maker != "hub"} id={"#{@prefix}-switches"} class="contents">
+    <div id={"#{@prefix}-switches"} class="contents">
       <div :for={switch <- @station.switches} class="flex flex-col gap-1">
         <div id={"#{@prefix}-#{switch.part}"} class="stage-switch-row stage-row-plain">
           <span :if={switch.state == "none"} id={"#{@prefix}-#{switch.part}-label"}>
@@ -644,6 +644,7 @@ defmodule DIYWeb.Inside do
                 switch.state not in ~w(on off) or switch.pending != nil or switch.link == false
               )
             }
+            data-confirm={@maker == "hub" && DIYWeb.StationControls.confirm_text(switch)}
             phx-click={@event}
             phx-value-item={@item}
             phx-value-maker={@maker}

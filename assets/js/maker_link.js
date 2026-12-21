@@ -475,8 +475,12 @@ export function makerLinkHook(deps) {
       })
       // The rules of the person for a hub: the LiveView checks them, and the
       // hub checks them again (tools/diy-hub/rules.go).
+      // A rule with no time zone gets the time zone of the browser, for its
+      // conditions of time.
       this.handleEvent("maker:hub_rules", ({rules}) => {
-        if (Array.isArray(rules)) link("hub").command({cmd: "rules", rules})
+        if (!Array.isArray(rules)) return
+        const tz = parts.timeZone?.() ?? null
+        link("hub").command({cmd: "rules", rules: rules.map((rule) => rule?.tz ? rule : {...rule, tz})})
       })
       this.handleEvent("maker:control", ({maker, device, part, on, value}) => {
         if (typeof device !== "string") return
@@ -528,6 +532,8 @@ export function makerParts(window) {
     // The id of a command to a hub: 12 random bytes in hex.
     id: () => Array.from(window.crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join(""),
     now: () => Date.now(),
+    // The time zone of the browser (IANA), for the rules of a hub.
+    timeZone: () => window.Intl?.DateTimeFormat().resolvedOptions().timeZone ?? null,
     // The pairing code of a hub in the address (#hub=…), once: the address
     // then goes back to the page with no code.
     pairing: () => {

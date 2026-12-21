@@ -1103,10 +1103,19 @@ test("the hook: the links, the events of the LiveView and of the page", async ()
   handlers["maker:hub_command"]({cmd: "link", keys: "x"})
   await handlers["maker:hub_command"]({cmd: "link", keys: ["5037CD3A3B91", 5]})
   assert.deepEqual(pushes.findLast(([event]) => event === "maker:command_done")[1], {maker: "hub", cmd: "link", error: "failed"})
-  // The rules for a hub: only a list.
+  // The rules for a hub: only a list. A rule with no time zone gets the
+  // time zone of the browser.
   handlers["maker:hub_rules"]({rules: "x"})
   await handlers["maker:hub_rules"]({rules: [{id: "r1"}]})
   assert.deepEqual(pushes.findLast(([event]) => event === "maker:command_done")[1], {maker: "hub", cmd: "rules", error: "failed"})
+  const sentRules = []
+  const command = self.links.hub.command
+  self.links.hub.command = (c) => sentRules.push(c)
+  self.parts.timeZone = () => "America/Chicago"
+  handlers["maker:hub_rules"]({rules: [{id: "r1"}, {id: "r2", tz: "Asia/Ho_Chi_Minh"}, null]})
+  assert.deepEqual(sentRules[0], {cmd: "rules", rules: [{id: "r1", tz: "America/Chicago"},
+    {id: "r2", tz: "Asia/Ho_Chi_Minh"}, {tz: "America/Chicago"}]})
+  self.links.hub.command = command
   await handlers["maker:hub_command"]({cmd: "new_key", keys: ["5037CD3A3B91"]})
   assert.deepEqual(pushes.findLast(([event]) => event === "maker:command_done")[1], {maker: "hub", cmd: "new_key", error: "failed"})
   await listeners.signIn({maker: "pecron", region: "na", email: "a", password: "b"})
@@ -1363,6 +1372,9 @@ test("the parts of the browser", async () => {
   assert.equal(secure.nonce(), "100005")
   assert.match(secure.id(), /^[0-9a-f]{24}$/)
   assert.equal(typeof secure.now(), "number")
+  // The time zone of the browser, or none.
+  assert.equal(makerParts({...window, Intl}).timeZone(), Intl.DateTimeFormat().resolvedOptions().timeZone)
+  assert.equal(secure.timeZone(), null)
 
   // The pairing code of a hub in the address: once, then the address goes
   // back to the page with no code.

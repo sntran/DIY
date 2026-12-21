@@ -36,7 +36,7 @@ defmodule DIYWeb.MakerLink do
   use DIYWeb, :html
 
   alias DIY.{Build, HomeAssistant, Pecron}
-  alias DIYWeb.Format
+  alias DIYWeb.{Format, HubRules}
   alias Phoenix.LiveView
 
   @makers ~w(pecron ecoflow hub)
@@ -57,20 +57,6 @@ defmodule DIYWeb.MakerLink do
   }
   @switch_parts ~w(ac dc)
 
-  # The rules of a home hub (tools/diy-hub/rules.go). A rule changes a
-  # part of a station when a number of the station is in a range.
-  @rule_numbers [
-    {"output", "Power out", "W"},
-    {"ac_out", "AC power out", "W"},
-    {"dc_out", "DC power out", "W"},
-    {"input", "Power in", "W"},
-    {"solar", "Solar in", "W"},
-    {"grid", "Grid in", "W"},
-    {"battery", "Battery level", "%"}
-  ]
-  @rule_whens Enum.map(@rule_numbers, &elem(&1, 0))
-  @max_rules 24
-  @max_for 3600
   # The regions of EcoFlow, as HOSTS of assets/js/ecoflow.js.
   @regions [{"americas", "Americas"}, {"europe", "Europe"}]
 
@@ -96,7 +82,12 @@ defmodule DIYWeb.MakerLink do
            command: nil,
            command_id: nil,
            rules_sent: false,
-           rule_error: nil
+           rule_error: nil,
+           rule_draft: nil,
+           rule_adding: nil,
+           rule_help: false,
+           io_page: 1,
+           io_detail: nil
          }}
       )
 
@@ -198,7 +189,8 @@ defmodule DIYWeb.MakerLink do
 
       Map.merge(numbers, %{
         charge: charge(maker, device, parts, online, controls),
-        rules: if(maker == "hub", do: rules_of(link, device)),
+        rules: if(maker == "hub", do: HubRules.view(link, device)),
+        io: if(maker == "hub", do: %{page: link.io_page, detail: link.io_detail}),
         unit: unit,
         maker: maker,
         device: device,
@@ -299,7 +291,9 @@ defmodule DIYWeb.MakerLink do
         command: if(fresh, do: nil, else: old_link.command),
         command_id: if(fresh, do: nil, else: old_link.command_id),
         rules_sent: if(fresh, do: false, else: old_link.rules_sent),
-        rule_error: if(fresh, do: nil, else: old_link.rule_error)
+        rule_error: if(fresh, do: nil, else: old_link.rule_error),
+        rule_draft: if(fresh, do: nil, else: old_link.rule_draft),
+        rule_adding: if(fresh, do: nil, else: old_link.rule_adding)
     }
 
     # The controls are only for a generation of the link: a new token or
@@ -487,44 +481,32 @@ defmodule DIYWeb.MakerLink do
 
   def handle_event("maker:command_done", _params, socket), do: {:halt, socket}
 
-  # The rules of a station of a hub: a new rule from the form, a rule that
-  # goes on or off, and a rule that goes. The page sends all the rules of
-  # the hub, with the change.
-  def handle_event("hub_rule_add", %{"key" => device} = params, socket) do
+  # The rules of a station of a hub, on the screen Automation
+  # (DIYWeb.HubRules).
+  def handle_event("hub_rule_toggle", %{"id" => id}, socket), do: HubRules.toggle(socket, id)
+
+  def handle_event("hub_rule_" <> _rest = event, params, socket),
+    do: HubRules.handle_event(event, params, socket)
+
+  # The screen Input and Output Settings: its page (1 or 2), and the page
+  # of the AC charging speed.
+  def handle_event("hub_io", params, socket) do
     link = socket.assigns.makers["hub"]
 
-    if Enum.any?(link.stations || [], &(&1["id"] == device)) do
-      send_rules(socket, fn rules ->
-        with {:ok, rule} <- new_rule(params, device) do
-          if length(rules) >= @max_rules,
-            do: {:error, "The hub takes at most #{@max_rules} rules."},
-            else: {:ok, rules ++ [rule]}
-        end
-      end)
-    else
-      {:halt, socket}
-    end
+    link =
+      case params do
+        %{"page" => page} when page in ~w(1 2) ->
+          %{link | io_page: String.to_integer(page), io_detail: nil}
+
+        %{"detail" => "charge"} ->
+          %{link | io_detail: "charge"}
+
+        _params ->
+          %{link | io_detail: nil}
+      end
+
+    {:halt, assign(socket, makers: Map.put(socket.assigns.makers, "hub", link))}
   end
-
-  def handle_event("hub_rule_toggle", %{"id" => id}, socket),
-    do:
-      send_rules(socket, fn rules ->
-        if Enum.any?(rules, &(&1.id == id)),
-          do: {:ok, Enum.map(rules, &if(&1.id == id, do: %{&1 | on: not &1.on}, else: &1))},
-          else: :none
-      end)
-
-  def handle_event("hub_rule_delete", %{"id" => id}, socket),
-    do:
-      send_rules(socket, fn rules ->
-        if Enum.any?(rules, &(&1.id == id)),
-          do: {:ok, Enum.reject(rules, &(&1.id == id))},
-          else: :none
-      end)
-
-  def handle_event(event, _params, socket)
-      when event in ~w(hub_rule_add hub_rule_toggle hub_rule_delete),
-      do: {:halt, socket}
 
   def handle_event(_event, _params, socket), do: {:cont, socket}
 
@@ -560,8 +542,8 @@ defmodule DIYWeb.MakerLink do
     %{
       version: text(hub["version"]),
       setup: if(is_map(setup), do: read_setup(setup)),
-      rules: read_rules(hub["rules"]),
-      rule_states: read_rule_states(hub["rule_states"])
+      rules: HubRules.read(hub["rules"]),
+      rule_states: HubRules.read_states(hub["rule_states"])
     }
   end
 
@@ -701,242 +683,6 @@ defmodule DIYWeb.MakerLink do
     do: if(String.trim(value) == "", do: nil, else: value)
 
   defp text(_value), do: nil
-
-  @doc "The numbers that a rule can look at: `{when, name, unit}`."
-  def rule_numbers, do: @rule_numbers
-
-  @doc """
-  The changes that a rule can make, for the select of the form: `{value,
-  text}`. The value is the part and its value, for example `charge:20`.
-  """
-  def rule_changes do
-    [
-      {"ac:1", "Turn the AC outlets on"},
-      {"ac:0", "Turn the AC outlets off"},
-      {"dc:1", "Turn the DC outlets on"},
-      {"dc:0", "Turn the DC outlets off"}
-    ] ++ for(speed <- 0..100//10, do: {"charge:#{speed}", "Set the AC charge speed to #{speed}%"})
-  end
-
-  # The rules of a state of a hub. A rule that the page cannot read is not
-  # a rule.
-  defp read_rules(rules) when is_list(rules) do
-    for rule <- Enum.take(rules, @max_rules), rule = read_rule(rule), rule != nil, do: rule
-  end
-
-  defp read_rules(_rules), do: []
-
-  defp read_rule(%{} = r) do
-    rule = %{
-      id: r["id"],
-      key: r["key"],
-      on: r["on"] == true,
-      number: r["when"],
-      min: bound(r["min"]),
-      max: bound(r["max"]),
-      for: r["for"] || 0,
-      part: r["part"],
-      value: r["value"]
-    }
-
-    if valid_rule?(rule), do: rule
-  end
-
-  defp read_rule(_rule), do: nil
-
-  defp bound(value) when is_number(value), do: value
-  defp bound(_value), do: nil
-
-  defp valid_rule?(rule) do
-    key?(rule.id) and byte_size(rule.id) <= 32 and key?(rule.key) and rule.number in @rule_whens and
-      (rule.min != nil or rule.max != nil) and
-      (rule.min == nil or rule.max == nil or rule.min < rule.max) and
-      is_integer(rule.for) and rule.for >= 0 and rule.for <= @max_for and
-      valid_change?(rule.part, rule.value)
-  end
-
-  defp valid_change?(part, value) when part in ~w(ac dc), do: value in [0, 1]
-  defp valid_change?("charge", value), do: value in 0..100//10
-  defp valid_change?(_part, _value), do: false
-
-  defp read_rule_states(states) when is_list(states) do
-    for %{"id" => id} = state <- Enum.take(states, @max_rules), key?(id), into: %{} do
-      {id,
-       %{
-         active: state["active"] == true,
-         changed: is_integer(state["changed"]) and state["changed"] > 0,
-         error:
-           if(state["error"] in ~w(refused unchanged unknown offline busy nopart value),
-             do: state["error"]
-           )
-       }}
-    end
-  end
-
-  defp read_rule_states(_states), do: %{}
-
-  # The rules of a station of a hub, for the panel (`station/2`).
-  defp rules_of(%{hub: hub} = link, device) do
-    rules = (hub && hub.rules) || []
-    states = (hub && hub.rule_states) || %{}
-
-    list =
-      for rule <- rules, rule.key == device do
-        state = states[rule.id] || %{active: false, changed: false, error: nil}
-        Map.merge(rule, %{text: rule_text(rule), state_text: rule_state_text(rule, state)})
-      end
-
-    %{
-      list: list,
-      on: Enum.count(list, & &1.on),
-      known: hub != nil,
-      full: length(rules) >= @max_rules,
-      busy: link.state != "connected" or hub == nil or (link.rules_sent and waiting?(link)),
-      status: rules_status(link),
-      error: link.rule_error
-    }
-  end
-
-  defp rules_status(%{rules_sent: true} = link) do
-    cond do
-      waiting?(link) ->
-        command_text(link.command)
-
-      match?(%{setup: %{cmd: "rules"}}, link.hub) and link.hub.setup.id == link.command_id ->
-        setup_text(link.hub.setup)
-
-      true ->
-        nil
-    end
-  end
-
-  defp rules_status(_link), do: nil
-
-  @doc "A rule in words."
-  def rule_text(rule) do
-    {_when, name, unit} = List.keyfind(@rule_numbers, rule.number, 0)
-    number = fn value -> "#{Format.int(value)}#{if unit == "%", do: "%", else: " W"}" end
-
-    range =
-      case {rule.min, rule.max} do
-        {nil, max} -> "under #{number.(max)}"
-        {min, nil} -> "#{number.(min)} or more"
-        {min, max} -> "from #{number.(min)} to under #{number.(max)}"
-      end
-
-    hold = if rule.for > 0, do: " for #{rule.for} seconds", else: ""
-    change = "#{rule.part}:#{rule.value}"
-    {_value, text} = List.keyfind(rule_changes(), change, 0)
-    "When #{name} is #{range}#{hold}: #{lower_first(text)}."
-  end
-
-  defp lower_first(<<first::utf8, rest::binary>>), do: String.downcase(<<first::utf8>>) <> rest
-
-  defp rule_state_text(%{on: false}, _state), do: "Off."
-
-  defp rule_state_text(_rule, %{error: error}) when error != nil,
-    do: "Its last change did not work: #{message(hub_error(error), "hub")}"
-
-  defp rule_state_text(_rule, %{active: true}), do: "It sets its part now."
-  defp rule_state_text(_rule, %{changed: true}), do: "It made a change before. It waits now."
-  defp rule_state_text(_rule, _state), do: "It waits."
-
-  # An error of a change of the hub, as an error of the page.
-  defp hub_error(error) when error in ~w(refused unchanged unknown), do: error
-  defp hub_error(error) when error in ~w(offline busy), do: "station"
-  defp hub_error(_error), do: "failed"
-
-  # A new rule from the form of a station, or an error in words.
-  defp new_rule(params, device) do
-    with {:ok, number} <- pick(params["when"], @rule_whens),
-         {:ok, min} <- optional_number(params["min"]),
-         {:ok, max} <- optional_number(params["max"]),
-         true <-
-           min != nil or max != nil or
-             {:error, "Give a lowest number, a highest number, or both."},
-         true <-
-           min == nil or max == nil or min < max or
-             {:error, "The lowest number must be less than the highest."},
-         {:ok, hold} <- seconds(params["for"]),
-         [part, value] <- String.split(params["then"] || "", ":"),
-         {value, ""} <- Integer.parse(value),
-         true <- valid_change?(part, value) do
-      {:ok,
-       %{
-         id: "r" <> Base.encode16(:crypto.strong_rand_bytes(6), case: :lower),
-         key: device,
-         on: true,
-         number: number,
-         min: min,
-         max: max,
-         for: hold,
-         part: part,
-         value: value
-       }}
-    else
-      {:error, text} -> {:error, text}
-      _other -> {:error, "The rule is not complete."}
-    end
-  end
-
-  defp pick(value, list),
-    do: if(value in list, do: {:ok, value}, else: {:error, "The rule is not complete."})
-
-  defp optional_number(value) when value in [nil, ""], do: {:ok, nil}
-
-  defp optional_number(value) when is_binary(value) do
-    case Float.parse(String.trim(value)) do
-      {number, ""} when number >= 0 and number <= 1_000_000 -> {:ok, number}
-      _other -> {:error, "A number of the rule is not a number from 0 to 1,000,000."}
-    end
-  end
-
-  defp optional_number(_value), do: {:error, "The rule is not complete."}
-
-  defp seconds(value) when value in [nil, ""], do: {:ok, 0}
-
-  defp seconds(value) when is_binary(value) do
-    case Integer.parse(String.trim(value)) do
-      {n, ""} when n >= 0 and n <= @max_for -> {:ok, n}
-      _other -> {:error, "The wait is a whole number of seconds from 0 to 3,600."}
-    end
-  end
-
-  defp seconds(_value), do: {:error, "The rule is not complete."}
-
-  # Sends the new rules to the hub: the hook seals them. Only while the
-  # link to the hub is connected, the page knows the rules of the hub, and
-  # no list of rules waits.
-  defp send_rules(socket, change) do
-    link = socket.assigns.makers["hub"]
-    rules = (link.hub && link.hub.rules) || []
-
-    with "connected" <- link.state,
-         %{} <- link.hub,
-         false <- link.rules_sent and waiting?(link),
-         {:ok, rules} <- change.(rules) do
-      link = %{link | command: "pending", command_id: nil, rules_sent: true, rule_error: nil}
-
-      {:halt,
-       socket
-       |> assign(makers: Map.put(socket.assigns.makers, "hub", link))
-       |> LiveView.push_event("maker:hub_rules", %{rules: Enum.map(rules, &rule_json/1)})}
-    else
-      {:error, text} ->
-        link = %{link | rule_error: text}
-        {:halt, assign(socket, makers: Map.put(socket.assigns.makers, "hub", link))}
-
-      _other ->
-        {:halt, socket}
-    end
-  end
-
-  # A rule as the hub takes it (tools/diy-hub/rules.go).
-  defp rule_json(rule) do
-    rule
-    |> Map.take(~w(id key on min max for part value)a)
-    |> Map.put(:when, rule.number)
-  end
 
   @doc "The state of the link to a maker, in words."
   def status(%{state: "loading"}, _maker), do: nil

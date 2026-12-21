@@ -969,3 +969,26 @@ button.stage-switch { padding: 0; border: 0 }
 .pc-text { fill: currentColor; fill-opacity: 0.75 }
 .pc-month { fill: currentColor; fill-opacity: 0.55; stroke: var(--color-base-100); stroke-width: 1.5 }
 .pc-key { stroke-width: 3 }
+
+/* The screens of a station of a home hub (DIYWeb.StationControls), in the
+   look of the screen of an F5000LFP: dark keys and rows, orange values and
+   switches, teal keys that add. A key that does not work is pale. */
+.hub-key { display: flex; align-items: center; justify-content: center; gap: 0.25rem; min-height: 1.75rem;
+  border-radius: 0.5rem; background: #262626; color: #fff }
+.hub-key:disabled { opacity: 0.4 }
+.hub-row { display: flex; align-items: center; justify-content: space-between; gap: 0.25rem; width: 100%; height: 100%;
+  min-height: 1.75rem; padding: 0 0.5rem; border-radius: 0.5rem; background: #262626; color: #fff; text-align: left }
+.hub-row:disabled { opacity: 0.4 }
+.hub-panel { padding: 0.25rem 0.5rem; border-radius: 0.5rem; background: #1c1c1c }
+.hub-pill { min-width: 6rem; padding: 0.25rem 1rem; border: 1px solid #fb923c; border-radius: 999px; background: #2a1a0e;
+  color: #fff; font-size: 1rem; text-align: center }
+.hub-white { min-height: 1.75rem; border-radius: 999px; background: #fff; color: #000 }
+.hub-white:disabled { opacity: 0.4 }
+.hub-input { min-height: 1.5rem; padding: 0 0.25rem; border-radius: 0.25rem; background: #262626; color: #fff }
+.hub-toggle { flex: none; position: relative; width: 2rem; height: 1.125rem; padding: 0; border: 0; border-radius: 999px;
+  background: #525252 }
+.hub-toggle::after { content: ""; position: absolute; top: 0.125rem; left: 0.125rem; width: 0.875rem; height: 0.875rem;
+  border-radius: 50%; background: #fff; transition: transform 150ms }
+.hub-toggle[aria-checked=true] { background: #f97316 }
+.hub-toggle[aria-checked=true]::after { transform: translateX(0.875rem) }
+.hub-toggle:disabled { opacity: 0.4 }
