@@ -768,7 +768,9 @@ defmodule DIYWeb.MakerLinkLiveTest do
     render_click(view, "hub_page", %{"page" => "sign_in"})
     assert has_element?(view, ~s(#hub-screen-sign-in[phx-submit*="maker:hub_sign_in"]))
     assert has_element?(view, "#hub-screen-sign-in input[name=maker][value=pecron]")
-    assert has_element?(view, "#hub-screen-sign-in input[name=password][type=password]")
+    assert has_element?(view, "#hub-screen-sign-in input[name=password][type=password][required]")
+    assert has_element?(view, "#hub-screen-sign-in input[name=email][required]")
+    assert has_element?(view, "#hub-screen-sign-in label .sr-only", "Password")
 
     assert has_element?(
              view,

@@ -76,7 +76,12 @@ defmodule DIYWeb.HubScreen do
       )
 
     ~H"""
-    <div id="hub-screen" class="flex h-full flex-col gap-1 p-1 text-[11px]" data-page={@page}>
+    <%!-- A page that is higher than the screen scrolls. --%>
+    <div
+      id="hub-screen"
+      class="flex h-full flex-col gap-1 overflow-y-auto p-1 text-[11px]"
+      data-page={@page}
+    >
       <.home :if={@page == "home"} link={@link} connected={@connected} status={@status} />
       <.scan :if={@page == "scan"} scan={@scan} devices={@devices} waiting={@waiting} back={@back} />
       <.device
@@ -287,39 +292,47 @@ defmodule DIYWeb.HubScreen do
     assigns = assign(assigns, :done, setup && setup.cmd == "sign_in" && setup)
 
     ~H"""
-    <div class="flex justify-between text-[10px] text-neutral-400">
-      <span>Pecron account</span>
-      <button type="button" id="hub-screen-back" phx-click={@back}>Back</button>
-    </div>
+    <%!-- The page fits the small screen: the region is in the top row, and
+      the fields have their names as hidden labels. The browser does not
+      send the form with an empty field (required). --%>
     <form
       id="hub-screen-sign-in"
       phx-submit={JS.dispatch("maker:hub_sign_in")}
-      class="flex min-h-0 flex-1 flex-col gap-1"
+      class="flex flex-1 flex-col gap-1"
     >
-      <input type="hidden" name="maker" value="pecron" />
-      <label class="flex items-center justify-between gap-1 text-[10px] text-neutral-300">
-        Account made in
-        <select name="region" class="rounded bg-neutral-100 px-1 text-[10px] text-black">
+      <div class="flex items-center justify-between gap-1 text-[10px] text-neutral-400">
+        <span>Pecron</span>
+        <select
+          name="region"
+          aria-label="Where you made the Pecron account"
+          class="min-w-0 rounded bg-neutral-100 px-1 text-[10px] text-black"
+        >
           <option value="na">North America</option>
           <option value="eu">Europe</option>
         </select>
-      </label>
-      <label class="flex flex-col text-[10px] text-neutral-300">
-        Email
+        <button type="button" id="hub-screen-back" phx-click={@back}>Back</button>
+      </div>
+      <input type="hidden" name="maker" value="pecron" />
+      <label>
+        <span class="sr-only">Email</span>
         <input
           name="email"
           type="email"
           autocomplete="username"
-          class="rounded bg-neutral-100 px-1 py-0.5 text-[11px] text-black"
+          placeholder="Email"
+          required
+          class="w-full rounded bg-neutral-100 px-1 py-0.5 text-[11px] text-black"
         />
       </label>
-      <label class="flex flex-col text-[10px] text-neutral-300">
-        Password
+      <label>
+        <span class="sr-only">Password</span>
         <input
           name="password"
           type="password"
           autocomplete="current-password"
-          class="rounded bg-neutral-100 px-1 py-0.5 text-[11px] text-black"
+          placeholder="Password"
+          required
+          class="w-full rounded bg-neutral-100 px-1 py-0.5 text-[11px] text-black"
         />
       </label>
       <p id="hub-screen-sign-in-state" role="status" class="text-[10px] text-neutral-300">
