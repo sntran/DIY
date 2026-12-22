@@ -103,6 +103,9 @@ const timed = (list) =>
 // The most watches of a hub (tools/diy-hub/watch.go).
 export const MAX_WATCH = 8
 
+// The most devices of a scan of the network (tools/diy-hub/scan.go).
+export const MAX_SCAN = 40
+
 // A time of the hub (Unix milliseconds) in the words of the time zone of
 // the browser, for example "Dec 22, 7:05 AM", or null.
 export const when = (t) => typeof t === "number" && Number.isFinite(t)
@@ -112,8 +115,9 @@ export const when = (t) => typeof t === "number" && Number.isFinite(t)
 // The part of a state about the hub: its version, the state of the last
 // command of a page (setup), the states of the last changes of the parts
 // of stations (controls), and the rules of the person with their states
-// (rules, rule_states), and the watches of devices from the router, with
-// their times in the words of the browser (watch). Only the parts that the
+// (rules, rule_states), the watches of devices from the router, with
+// their times in the words of the browser (watch), and the last scan of
+// the network of the router (scan). Only the parts that the
 // page uses. The LiveView checks each part (DIYWeb.MakerLink.read_hub/1).
 export function hubOf(state) {
   const hub = state?.hub
@@ -139,6 +143,13 @@ export function hubOf(state) {
       events: timed(watch.events),
       kept: timed(watch.kept),
     })),
+    scan: hub.scan && typeof hub.scan === "object"
+      ? {
+        when: when(hub.scan.t),
+        devices: (Array.isArray(hub.scan.devices) ? hub.scan.devices : []).slice(0, MAX_SCAN)
+          .filter((device) => device !== null && typeof device === "object"),
+      }
+      : null,
     setup: setup && {
       id: String(setup.id ?? ""),
       cmd: String(setup.cmd ?? ""),

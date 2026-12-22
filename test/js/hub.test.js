@@ -4,7 +4,7 @@ import {test} from "node:test"
 import assert from "node:assert/strict"
 import {
   PREFIX, STALE, MAX_STATIONS, MAX_CONTROLS, MAX_RULES, base64url, fromBase64url, clean, validCode, keys, open, stationsOf, hubCloud,
-  sealCommand, hubOf, MAX_WATCH, when,
+  sealCommand, hubOf, MAX_WATCH, MAX_SCAN, when,
 } from "../../assets/js/hub.js"
 import {
   HOME, MAX_STATE, MIN_GAP, WATCH_WINDOW, MAX_COMMAND, MAX_COMMANDS, homeOf, route, HubRelay,
@@ -236,8 +236,8 @@ test("the part of a state about the hub", () => {
   assert.equal(hubOf(null), null)
   assert.equal(hubOf({v: 1}), null)
   assert.equal(hubOf({hub: 5}), null)
-  assert.deepEqual(hubOf({hub: {version: "0.3.0"}}), {version: "0.3.0", controls: [], rules: [], rule_states: [], watch: [], setup: null})
-  assert.deepEqual(hubOf({hub: {version: 3, setup: 5, controls: 5}}), {version: null, controls: [], rules: [], rule_states: [], watch: [], setup: null})
+  assert.deepEqual(hubOf({hub: {version: "0.3.0"}}), {version: "0.3.0", controls: [], rules: [], rule_states: [], watch: [], scan: null, setup: null})
+  assert.deepEqual(hubOf({hub: {version: 3, setup: 5, controls: 5}}), {version: null, controls: [], rules: [], rule_states: [], watch: [], scan: null, setup: null})
   // The changes of parts of stations: the last MAX_CONTROLS.
   assert.deepEqual(hubOf({hub: {controls: [{id: "x1", key: "K", part: "ac", state: "done"}, null,
     {id: 5, state: "failed", error: "unchanged"}, {}]}}).controls, [
@@ -256,7 +256,7 @@ test("the part of a state about the hub", () => {
     {key: "5037CD3A3B91", name: "Home F5000", model: "F5000LFP", ok: true, linked: true, watched: true},
     {key: "AABBCCDDEE02", name: "E3600", model: "E3600", ok: false, note: "no key", linked: "yes"},
     null,
-  ]}}}), {version: null, controls: [], rules: [], rule_states: [], watch: [], setup: {id: "c1", cmd: "sign_in", state: "done", error: null, devices: [
+  ]}}}), {version: null, controls: [], rules: [], rule_states: [], watch: [], scan: null, setup: {id: "c1", cmd: "sign_in", state: "done", error: null, devices: [
     {key: "5037CD3A3B91", name: "Home F5000", model: "F5000LFP", ok: true, note: null, linked: true, watched: true},
     {key: "AABBCCDDEE02", name: "E3600", model: "E3600", ok: false, note: "no key", linked: false, watched: false},
     {key: "", name: "", model: "", ok: false, note: null, linked: false, watched: false},
@@ -280,6 +280,13 @@ test("the part of a state about the hub", () => {
   assert.deepEqual(watch[0].kept, [{t, why: "The device left the Wi-Fi.", files: 4, bytes: 9, when: when(t)}])
   assert.deepEqual(watch[1], {key: "k2", last: null, events: [], kept: [], when: null})
   assert.equal(hubOf({hub: {watch: Array(MAX_WATCH + 2).fill({key: "k"})}}).watch.length, MAX_WATCH)
+  // The last scan of the network: objects only, at most MAX_SCAN, with its
+  // time in the words of the browser.
+  const scan = hubOf({hub: {scan: {t, devices: [{key: "5037cd3a3b91", maker: "pecron"}, null, 5]}}}).scan
+  assert.deepEqual(scan, {when: when(t), devices: [{key: "5037cd3a3b91", maker: "pecron"}]})
+  assert.deepEqual(hubOf({hub: {scan: {devices: "x"}}}).scan, {when: null, devices: []})
+  assert.equal(hubOf({hub: {scan: Array(MAX_SCAN + 2).fill({key: "k"}).length}}).scan, null)
+  assert.equal(hubOf({hub: {scan: {devices: Array(MAX_SCAN + 2).fill({key: "k"})}}}).scan.devices.length, MAX_SCAN)
   assert.match(when(t), /22/)
   assert.equal(when(Number.NaN), null)
   assert.equal(when("x"), null)
@@ -301,7 +308,7 @@ test("the cloud of a hub: the hub part of a state, and a command", async () => {
   const cloud = hubCloud(deps, CODE)
   const state = await seal(k, {v: 1, t: 1797800000000, stations: [], hub: {version: "0.3.0"}})
   reply = () => new Response(state)
-  assert.deepEqual(await cloud.stations(), {ok: true, body: {stations: [], hub: {version: "0.3.0", controls: [], rules: [], rule_states: [], watch: [], setup: null}}})
+  assert.deepEqual(await cloud.stations(), {ok: true, body: {stations: [], hub: {version: "0.3.0", controls: [], rules: [], rule_states: [], watch: [], scan: null, setup: null}}})
 
   calls.length = 0
   reply = () => new Response(JSON.stringify({queued: true}), {status: 202})

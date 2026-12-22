@@ -1172,6 +1172,7 @@ defmodule DIYWeb.Inside do
       close={@close}
       state={@power && @power.state}
       zoom={match?(%{zoom: true}, @screen)}
+      zoom_name={(@screen && @screen[:name]) || "station"}
     >
       <:screen :if={@screen}>
         <Screens.screen
@@ -1181,6 +1182,8 @@ defmodule DIYWeb.Inside do
           choices={@hub_choices}
           item={@item.id}
           kwh={battery_kwh(@item)}
+          makers={@makers}
+          build={@build}
         />
       </:screen>
 

@@ -20,6 +20,8 @@ package main
 //   - unlink: the hub stops reading the devices with these keys.
 //   - rules: the hub keeps these rules in its config, in place of its
 //     rules, and checks them after each read (rules.go).
+//   - scan: the hub reads the devices of the network of the router, and
+//     marks the stations of Pecron that it knows (scan.go).
 //   - control: the hub changes a part of one station (control.go): the
 //     AC outlets or the DC outlets (on), or the speed of the AC charge
 //     (value). Only a person asks for it, with a switch of DIY.
@@ -119,6 +121,11 @@ func (a *app) info() map[string]any {
 			out["rule_states"] = a.hub.ruleStates()
 		}
 	}
+	if a.cfg != nil {
+		if s := a.scanState(); s != nil {
+			out["scan"] = s
+		}
+	}
 	if len(a.watchers) > 0 {
 		list := make([]WatchState, 0, len(a.watchers))
 		for _, w := range a.watchers[:min(len(a.watchers), maxWatchSent)] {
@@ -187,6 +194,8 @@ func (a *app) run(c command) {
 		a.link(c)
 	case "watch", "unwatch":
 		a.watch(c)
+	case "scan":
+		a.scan(c)
 	case "control":
 		a.change(c)
 	case "rules":

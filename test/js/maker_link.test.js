@@ -1120,6 +1120,9 @@ test("the hook: the links, the events of the LiveView and of the page", async ()
   assert.deepEqual(pushes.findLast(([event]) => event === "maker:command_done")[1], {maker: "hub", cmd: "new_key", error: "failed"})
   await handlers["maker:hub_command"]({cmd: "watch", keys: ["5037CD3A3B91"]})
   assert.deepEqual(pushes.findLast(([event]) => event === "maker:command_done")[1], {maker: "hub", cmd: "watch", error: "failed"})
+  // The scan of the network of the router has no keys.
+  await handlers["maker:hub_command"]({cmd: "scan"})
+  assert.deepEqual(pushes.findLast(([event]) => event === "maker:command_done")[1], {maker: "hub", cmd: "scan", error: "failed"})
   await listeners.signIn({maker: "pecron", region: "na", email: "a", password: "b"})
   assert.deepEqual(pushes.findLast(([event]) => event === "maker:command_done")[1], {maker: "hub", cmd: "sign_in", error: "failed"})
   await handlers["maker:update"]({maker: "hub"})
@@ -1196,7 +1199,7 @@ test("a command to a home hub: its end, a poll after it, and the part about the 
   assert.deepEqual(last(page, "maker:command_done"), {maker: "hub", cmd: "link", error: "failed"})
   await hub.connect(code)
   await until(() => last(page, "maker:hub"))
-  assert.deepEqual(last(page, "maker:hub"), {maker: "hub", hub: {version: "0.3.0", controls: [], rules: [], rule_states: [], watch: [], setup: null}})
+  assert.deepEqual(last(page, "maker:hub"), {maker: "hub", hub: {version: "0.3.0", controls: [], rules: [], rule_states: [], watch: [], scan: null, setup: null}})
   const polls = urls.filter((url) => !url.endsWith("/command")).length
   await hub.command({cmd: "link", keys: ["5037CD3A3B91"]})
   assert.deepEqual(last(page, "maker:command_done"), {maker: "hub", cmd: "link", error: null, id: "c1"})
@@ -1220,6 +1223,75 @@ test("a command to a home hub: its end, a poll after it, and the part about the 
   assert.deepEqual(last(page, "maker:command_done"), {maker: "pecron", cmd: "link", error: "failed"})
   hub.stop()
   pecron.stop()
+})
+
+test("a sign-in of a home hub that worked: the browser keeps it, one time", async () => {
+  const code = `dh1_${"A".repeat(43)}`
+  const subtle = globalThis.crypto.subtle
+  const k = await hubKeys(subtle, code)
+  const encoder = new TextEncoder()
+  let setup = null
+  let status = 202
+  const fetch = async (url) => {
+    if (url.endsWith("/command")) return new Response(null, {status})
+    const iv = new Uint8Array(12)
+    const plain = encoder.encode(JSON.stringify({v: 1, t: 0, stations: [], hub: {version: "0.4.7", setup}}))
+    const cipher = new Uint8Array(await subtle.encrypt({name: "AES-GCM", iv, additionalData: encoder.encode(k.home)}, k.seal, plain))
+    return new Response(new Uint8Array([1, ...iv, ...cipher]))
+  }
+  const page = parts({fetch})
+  const saved = []
+  let id = 0
+  const hub = new MakerLink({...page.deps, maker: "hub", subtle, now: () => 0, id: () => `s${++id}`,
+    saveSignIn: (email, password) => saved.push([email, password])})
+  await hub.connect(code)
+  // A look at the state of the hub, after the poll that waits.
+  const look = async (link = hub) => { await until(() => !link.busy); await link.poll() }
+  const account = {cmd: "sign_in", maker: "pecron", region: "na", email: "me@example.com", password: "secret"}
+  await hub.command(account)
+  // The hub works on it: nothing yet.
+  setup = {id: "s1", cmd: "sign_in", state: "working"}
+  await look()
+  assert.deepEqual(saved, [])
+  assert.equal(hub.signIn.password, "secret")
+  // Another command's end: nothing.
+  setup = {id: "other", cmd: "link", state: "done"}
+  await look()
+  assert.deepEqual(saved, [])
+  // The hub signed in: the browser keeps it, and the page forgets it.
+  setup = {id: "s1", cmd: "sign_in", state: "done"}
+  await look()
+  assert.deepEqual(saved, [["me@example.com", "secret"]])
+  assert.equal(hub.signIn, null)
+  await look()
+  assert.equal(saved.length, 1)
+  // A sign-in that failed: nothing to keep.
+  await hub.command(account)
+  setup = {id: "s2", cmd: "sign_in", state: "failed"}
+  await look()
+  assert.equal(saved.length, 1)
+  assert.equal(hub.signIn, null)
+  // A sign-in that did not go, and a new link while one waits.
+  status = 403
+  await hub.command(account)
+  assert.equal(hub.signIn, null)
+  status = 202
+  await hub.command(account)
+  assert.equal(hub.signIn.id, "s4")
+  await hub.disconnect()
+  assert.equal(hub.signIn, null)
+  await hub.connect(code)
+  await hub.command(account)
+  hub.stop()
+  assert.equal(hub.signIn, null)
+  // A link with no password manager keeps nothing.
+  const plain = new MakerLink({...page.deps, maker: "hub", subtle, now: () => 0, id: () => "p1"})
+  await plain.connect(code)
+  await plain.command(account)
+  setup = {id: "p1", cmd: "sign_in", state: "done"}
+  await look(plain)
+  assert.equal(plain.signIn, null)
+  plain.stop()
 })
 
 test("a change by a home hub: its end comes with the state of the hub that tells it", async () => {
@@ -1380,6 +1452,22 @@ test("the parts of the browser", async () => {
   // The time zone of the browser, or none.
   assert.equal(makerParts({...window, Intl}).timeZone(), Intl.DateTimeFormat().resolvedOptions().timeZone)
   assert.equal(secure.timeZone(), null)
+
+  // The password manager keeps a sign-in that worked, where the browser
+  // has the Credential Management API. Another browser keeps nothing, and
+  // a refusal changes nothing.
+  const stored = []
+  class FakeCredential { constructor(data) { Object.assign(this, data) } }
+  const keeper = makerParts({...window, PasswordCredential: FakeCredential,
+    navigator: {credentials: {store: async (credential) => { stored.push(credential) }}}})
+  keeper.saveSignIn("me@example.com", "secret")
+  assert.deepEqual(stored, [new FakeCredential({id: "me@example.com", password: "secret", name: "me@example.com"})])
+  makerParts({...window, PasswordCredential: FakeCredential,
+    navigator: {credentials: {store: () => Promise.reject(new Error("no"))}}}).saveSignIn("a", "b")
+  makerParts({...window, PasswordCredential: FakeCredential, navigator: {}}).saveSignIn("a", "b")
+  browser.saveSignIn("a", "b")
+  await settle()
+  assert.equal(stored.length, 1)
 
   // The pairing code of a hub in the address: once, then the address goes
   // back to the page with no code.
