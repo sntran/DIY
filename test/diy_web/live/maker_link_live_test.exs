@@ -821,6 +821,14 @@ defmodule DIYWeb.MakerLinkLiveTest do
 
     render_hook(view, "maker:command_done", %{"maker" => "hub", "error" => "other"})
 
+    # Watch a device from the router: it needs no key.
+    assert has_element?(view, "#hub-watch-button-AABBCCDDEE03", "Watch")
+    view |> element("#hub-watch-button-AABBCCDDEE03") |> render_click()
+    assert_push_event(view, "maker:hub_command", %{cmd: "watch", keys: ["AABBCCDDEE03"]})
+    render_click(view, "maker_hub_watch", %{})
+    render_click(view, "maker_hub_unwatch", %{})
+    render_hook(view, "maker:command_done", %{"maker" => "hub", "error" => "other"})
+
     # A new key of a station that gave no key, after a question of the
     # browser.
     assert has_element?(view, "#hub-new-key-help")
@@ -851,6 +859,106 @@ defmodule DIYWeb.MakerLinkLiveTest do
     assert has_element?(view, "#hub-setup", "Pecron made a new key.")
     assert has_element?(view, "#hub-link input[value='AABBCCDDEE02']:not([disabled])")
     refute has_element?(view, "#hub-new-key-help")
+
+    # The hub tells what the router sees of each watched device.
+    hub_state(view, %{
+      "setup" => %{
+        "cmd" => "watch",
+        "state" => "done",
+        "devices" => [%{"key" => "5037CD3A3B91", "ok" => false, "watched" => true}]
+      },
+      "watch" => [
+        %{
+          "key" => "b8d08f98c9db",
+          "name" => "F5000LFP_C9DB",
+          "model" => "F5000LFP",
+          "mac" => "b8:d0:8f:98:c9:db",
+          "when" => "Dec 22, 7:05 AM",
+          "last" => %{
+            "ip" => "192.168.8.50",
+            "wifi" => %{
+              "connected" => true,
+              "iface" => "phy0-ap0",
+              "signal" => -61,
+              "rx_rate" => "72.2 Mbit/s"
+            },
+            "sources" => %{"wifi" => "hostapd"},
+            "links" => [
+              %{
+                "proto" => "tcp",
+                "remote" => "3.5.6.7",
+                "port" => 8883,
+                "state" => "ESTABLISHED",
+                "quiet" => true
+              },
+              %{"proto" => "udp", "remote" => "192.168.8.1", "port" => "53"},
+              5
+            ]
+          },
+          "events" => [
+            %{"text" => "The watch started.", "when" => "Dec 22, 7:05 AM"},
+            %{"text" => "No time."},
+            %{"text" => 5},
+            "x"
+          ],
+          "capture" => %{"on" => true, "packets" => 12}
+        },
+        %{
+          "key" => "k2",
+          "last" => %{"wifi" => %{"connected" => false}, "links" => []},
+          "capture" => %{"error" => "The capture did not start: no right"},
+          "events" => []
+        },
+        %{"key" => "k3", "last" => 5, "capture" => %{"packets" => 3}},
+        %{"key" => "k4", "last" => %{"wifi" => %{"connected" => true, "signal" => "x"}}},
+        %{"key" => "bad key!"},
+        5
+      ]
+    })
+
+    assert has_element?(view, "#hub-setup", "The hub watches the device from the router now.")
+    assert has_element?(view, "#hub-watch-button-5037CD3A3B91", "Stop the watch")
+    view |> element("#hub-watch-button-5037CD3A3B91") |> render_click()
+    assert_push_event(view, "maker:hub_command", %{cmd: "unwatch", keys: ["5037CD3A3B91"]})
+    render_hook(view, "maker:command_done", %{"maker" => "hub", "error" => "other"})
+
+    assert has_element?(
+             view,
+             "#hub-watch-wifi-b8d08f98c9db",
+             "On the Wi-Fi (phy0-ap0), signal -61 dBm, 72.2 Mbit/s."
+           )
+
+    assert has_element?(
+             view,
+             "#hub-watch-links-b8d08f98c9db",
+             "tcp 3.5.6.7:8883, ESTABLISHED, no data"
+           )
+
+    assert has_element?(view, "#hub-watch-links-b8d08f98c9db", "udp 192.168.8.1:")
+    assert has_element?(view, "#hub-watch-capture-b8d08f98c9db", "12 so far")
+
+    assert has_element?(
+             view,
+             "#hub-watch-events-b8d08f98c9db",
+             "Dec 22, 7:05 AM: The watch started."
+           )
+
+    assert has_element?(view, "#hub-watch-events-b8d08f98c9db", "No time.")
+    assert has_element?(view, "#hub-watch-b8d08f98c9db", "F5000LFP_C9DB (F5000LFP)")
+    assert has_element?(view, "#hub-watch-b8d08f98c9db", "Last look: Dec 22, 7:05 AM")
+    assert has_element?(view, "#hub-watch-b8d08f98c9db", "Address: 192.168.8.50")
+    assert has_element?(view, "#hub-watch-wifi-k2", "Not on the Wi-Fi of the router.")
+    assert has_element?(view, "#hub-watch-k2", "No connections through the router.")
+    assert has_element?(view, "#hub-watch-capture-k2", "no right")
+    assert has_element?(view, "#hub-watch-wifi-k3", "does not tell")
+    assert has_element?(view, "#hub-watch-capture-k3", "The capture is off. It kept 3 packets.")
+    assert has_element?(view, "#hub-watch-k3", "Address: none")
+    assert has_element?(view, "#hub-watch-wifi-k4", "On the Wi-Fi.")
+    refute has_element?(view, "[id='hub-watch-bad key!']")
+
+    hub_state(view, %{"setup" => %{"cmd" => "unwatch", "state" => "done"}, "watch" => "x"})
+    assert has_element?(view, "#hub-setup", "The hub stopped the watch.")
+    refute has_element?(view, "#hub-watch")
 
     hub_state(view, %{
       "setup" => %{"cmd" => "sign_in", "state" => "failed", "error" => "Wrong password."}

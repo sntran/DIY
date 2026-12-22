@@ -47,6 +47,7 @@ type app struct {
 	candidatesAt time.Time
 	session      *session  // the last sign-in, for a new key (command.go)
 	controls     []Control // the last changes of parts of stations
+	watchers     []*watcher
 }
 
 // The shortest time between two updates that pages of DIY ask for.
@@ -135,6 +136,16 @@ func (a *app) start(cfg *Config) error {
 	}
 	a.cfg, a.hub, a.stop = cfg, newHub(cfg.Devices), make(chan struct{})
 	a.hub.setRules(cfg.Rules)
+	a.watchers = nil
+	for _, w := range cfg.Watch {
+		wt := newWatcher(w, cfg.Leases, cfg.dir(), time.Now())
+		a.watchers = append(a.watchers, wt)
+		a.readers.Add(1)
+		go func(stop chan struct{}) {
+			defer a.readers.Done()
+			wt.run(stop)
+		}(a.stop)
+	}
 	for _, d := range cfg.Devices {
 		a.readers.Add(1)
 		go func(d DeviceConfig, hub *Hub, stop chan struct{}) {
@@ -274,6 +285,23 @@ func (a *app) handler() http.Handler {
 				a.restart()
 			}()
 		}
+	})
+	// The records of the watch (watch.go, capture.go): the list, and one
+	// file. Only the page on the home network reads them.
+	mux.HandleFunc("GET /watch", func(w http.ResponseWriter, r *http.Request) {
+		cfg, _ := a.current()
+		writeJSON(w, 200, map[string]any{"files": watchFiles(cfg.dir())})
+	})
+	mux.HandleFunc("GET /watch/{name}", func(w http.ResponseWriter, r *http.Request) {
+		cfg, _ := a.current()
+		name := r.PathValue("name")
+		if !watchFileName(name) {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+		w.Header().Set("Cache-Control", "no-store")
+		http.ServeFile(w, r, filepath.Join(cfg.dir(), name))
 	})
 	static, _ := fs.Sub(webFiles, "web")
 	mux.Handle("GET /", http.FileServerFS(static))

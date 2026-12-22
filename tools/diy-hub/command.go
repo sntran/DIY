@@ -92,6 +92,8 @@ type SetupDevice struct {
 	OK     bool   `json:"ok"` // the hub has its key
 	Note   string `json:"note,omitempty"`
 	Linked bool   `json:"linked"`
+	// The hub watches the device from the router (watch.go).
+	Watched bool `json:"watched"`
 }
 
 // info is the part "hub" of the sealed state.
@@ -104,6 +106,7 @@ func (a *app) info() map[string]any {
 		s.Devices = slices.Clone(s.Devices)
 		for i := range s.Devices {
 			s.Devices[i].Linked = a.cfg.has(s.Devices[i].Key)
+			s.Devices[i].Watched = a.cfg.watches(s.Devices[i].Key)
 		}
 		out["setup"] = s
 	}
@@ -116,7 +119,19 @@ func (a *app) info() map[string]any {
 			out["rule_states"] = a.hub.ruleStates()
 		}
 	}
+	if len(a.watchers) > 0 {
+		list := make([]WatchState, 0, len(a.watchers))
+		for _, w := range a.watchers[:min(len(a.watchers), maxWatchSent)] {
+			list = append(list, w.snapshot())
+		}
+		out["watch"] = list
+	}
 	return out
+}
+
+// watches tells if the hub watches a device.
+func (c *Config) watches(key string) bool {
+	return slices.ContainsFunc(c.Watch, func(w WatchConfig) bool { return normMAC(w.Key) == normMAC(key) })
 }
 
 func (c *Config) has(key string) bool {
@@ -170,6 +185,8 @@ func (a *app) run(c command) {
 		a.newKey(c)
 	case "link", "unlink":
 		a.link(c)
+	case "watch", "unwatch":
+		a.watch(c)
 	case "control":
 		a.change(c)
 	case "rules":
@@ -392,5 +409,49 @@ func (a *app) setRules(c command) {
 	a.cfg = &cfg
 	a.mu.Unlock()
 	hub.setRules(cfg.Rules)
+	a.report(s)
+}
+
+// watch starts or stops the watch of devices from the router (watch.go).
+// A device to watch needs no key: the watch never connects to it. Its
+// name and model come from the last sign-in, when it has them.
+func (a *app) watch(c command) {
+	a.mu.Lock()
+	old := a.cfg
+	devices := a.setupDevices()
+	a.mu.Unlock()
+	var keys []string
+	for _, k := range c.Keys {
+		if macOf(k) != "" {
+			keys = append(keys, normMAC(k))
+		}
+	}
+	if len(keys) == 0 {
+		a.report(&Setup{ID: c.ID, Cmd: c.Cmd, State: "failed", Devices: devices, Error: "The hub needs the MAC address of the device."})
+		return
+	}
+	cfg := *old
+	cfg.Watch = slices.DeleteFunc(slices.Clone(old.Watch), func(w WatchConfig) bool {
+		return slices.Contains(keys, normMAC(w.Key))
+	})
+	if c.Cmd == "watch" {
+		for _, k := range keys {
+			w := WatchConfig{Key: k}
+			for _, d := range devices {
+				if normMAC(d.Key) == k {
+					w.Name, w.Model = d.Name, d.Model
+				}
+			}
+			cfg.Watch = append(cfg.Watch, w)
+		}
+	}
+	err := saveConfig(a.path, &cfg)
+	if err == nil {
+		err = a.start(&cfg)
+	}
+	s := &Setup{ID: c.ID, Cmd: c.Cmd, State: "done", Devices: devices}
+	if err != nil {
+		s.State, s.Error = "failed", err.Error()
+	}
 	a.report(s)
 }

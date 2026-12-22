@@ -498,6 +498,17 @@ defmodule DIYWeb.MakerLink do
 
   def handle_event("maker_hub_unlink", _params, socket), do: {:halt, socket}
 
+  # The watch of a device from the router of the hub: the hub never
+  # connects to the device (tools/diy-hub/watch.go).
+  def handle_event("maker_hub_watch", %{"key" => key}, socket),
+    do: hub_command(socket, "watch", [key])
+
+  def handle_event("maker_hub_unwatch", %{"key" => key}, socket),
+    do: hub_command(socket, "unwatch", [key])
+
+  def handle_event("maker_hub_" <> cmd, _params, socket) when cmd in ~w(watch unwatch),
+    do: {:halt, socket}
+
   # A new key of a station that gave no key: the hub asks the cloud of the
   # maker for it. Only the person asks, one station at a time.
   def handle_event("maker_hub_new_key", %{"key" => key}, socket),
@@ -607,18 +618,93 @@ defmodule DIYWeb.MakerLink do
       version: text(hub["version"]),
       setup: if(is_map(setup), do: read_setup(setup)),
       rules: HubRules.read(hub["rules"]),
-      rule_states: HubRules.read_states(hub["rule_states"])
+      rule_states: HubRules.read_states(hub["rule_states"]),
+      watch: read_watch(hub["watch"])
     }
   end
 
   def read_hub(_hub), do: :error
+
+  # The watches of a hub (tools/diy-hub/watch.go): what the router sees of
+  # each device. The page gives each time in the words of its time zone
+  # (`when`).
+  @max_watch 8
+  @max_watch_links 12
+  @max_watch_events 30
+
+  defp read_watch(list) when is_list(list) do
+    for %{"key" => key} = watch <- Enum.take(list, @max_watch), key?(key) do
+      last = map(watch["last"])
+      capture = map(watch["capture"])
+
+      %{
+        key: key,
+        name: text(watch["name"]),
+        model: text(watch["model"]),
+        mac: text(watch["mac"]),
+        when: text(watch["when"]),
+        ip: text(last["ip"]),
+        wifi: read_wifi(last["wifi"]),
+        sources: read_sources(map(last["sources"])),
+        links:
+          for(
+            %{} = link <- Enum.take(list(last["links"]), @max_watch_links),
+            do: %{
+              proto: text(link["proto"]),
+              remote: text(link["remote"]),
+              port: if(is_integer(link["port"]), do: link["port"]),
+              state: text(link["state"]),
+              quiet: link["quiet"] == true
+            }
+          ),
+        events:
+          for(
+            %{"text" => text} = event <- Enum.take(list(watch["events"]), -@max_watch_events),
+            text(text),
+            do: %{text: text, when: text(event["when"])}
+          )
+          |> Enum.reverse(),
+        capture: %{
+          on: capture["on"] == true,
+          packets: if(is_integer(capture["packets"]), do: capture["packets"], else: 0),
+          error: text(capture["error"])
+        }
+      }
+    end
+  end
+
+  defp read_watch(_list), do: []
+
+  defp read_wifi(%{} = wifi) do
+    %{
+      connected: wifi["connected"] == true,
+      iface: text(wifi["iface"]),
+      signal: if(is_number(wifi["signal"]), do: round(wifi["signal"])),
+      rate: text(wifi["rx_rate"])
+    }
+  end
+
+  defp read_wifi(_wifi), do: nil
+
+  defp read_sources(sources) do
+    %{wifi: text(sources["wifi"]), links: text(sources["links"]), log: text(sources["log"])}
+  end
+
+  defp map(%{} = value), do: value
+  defp map(_value), do: %{}
+
+  defp list(value) when is_list(value), do: value
+  defp list(_value), do: []
 
   defp read_setup(setup) do
     devices = if is_list(setup["devices"]), do: setup["devices"], else: []
 
     %{
       id: if(key?(setup["id"]), do: setup["id"]),
-      cmd: if(setup["cmd"] in ~w(sign_in link unlink new_key rules), do: setup["cmd"]),
+      cmd:
+        if(setup["cmd"] in ~w(sign_in link unlink new_key rules watch unwatch),
+          do: setup["cmd"]
+        ),
       state: if(setup["state"] in ~w(working done failed), do: setup["state"]),
       error: text(setup["error"]),
       devices:
@@ -631,7 +717,8 @@ defmodule DIYWeb.MakerLink do
             model: text(device["model"]),
             ok: device["ok"] == true,
             note: text(device["note"]),
-            linked: device["linked"] == true
+            linked: device["linked"] == true,
+            watched: device["watched"] == true
           }
         )
     }
@@ -671,6 +758,11 @@ defmodule DIYWeb.MakerLink do
 
   def setup_text(%{state: "done", cmd: "sign_in"}),
     do: "The hub found these devices. Select the ones to link to the hub."
+
+  def setup_text(%{state: "done", cmd: "watch"}),
+    do: "The hub watches the device from the router now."
+
+  def setup_text(%{state: "done", cmd: "unwatch"}), do: "The hub stopped the watch."
 
   def setup_text(%{state: "done", cmd: "new_key"}),
     do: "Pecron made a new key. Select the station to link it to the hub."
@@ -924,6 +1016,7 @@ defmodule DIYWeb.MakerLink do
       <%!-- The app gives the hub its devices: the hub signs in to the account
         of a maker one time, and the person links the devices that it finds. --%>
       <.hub_devices :if={@maker == "hub" and @link.state == "connected"} link={@link} />
+      <.hub_watch :if={@maker == "hub" and watching?(@link)} watch={@link.hub.watch} />
       <p
         :if={@link.error && @link.error != "token"}
         id={"#{@maker}-error"}
@@ -948,6 +1041,72 @@ defmodule DIYWeb.MakerLink do
     </div>
     """
   end
+
+  attr :watch, :list, required: true
+
+  # The watches of a hub: what the router sees of each device, and the
+  # changes that it saw. The full records are on the page of the hub at
+  # home.
+  defp hub_watch(assigns) do
+    ~H"""
+    <div id="hub-watch" class="space-y-3 pt-2">
+      <h3 class="text-base font-bold">Watch from the router</h3>
+      <p class="text-sm">
+        The hub looks at these devices from the router each 30 seconds, and never connects to them. It keeps all records and a capture of their packets on the router: open the page of the hub at home to download them.
+      </p>
+      <div :for={w <- @watch} id={"hub-watch-#{w.key}"} class="space-y-1 text-sm">
+        <p class="font-medium">{watch_name(w)}</p>
+        <p :if={w.when} class="text-xs opacity-70">Last look: {w.when}</p>
+        <p id={"hub-watch-wifi-#{w.key}"}>{wifi_text(w)}</p>
+        <p>Address: {w.ip || "none"}</p>
+        <p :if={w.links == []}>No connections through the router.</p>
+        <ul :if={w.links != []} id={"hub-watch-links-#{w.key}"} class="list-disc pl-5">
+          <li :for={link <- w.links}>{link_text(link)}</li>
+        </ul>
+        <p id={"hub-watch-capture-#{w.key}"}>{capture_text(w.capture)}</p>
+        <details :if={w.events != []}>
+          <summary>Changes ({length(w.events)})</summary>
+          <ul id={"hub-watch-events-#{w.key}"} class="list-disc pl-5 text-xs">
+            <li :for={event <- w.events}>{event_text(event)}</li>
+          </ul>
+        </details>
+      </div>
+    </div>
+    """
+  end
+
+  # The Wi-Fi of a watched device, in words.
+  defp wifi_text(%{wifi: %{connected: true} = wifi}) do
+    "On the Wi-Fi" <>
+      if(wifi.iface, do: " (#{wifi.iface})", else: "") <>
+      if(wifi.signal, do: ", signal #{wifi.signal} dBm", else: "") <>
+      if(wifi.rate, do: ", #{wifi.rate}", else: "") <> "."
+  end
+
+  defp wifi_text(%{wifi: %{connected: false}}), do: "Not on the Wi-Fi of the router."
+  defp wifi_text(_watch), do: "The router does not tell the Wi-Fi of its devices."
+
+  defp capture_text(%{error: error}) when is_binary(error), do: error
+
+  defp capture_text(%{on: true, packets: packets}),
+    do: "The capture keeps its packets: #{packets} so far."
+
+  defp capture_text(%{packets: packets}), do: "The capture is off. It kept #{packets} packets."
+
+  defp watching?(%{state: "connected", hub: %{watch: [_ | _]}}), do: true
+  defp watching?(_link), do: false
+
+  defp watch_name(watch),
+    do:
+      (watch.name || watch.mac || watch.key) <> if(watch.model, do: " (#{watch.model})", else: "")
+
+  defp link_text(link) do
+    "#{link.proto} #{link.remote}:#{link.port}" <>
+      if(link.state, do: ", #{link.state}", else: "") <> if(link.quiet, do: ", no data", else: "")
+  end
+
+  defp event_text(%{when: nil, text: text}), do: text
+  defp event_text(event), do: "#{event.when}: #{event.text}"
 
   attr :link, :map, required: true
 
@@ -1075,6 +1234,16 @@ defmodule DIYWeb.MakerLink do
             class="btn btn-xs"
           >
             Unlink
+          </button>
+          <button
+            type="button"
+            id={"hub-watch-button-#{device.key}"}
+            phx-click={if(device.watched, do: "maker_hub_unwatch", else: "maker_hub_watch")}
+            phx-value-key={device.key}
+            disabled={@waiting}
+            class="btn btn-xs"
+          >
+            {if device.watched, do: "Stop the watch", else: "Watch"}
           </button>
         </div>
         <button class="btn btn-sm" disabled={@waiting}>Link to the hub</button>

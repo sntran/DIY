@@ -4673,6 +4673,23 @@ The limits and the open items:
   changes of one part have a gap of 10 seconds. After a change that did
   not work, the hub tries that part again after one minute.
 
+The local link does not work on my F5000LFP (21 December 2026): it
+accepts the login, and then it sends nothing, also after 3 minutes of
+waiting. pecron-monitor tells the same ("The integration for Pecron"
+above). So the controls and the rules of the hub do not reach an
+F5000LFP.
+
+The same day, my F5000LFP stopped sending its numbers to the Pecron
+cloud while the Pecron app showed it online. Many owners of an F5000LFP
+tell of this problem, and nobody knows its cause. A restart of the
+station is not a fix. So the hub has a watch from the router
+(`tools/diy-hub/watch.go`, my request, December 2026): it never connects
+to the device, and records what the router sees of it each 30 seconds
+(its Wi-Fi, its address, its connections, the lines of the log that name
+it), with a capture of its packets. The card "Home hub" starts and stops
+the watch of a device of the last sign-in, and shows the last look and
+the last changes. The page of the hub at home gives the full records.
+
 ### The energy data
 
 The energy settings of Home Assistant name the sensor of the meter of the

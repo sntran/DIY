@@ -1118,6 +1118,8 @@ test("the hook: the links, the events of the LiveView and of the page", async ()
   self.links.hub.command = command
   await handlers["maker:hub_command"]({cmd: "new_key", keys: ["5037CD3A3B91"]})
   assert.deepEqual(pushes.findLast(([event]) => event === "maker:command_done")[1], {maker: "hub", cmd: "new_key", error: "failed"})
+  await handlers["maker:hub_command"]({cmd: "watch", keys: ["5037CD3A3B91"]})
+  assert.deepEqual(pushes.findLast(([event]) => event === "maker:command_done")[1], {maker: "hub", cmd: "watch", error: "failed"})
   await listeners.signIn({maker: "pecron", region: "na", email: "a", password: "b"})
   assert.deepEqual(pushes.findLast(([event]) => event === "maker:command_done")[1], {maker: "hub", cmd: "sign_in", error: "failed"})
   await handlers["maker:update"]({maker: "hub"})
@@ -1194,7 +1196,7 @@ test("a command to a home hub: its end, a poll after it, and the part about the 
   assert.deepEqual(last(page, "maker:command_done"), {maker: "hub", cmd: "link", error: "failed"})
   await hub.connect(code)
   await until(() => last(page, "maker:hub"))
-  assert.deepEqual(last(page, "maker:hub"), {maker: "hub", hub: {version: "0.3.0", controls: [], rules: [], rule_states: [], setup: null}})
+  assert.deepEqual(last(page, "maker:hub"), {maker: "hub", hub: {version: "0.3.0", controls: [], rules: [], rule_states: [], watch: [], setup: null}})
   const polls = urls.filter((url) => !url.endsWith("/command")).length
   await hub.command({cmd: "link", keys: ["5037CD3A3B91"]})
   assert.deepEqual(last(page, "maker:command_done"), {maker: "hub", cmd: "link", error: null, id: "c1"})

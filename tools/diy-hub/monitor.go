@@ -27,6 +27,22 @@ type Config struct {
 	AutoUpdate *bool `json:"auto_update,omitempty"`
 	// The rules of the person (rules.go).
 	Rules []Rule `json:"rules,omitempty"`
+	// The devices that the hub watches from the router (watch.go), and
+	// the folder of their records and captures (empty: dataDir).
+	Watch   []WatchConfig `json:"watch,omitempty"`
+	DataDir string        `json:"data_dir,omitempty"`
+}
+
+// dataDir is the folder of the records of the watch. The overlay of the
+// router keeps it after a restart.
+var dataDir = "/root/diy-hub"
+
+// dir gives the folder of the records of the watch.
+func (c *Config) dir() string {
+	if c.DataDir != "" {
+		return c.DataDir
+	}
+	return dataDir
 }
 
 // autoUpdate tells if the hub installs a new release by itself.
