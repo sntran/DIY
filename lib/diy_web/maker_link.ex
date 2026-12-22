@@ -808,6 +808,27 @@ defmodule DIYWeb.MakerLink do
 
   def waiting?(_link), do: false
 
+  @doc """
+  The words of what a hub does for the person, or `nil`: the command that
+  waits, its end, what the hub tells of the last command, or the update.
+  The screen of the hub shows them (`DIYWeb.HubScreen`).
+  """
+  def hub_status(link) do
+    setup = link.hub && link.hub[:setup]
+    waiting = waiting?(link)
+    # The setup of the command that waits, and a setup of a command before
+    # it, which the screen does not show while it waits.
+    mine = setup && setup[:id] != nil && setup[:id] == link.command_id
+
+    cond do
+      waiting -> (mine && setup_text(setup)) || command_text(link.command)
+      link.command && link.command not in ~w(pending sent) -> command_text(link.command)
+      setup && (mine || link.command not in ~w(pending sent)) -> setup_text(setup)
+      link.update -> update_text(link.update)
+      true -> nil
+    end
+  end
+
   @doc "The text of the last command of a page to a hub."
   def command_text("pending"), do: "The app sends it to the hub."
   def command_text("sent"), do: "The hub gets it in the next half minute."
@@ -827,7 +848,7 @@ defmodule DIYWeb.MakerLink do
   def setup_text(%{state: "done", cmd: "sign_in", devices: []}), do: "The account has no devices."
 
   def setup_text(%{state: "done", cmd: "sign_in"}),
-    do: "The hub found these devices. Select the ones to link to the hub."
+    do: "The hub signed in. Scan, then pick a station to link it to the hub."
 
   def setup_text(%{state: "done", cmd: "watch"}),
     do: "The hub watches the device from the router now."
@@ -835,10 +856,10 @@ defmodule DIYWeb.MakerLink do
   def setup_text(%{state: "done", cmd: "unwatch"}), do: "The hub stopped the watch."
 
   def setup_text(%{state: "done", cmd: "scan"}),
-    do: "The hub looked at the devices on its network. The screen of the hub shows them."
+    do: "The hub looked at the devices on its network."
 
   def setup_text(%{state: "done", cmd: "new_key"}),
-    do: "Pecron made a new key. Select the station to link it to the hub."
+    do: "Pecron made a new key. Link the station to the hub now."
 
   def setup_text(%{state: "done"}), do: "Done. The hub reads its devices now."
   def setup_text(_setup), do: nil
@@ -1040,7 +1061,10 @@ defmodule DIYWeb.MakerLink do
   The card of the direct link to a maker, in Settings. It has the state of
   the link, and the key Connect or the key Disconnect. For Pecron, the
   form has the field of the token. For EcoFlow, it has the fields of the
-  region and of the two keys.
+  region and of the two keys. The card of a home hub is on the panel of
+  its router: the state of the link, and what its watches saw. The screen
+  of the hub on the model has the update, the scan, the sign-in and the
+  devices (`DIYWeb.HubScreen`).
   """
   def card(assigns) do
     assigns = assign(assigns, link: assigns.makers[assigns.maker], name: name(assigns.maker))
@@ -1066,29 +1090,6 @@ defmodule DIYWeb.MakerLink do
       >
         Disconnect
       </button>
-      <%!-- A home hub updates itself from a release of the app, once in a day
-        and when the person asks. --%>
-      <div :if={@maker == "hub" and @link.state == "connected"} class="space-y-1">
-        <button
-          type="button"
-          id="hub-update"
-          phx-click="maker_update"
-          phx-value-maker="hub"
-          disabled={@link.update == "pending"}
-          class="btn btn-sm"
-        >
-          Update the hub
-        </button>
-        <p :if={@link.update} id="hub-update-status" role="status" class="text-sm">
-          {update_text(@link.update)}
-        </p>
-        <p :if={@link.hub && @link.hub.version} id="hub-version" class="text-xs opacity-70">
-          The hub runs version {@link.hub.version}.
-        </p>
-      </div>
-      <%!-- The app gives the hub its devices: the hub signs in to the account
-        of a maker one time, and the person links the devices that it finds. --%>
-      <.hub_devices :if={@maker == "hub" and @link.state == "connected"} link={@link} />
       <.hub_watch :if={@maker == "hub" and watching?(@link)} watch={@link.hub.watch} />
       <p
         :if={@link.error && @link.error != "token"}
@@ -1190,162 +1191,6 @@ defmodule DIYWeb.MakerLink do
 
   defp event_text(%{when: nil, text: text}), do: text
   defp event_text(event), do: "#{event.when}: #{event.text}"
-
-  attr :link, :map, required: true
-
-  # The devices of a hub: the sign-in to the account of a maker, and the
-  # devices of the last sign-in, to link or to unlink. The password goes to
-  # the hook (JS.dispatch), never to the LiveView: the hook seals it for
-  # the hub.
-  defp hub_devices(assigns) do
-    link = assigns.link
-    setup = link.hub && link.hub.setup
-    waiting = waiting?(link)
-    # The setup of the command that waits, and a setup of a command before
-    # it, which the card does not show while it waits.
-    mine = setup && setup.id != nil && setup.id == link.command_id
-    # The end that the hub told, when the card waits for no command.
-    shown = not waiting and (mine || link.command not in ~w(pending sent))
-
-    assigns =
-      assign(assigns,
-        setup: setup,
-        waiting: waiting,
-        progress: if(waiting, do: (mine && setup_text(setup)) || command_text(link.command)),
-        result: if(setup && shown, do: setup_text(setup))
-      )
-
-    ~H"""
-    <div id="hub-devices" class="space-y-2 pt-2">
-      <h3 class="text-base font-bold">Add devices from an account</h3>
-      <p class="text-sm">
-        The hub signs in to your Pecron account one time, to get the key of each station. Your password goes to the hub sealed: the server of the app cannot read it. The hub keeps the keys, not your password.
-      </p>
-      <form
-        id="hub-sign-in"
-        phx-submit={JS.dispatch("maker:hub_sign_in")}
-        class="flex flex-wrap gap-2 items-end"
-      >
-        <input type="hidden" name="maker" value="pecron" />
-        <label>
-          <span class="text-sm">Where you made the Pecron account</span>
-          <select name="region" class="select select-sm block">
-            <option value="na">North America</option>
-            <option value="eu">Europe</option>
-          </select>
-        </label>
-        <label>
-          <span class="text-sm">Email</span>
-          <input
-            name="email"
-            type="email"
-            autocomplete="username"
-            class="input input-sm w-64 max-w-full block"
-          />
-        </label>
-        <label>
-          <span class="text-sm">Password</span>
-          <input
-            name="password"
-            type="password"
-            autocomplete="current-password"
-            class="input input-sm w-64 max-w-full block"
-          />
-        </label>
-        <button class="btn btn-sm" disabled={@waiting}>Find devices</button>
-      </form>
-      <%!-- While the hub works on a command, the card shows that it works,
-        and the keys wait. --%>
-      <p :if={@progress} id="hub-command" role="status" class="text-sm flex gap-2 items-center">
-        <span class="loading loading-spinner loading-xs" aria-hidden="true"></span>
-        {@progress}
-      </p>
-      <p
-        :if={@link.command && not @waiting && @link.command not in ~w(pending sent)}
-        id="hub-command"
-        role="status"
-        class="text-sm"
-      >
-        {command_text(@link.command)}
-      </p>
-      <p :if={@result} id="hub-setup" role="status" class="text-sm">
-        {@result}
-      </p>
-      <form
-        :if={@setup && @setup.devices != []}
-        id="hub-link"
-        phx-submit="maker_hub_link"
-        class="space-y-1"
-      >
-        <p
-          :if={Enum.any?(@setup.devices, &(not &1.ok and not &1.linked))}
-          id="hub-new-key-help"
-          class="text-xs opacity-70"
-        >
-          When Pecron gives no key for a station, "Make a new key" asks Pecron for a new one. The old key of the station stops.
-        </p>
-        <div :for={device <- @setup.devices} class="flex flex-wrap gap-2 items-center text-sm">
-          <label class="flex gap-2 items-center">
-            <input
-              type="checkbox"
-              name="keys[]"
-              value={device.key}
-              disabled={not device.ok or device.linked}
-              checked={device.linked}
-              class="checkbox checkbox-sm"
-            />
-            <span>{device_label(device)}</span>
-          </label>
-          <button
-            :if={not device.ok and not device.linked}
-            type="button"
-            id={"hub-new-key-#{device.key}"}
-            phx-click="maker_hub_new_key"
-            phx-value-key={device.key}
-            disabled={@waiting}
-            data-confirm="Pecron makes a new key for this station, and its old key stops. Make a new key?"
-            class="btn btn-xs"
-          >
-            Make a new key
-          </button>
-          <button
-            :if={device.linked}
-            type="button"
-            id={"hub-unlink-#{device.key}"}
-            phx-click="maker_hub_unlink"
-            phx-value-key={device.key}
-            class="btn btn-xs"
-          >
-            Unlink
-          </button>
-          <button
-            type="button"
-            id={"hub-watch-button-#{device.key}"}
-            phx-click={if(device.watched, do: "maker_hub_unwatch", else: "maker_hub_watch")}
-            phx-value-key={device.key}
-            disabled={@waiting}
-            class="btn btn-xs"
-          >
-            {if device.watched, do: "Stop the watch", else: "Watch"}
-          </button>
-        </div>
-        <button class="btn btn-sm" disabled={@waiting}>Link to the hub</button>
-      </form>
-    </div>
-    """
-  end
-
-  # A device of the last sign-in: its name and model, and why the hub has
-  # no key of it, or that the hub reads it.
-  defp device_label(device) do
-    name = "#{device.name || device.key} (#{device.model || "unknown model"})"
-
-    cond do
-      device.linked -> name <> ": linked to the hub"
-      not device.ok -> name <> ": " <> (device.note || "the hub has no key of it")
-      true -> name
-    end
-  end
 
   attr :maker, :string, required: true
   attr :name, :string, required: true

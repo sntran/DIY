@@ -356,7 +356,9 @@ defmodule DIYWeb.StageLiveTest do
     refute has_element?(view, "#item-stage")
   end
 
-  test "a home hub has the card of the link to the hub in its panel", %{conn: conn} do
+  test "a home hub has the state of its link in its panel, and the rest on its screen", %{
+    conn: conn
+  } do
     build = house()
     {build, hub} = add(build, "Living room", "home_hub")
     view = open(conn, ~p"/inside?#{[item: hub.id]}", build)
@@ -368,7 +370,26 @@ defmodule DIYWeb.StageLiveTest do
     render_hook(view, "maker:status", %{"maker" => "hub", "state" => "none"})
     assert has_element?(view, "#part-hub #hub-form[data-maker=hub]")
     render_hook(view, "maker:status", %{"maker" => "hub", "state" => "connected"})
-    assert has_element?(view, "#part-hub #hub-update", "Update the hub")
+    # The screen on the model has the update and the sign-in: the panel
+    # does not repeat them.
+    assert has_element?(view, "#part-hub p", "Use the screen on its model")
+    refute has_element?(view, "#part-hub #hub-update")
+    refute has_element?(view, "#part-hub #hub-sign-in")
+    assert has_element?(view, "#item-stage-screen #hub-screen-update", "Update")
+    # The screen takes taps at once. The model turns and comes near: its
+    # keys, the frames of its turns, and the face of each turn.
+    refute has_element?(view, "#item-stage-screen-body[inert]")
+    assert has_element?(view, "#item-stage-tools[role=group] button[data-tool=reset]", "Front")
+
+    assert has_element?(
+             view,
+             "#item-stage-tools button[data-tool=left][aria-label='Turn to the front']"
+           )
+
+    turns = DIYWeb.Stage.turn_count()
+    assert has_element?(view, "svg.stage-turn[data-turn='#{turns - 1}'][hidden]")
+    refute has_element?(view, "svg.stage-turn[data-turn='#{turns}']")
+    assert has_element?(view, "#item-stage-#{hub.id}[data-regions]")
     # The router is on all the time.
     assert has_element?(view, "#part-cost .stage-month", "a month")
   end

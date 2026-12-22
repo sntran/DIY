@@ -14,13 +14,20 @@
 // tag goes to its number in the panel. "Show me where" in the panel shows
 // the tag. The LED screen of a hub goes on the top of its model.
 //
-// The touch screen of a power station (data-screen="tap") is small on the
-// front of the whole model first. A tap on it brings the model near (the
-// zoom), until the screen is SCREEN_W px wide: then the person uses it. A
-// tap next to the screen, the Escape key, and the key "Whole station" show
-// the whole model again. A tap on the model itself does not close the
-// stage: on a station, it brings the screen near. The screen keeps the size of its page (SCREEN_W
-// px), and a CSS matrix makes it as large as the glass of the model.
+// The touch screen of a power station and the screen of a home hub
+// (data-screen="tap") are small on the front of the whole model. They take
+// taps at once, as on the real item. The screen keeps the size of its page
+// (SCREEN_W px), and a CSS matrix makes it as large as the glass of the
+// model.
+//
+// The person turns the model and brings it near. The server draws the
+// model from more cameras after the front (data-turn): each turns more to
+// the right side of the item. A drag to the left turns the model, and a
+// drag to the right turns it back. Two fingers and the wheel bring the
+// model near, at their place. The keys of the model (data-tool) do the
+// same: a drag is not the only way (WCAG 2.5.7). The key Front, the Escape
+// key and a tap next to the model show the front of the whole model again.
+// A tap on the model does not close the stage.
 //
 // With less motion (prefers-reduced-motion), the model is at once at its
 // place, and a close is at once. The stage is a modal dialog: the Tab key
@@ -31,8 +38,13 @@ import {sheetHook} from "./sheet.js"
 // The time of the flight out and of the flight back, in milliseconds.
 export const OUT = 900
 export const BACK = 650
-// The time of the zoom to the screen of a station, and back.
+// The time of a zoom of a key of the model, and of the key Front.
 export const ZOOM = 450
+// The px of a drag for one turn, the px that a pointer moves before a
+// drag starts, and the zoom of the keys + and −.
+export const TURN_PX = 32
+export const SLOP = 6
+export const ZOOM_STEP = 1.5
 // The time of the ring of "Show me where" (three rings of 0.7 s in the CSS).
 export const PING = 2100
 
@@ -186,6 +198,29 @@ export function fly({from, to, first, last, count, time, ease, now, frame, show,
   step()
 }
 
+// A number from min to max.
+export const clamp = (n, min, max) => Math.min(max, Math.max(min, n))
+
+// The faces of the turns of a model (data-regions): one region of six
+// numbers for each turn, with ";" between them.
+export const regionsOf = (text) => (text ?? "").split(";").map(numbers).filter((r) => r.length === 6)
+
+// The turn after a drag of dx px from the turn start: a drag to the left
+// turns the model to its side. Turns are 0 (the front) to count.
+export const turnFor = (start, dx, count) => clamp(start - Math.round(dx / TURN_PX), 0, count)
+
+// A pose with the scale s, and the point of the page [x, y] at the same
+// place on the model. The box is the place of the model with no pose.
+export function zoomAround(box, pose, s, [x, y]) {
+  const u = (x - box.left - pose.x) / pose.s
+  const v = (y - box.top - pose.y) / pose.s
+  return {x: x - box.left - s * u, y: y - box.top - s * v, s}
+}
+
+// The distance between two points, and their middle.
+export const spread = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
+export const middle = (a, b) => [(a.x + b.x) / 2, (a.y + b.y) / 2]
+
 // The center of a rect is in a box.
 export const inside = (rect, box) => {
   const [x, y] = [rect.left + rect.width / 2, rect.top + rect.height / 2]
@@ -220,20 +255,36 @@ export function stageHook(parts = pageParts) {
       this.model = this.el.querySelector(".stage-model")
       this.panel = this.el.querySelector(".stage-panel")
       this.screen = this.el.querySelector(".stage-screen")
+      this.tools = this.el.querySelector(".stage-tools")
       this.tap = this.el.dataset.screen === "tap"
-      this.zoomed = false
       this.spots = [...this.el.querySelectorAll("[data-spot]")]
-      this.frames = [...this.model.querySelectorAll(".stage-frame")]
+      this.frames = [...this.model.querySelectorAll(".stage-frame:not(.stage-turn)")]
+      this.turns = [...this.model.querySelectorAll(".stage-turn")]
+      this.regions = regionsOf(this.el.dataset.regions)
+      this.turn = 0
       this.flight = 0
       this.closing = false
+      this.landed = false
+      this.dragged = false
+      this.gesture = null
+      this.pointers = new Map()
       this.index = this.frames.length - 1
       this.pose = FRONT
       this.onKey = (event) => this.key(event)
       this.onClick = (event) => this.click(event)
       this.onResize = () => this.place()
+      this.onDown = (event) => this.down(event)
+      this.onMove = (event) => this.move(event)
+      this.onUp = (event) => this.up(event)
+      this.onWheel = (event) => this.wheel(event)
       doc.addEventListener("keydown", this.onKey)
       doc.defaultView?.addEventListener("resize", this.onResize)
       this.el.addEventListener("click", this.onClick)
+      this.el.addEventListener("pointerdown", this.onDown)
+      this.el.addEventListener("pointermove", this.onMove)
+      this.el.addEventListener("pointerup", this.onUp)
+      this.el.addEventListener("pointercancel", this.onUp)
+      this.el.addEventListener("wheel", this.onWheel, {passive: false})
       this.state("placed")
       this.place()
 
@@ -252,9 +303,12 @@ export function stageHook(parts = pageParts) {
     // LiveView sends new frames (with a new id). The frame of the old pose
     // shows. The model keeps its place.
     updated() {
-      const frames = [...this.model.querySelectorAll(".stage-frame")]
+      const frames = [...this.model.querySelectorAll(".stage-frame:not(.stage-turn)")]
       if (frames[0] === this.frames[0]) return
       this.frames = frames
+      this.turns = [...this.model.querySelectorAll(".stage-turn")]
+      this.regions = regionsOf(this.el.dataset.regions)
+      this.turn = Math.min(this.turn, this.turns.length)
       this.show(this.index, this.pose)
     },
 
@@ -267,6 +321,7 @@ export function stageHook(parts = pageParts) {
       // The panel shows when the model lands: then its title takes the
       // focus, so a screen reader reads the name of the item.
       const landed = () => {
+        this.landed = true
         this.state("landed")
         this.el.querySelector(".stage-title")?.focus({preventScroll: true})
       }
@@ -301,9 +356,11 @@ export function stageHook(parts = pageParts) {
       this.js().setAttribute(this.el, "data-stage", name)
     },
 
-    // The model, its tags and its screen on the stage, for the size of the
-    // page and of its font. The panel has its place from the CSS: the
-    // offsets do not change in its slide.
+    // The model, its tags, its screen and its keys on the stage, for the
+    // size of the page and of its font. The panel has its place from the
+    // CSS: the offsets do not change in its slide. The model keeps its turn
+    // and its pose: a key of the screen can open the keyboard of a phone,
+    // and the page gets less high.
     place() {
       const page = {width: this.el.clientWidth, height: this.el.clientHeight}
       const panel = {
@@ -316,35 +373,49 @@ export function stageHook(parts = pageParts) {
       const rem = this.parts.rem()
       const box = placement(view, region, area, {screen: Boolean(this.screen) && !this.tap, rem})
       this.box = box
-      if (this.tap) {
-        this.near = zoomPose(box, placement(view, region, area, {screen: true, rem}))
-        if (this.zoomed && !this.zooming) this.show(this.index, this.near)
-      }
+      this.area = area
+      // The limits of a zoom: the whole model, and twice the zoom that
+      // makes the screen (or the face) large enough to use.
+      const whole = placement(view, region, area).k / box.k
+      const near = placement(view, region, area, {screen: true, rem}).k / box.k
+      this.limits = {min: Math.min(1, whole), max: Math.max(1, near) * 2}
       Object.assign(this.model.style, {
         left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px`,
       })
-      for (const spot of this.spots) {
-        const [x, y] = pointAt(box, view, numbers(spot.dataset.at))
-        Object.assign(spot.style, {left: `${x}px`, top: `${y}px`})
+      // The keys of the model: under it, at the middle of its area.
+      if (this.tools) {
+        Object.assign(this.tools.style, {left: `${area.left + area.width / 2}px`, top: `${area.top + area.height}px`})
       }
-      if (this.tap) this.placeScreen(this.pose)
-      else if (this.screen) {
-        const {width, height, matrix} = screenAt(box, view, region, area, rem)
-        Object.assign(this.screen.style, {
-          width: `${width}px`, height: `${height}px`, transform: `matrix(${matrix.join(", ")})`,
-        })
-      }
+      this.placeParts(this.pose)
       // The notch of a panel at the right points at the middle of the model.
       const middle = box.top + box.height / 2 - panel.top
       this.panel.style.setProperty("--notch", `${Math.max(24, Math.min(panel.height - 48, middle))}px`)
     },
 
-    // The touch screen of a station on the glass of the model, in a pose.
-    placeScreen(pose) {
-      if (!this.tap) return
+    // The face of the frame that shows: on the last frame, the face of its
+    // turn.
+    region() {
+      const turn = this.index === this.frames.length - 1 ? this.turn : 0
+      return this.regions[turn] ?? numbers(this.el.dataset.region)
+    },
+
+    // The tags and the screen on the model, in a pose. A tag has its point
+    // on each turn (data-ats).
+    placeParts(pose) {
       const view = numbers(this.model.dataset.view)
-      const region = numbers(this.el.dataset.region)
-      const {width, height, matrix} = tapScreenOf(posedBox(this.box, pose), view, region, this.parts.rem())
+      const box = posedBox(this.box, pose)
+      const turn = this.index === this.frames.length - 1 ? this.turn : 0
+      for (const spot of this.spots) {
+        const ats = (spot.dataset.ats ?? "").split(";").map(numbers)
+        const at = ats[turn]?.length === 2 ? ats[turn] : numbers(spot.dataset.at)
+        const [x, y] = pointAt(box, view, at)
+        Object.assign(spot.style, {left: `${x}px`, top: `${y}px`})
+      }
+      if (!this.screen) return
+      const rem = this.parts.rem()
+      const {width, height, matrix} = this.tap
+        ? tapScreenOf(box, view, this.region(), rem)
+        : screenAt(box, view, this.region(), this.area, rem)
       Object.assign(this.screen.style, {
         width: `${width}px`, height: `${height}px`, transform: `matrix(${matrix.join(", ")})`,
       })
@@ -357,41 +428,114 @@ export function stageHook(parts = pageParts) {
       return x >= box.left && x <= box.left + box.width && y >= box.top && y <= box.top + box.height
     },
 
-    // The zoom to the touch screen of a station (near), or back to the
-    // whole model. Near, the screen takes taps and the focus.
-    zoom(near) {
-      if (!this.tap || this.closing || near === this.zoomed) return
-      this.zoomed = near
-      const js = this.js()
-      const body = this.screen.querySelector(".stage-screen-body")
-      if (near) {
-        js.setAttribute(this.el, "data-zoom", "true")
-        js.removeAttribute(body, "inert")
-      } else {
-        js.removeAttribute(this.el, "data-zoom")
-        js.setAttribute(body, "inert", "")
-      }
-      const focus = () => {
-        const target = near
-          ? body.querySelector("button:not([disabled]), select:not([disabled]), input:not([disabled])")
-          : this.screen.querySelector("[data-zoom-in]")
-        target?.focus({preventScroll: true})
-      }
-      const to = near ? this.near : FRONT
-      if (this.parts.reduce()) {
-        this.show(this.index, to)
-        return focus()
-      }
+    // The model is not at the front of the whole model: a turn or a zoom.
+    moved() {
+      const {x, y, s} = this.pose
+      return this.turn > 0 || Math.abs(s - 1) > 1e-6 || Math.abs(x) > 0.5 || Math.abs(y) > 0.5
+    },
+
+    // A turn of the model (0 is the front). Only on the last frame, after
+    // the flight out.
+    turnTo(turn) {
+      if (!this.landed || this.closing) return
+      const next = clamp(turn, 0, this.turns.length)
+      if (next === this.turn) return
+      this.turn = next
+      this.show(this.index, this.pose)
+    },
+
+    // A zoom of the model at once (the wheel), with the point of the page
+    // at the same place on the model.
+    zoomAt(s, point) {
+      this.show(this.index, zoomAround(this.box, this.pose, clamp(s, this.limits.min, this.limits.max), point))
+    },
+
+    // A move of the model to a pose and a turn, in ZOOM ms: the keys of the
+    // model, and the key Front.
+    go(to, turn) {
+      if (!this.landed || this.closing) return
+      this.turn = turn
+      if (this.parts.reduce()) return this.show(this.index, to)
       const id = ++this.flight
-      this.zooming = true
       const last = this.frames.length - 1
       fly({
         from: this.pose, to, first: last, last, count: this.frames.length,
         time: ZOOM, ease: easeOut, now: this.parts.now, frame: this.parts.frame,
-        show: (i, pose) => this.show(i, pose),
-        done: () => { this.zooming = false; focus() },
-        alive: () => id === this.flight,
+        show: (i, pose) => this.show(i, pose), done: () => {}, alive: () => id === this.flight,
       })
+    },
+
+    // The front of the whole model.
+    reset() {
+      this.go(FRONT, 0)
+    },
+
+    // A key of the model.
+    tool(name) {
+      const center = [this.area.left + this.area.width / 2, this.area.top + this.area.height / 2]
+      const zoom = (k) => this.go(
+        zoomAround(this.box, this.pose, clamp(this.pose.s * k, this.limits.min, this.limits.max), center), this.turn)
+      if (name === "left") this.turnTo(this.turn - 1)
+      else if (name === "right") this.turnTo(this.turn + 1)
+      else if (name === "in") zoom(ZOOM_STEP)
+      else if (name === "out") zoom(1 / ZOOM_STEP)
+      else if (name === "reset") this.reset()
+    },
+
+    // A pointer on the page next to the panel (the scrim, under the model).
+    // One pointer turns the model; two bring it near and move it.
+    down(event) {
+      if (!this.landed || this.closing || !event.target?.closest?.(".stage-scrim")) return
+      if (this.pointers.size === 0) this.dragged = false
+      this.pointers.set(event.pointerId, {x: event.clientX, y: event.clientY})
+      event.target.setPointerCapture?.(event.pointerId)
+      this.begin()
+    },
+
+    // The start of a gesture, with the pointers that are down now.
+    begin() {
+      const points = [...this.pointers.values()]
+      if (points.length === 1) {
+        this.gesture = {x: points[0].x, turn: this.turn, moved: false}
+      } else {
+        const [a, b] = points
+        this.gesture = {pinch: spread(a, b) || 1, mid: middle(a, b), pose: this.pose}
+      }
+    },
+
+    move(event) {
+      const point = this.pointers.get(event.pointerId)
+      if (!point || !this.gesture) return
+      point.x = event.clientX
+      point.y = event.clientY
+      const gesture = this.gesture
+      if (gesture.pinch) {
+        const [a, b] = [...this.pointers.values()]
+        const [mx, my] = middle(a, b)
+        const s = clamp(gesture.pose.s * spread(a, b) / gesture.pinch, this.limits.min, this.limits.max)
+        const pose = zoomAround(this.box, gesture.pose, s, gesture.mid)
+        this.dragged = true
+        this.show(this.index, {x: pose.x + mx - gesture.mid[0], y: pose.y + my - gesture.mid[1], s})
+        return
+      }
+      const dx = point.x - gesture.x
+      if (!gesture.moved && Math.abs(dx) < SLOP) return
+      gesture.moved = true
+      this.dragged = true
+      this.turnTo(turnFor(gesture.turn, dx, this.turns.length))
+    },
+
+    up(event) {
+      if (!this.pointers.delete(event.pointerId)) return
+      if (this.pointers.size === 0) this.gesture = null
+      else this.begin()
+    },
+
+    // The wheel brings the model near, at the pointer.
+    wheel(event) {
+      if (!this.landed || this.closing || !event.target?.closest?.(".stage-scrim")) return
+      event.preventDefault()
+      this.zoomAt(this.pose.s * Math.exp(-event.deltaY / 300), [event.clientX, event.clientY])
     },
 
     // A tap on a tag: its number in the panel, with the focus.
@@ -439,20 +583,23 @@ export function stageHook(parts = pageParts) {
     },
 
     // A frame and a pose of the model. Only one frame shows: an SVG element
-    // has no hidden property, so the attribute changes.
+    // has no hidden property, so the attribute changes. On the last frame,
+    // the frame of the turn shows.
     show(index, pose) {
       this.index = index
       this.pose = pose
-      this.frames.forEach((svg, i) => svg.toggleAttribute("hidden", i !== index))
+      const turned = index === this.frames.length - 1 && this.turn > 0
+      this.frames.forEach((svg, i) => svg.toggleAttribute("hidden", turned || i !== index))
+      this.turns.forEach((svg, j) => svg.toggleAttribute("hidden", !turned || j !== this.turn - 1))
       this.model.style.transformOrigin = "0 0"
       this.model.style.transform = transformOf(pose)
-      this.placeScreen(pose)
+      this.placeParts(pose)
     },
 
     key(event) {
-      if (event.key === "Escape" && this.zoomed) {
+      if (event.key === "Escape" && this.landed && !this.closing && this.moved()) {
         event.preventDefault()
-        this.zoom(false)
+        this.reset()
       } else if (event.key === "Escape") {
         event.preventDefault()
         this.back(this.el.querySelector("[data-close]").getAttribute("href"))
@@ -463,23 +610,24 @@ export function stageHook(parts = pageParts) {
 
     // A close link: the item flies back first. A tag, or a "Show me where".
     click(event) {
-      if (event.target.closest("[data-zoom-in]")) return this.zoom(true)
-      if (event.target.closest("[data-zoom-out]")) return this.zoom(false)
-      // Near the screen of a station, a tap next to it shows the whole
-      // station: it does not close the stage.
       const scrim = event.target.closest(".stage-scrim")
-      if (scrim && this.zoomed) {
+      // The end of a drag or of two fingers is not a tap.
+      if (scrim && this.dragged) {
+        this.dragged = false
         event.preventDefault()
         event.stopPropagation()
-        return this.zoom(false)
+        return
       }
+      const tool = event.target.closest("[data-tool]")
+      if (tool) return this.tool(tool.dataset.tool)
       // A tap on the model does not close the stage: the model takes no
-      // taps (pointer-events), so the tap is on the scrim under it. On a
-      // station, it brings the touch screen near.
-      if (scrim && this.onModel(event)) {
+      // taps (pointer-events), so the tap is on the scrim under it. A tap
+      // next to a model that turned or came near shows its front again.
+      if (scrim && (this.onModel(event) || (this.landed && !this.closing && this.moved()))) {
         event.preventDefault()
         event.stopPropagation()
-        return this.zoom(true)
+        if (!this.onModel(event)) this.reset()
+        return
       }
       const link = event.target.closest("[data-close]")
       if (link) {
@@ -494,10 +642,12 @@ export function stageHook(parts = pageParts) {
     },
 
     // The flight back, from where the model is now (also in the flight
-    // out), to the item on the plan. Then the close.
+    // out), to the item on the plan. Then the close. A turned model shows
+    // its front first.
     back(href) {
       if (this.closing) return
       this.closing = true
+      this.turn = 0
       const id = ++this.flight
       const close = () => this.js().patch(href)
       this.state("closing")

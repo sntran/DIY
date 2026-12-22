@@ -2501,17 +2501,30 @@ learns it one time, and then knows each item.
   does. `DIYWeb.Stage` knows where the screen of a model is (its
   region). `DIYWeb.Screens` says which models have a screen that works,
   and what it shows: the touch screen of a station with the look of the
-  F5000LFP (`DIYWeb.StationScreen`, small on its front, and a tap brings
-  it near), the LED screen of a Home Assistant hub, and the screen of a
-  DIY home hub. A model with no screen that works shows no screen.
+  F5000LFP (`DIYWeb.StationScreen`, small on its front), the LED screen
+  of a Home Assistant hub, and the screen of a DIY home hub. A model with
+  no screen that works shows no screen.
+- The screen comes first. My rule (December 2026): the screen of a model
+  takes taps at once, with no tap before it to bring it near. The person
+  turns the model and brings it near: a drag turns it, two fingers and
+  the wheel bring it near at their place, and the keys under the model do
+  the same (WCAG 2.5.7). The key Front, the Escape key and a tap next to
+  the model show the front of the whole model again. The drawing of a
+  model shows the top, the front and the right side of each box
+  (`DIYWeb.Camera`), so a model turns from its front to its right side
+  only: six turns of 12 degrees after the front (`DIYWeb.Stage`). The
+  panel under the model does not repeat what the screen has: the panel
+  of a station with its touch screen has no numbers and no switches, and
+  the panel of a home hub has no update, no sign-in and no devices.
 - The screen of a home hub. My rule (December 2026): the models of the
   devices are where I set up the devices of the house. The router of the
   hub has no screen, so the app draws one on its top, in front of its
-  antennas (`DIYWeb.HubScreen`), and a tap brings it near, as on the
-  F5000LFP. Its pages: Home (the state of the hub), Scan (the devices on
-  the network of the router, from its DHCP leases and its Wi-Fi), a
-  device of the scan (link it, unlink it, sign in to Pecron, watch it), and
-  the sign-in to Pecron. The hub knows a station of Pecron by its device
+  antennas (`DIYWeb.HubScreen`), as on the F5000LFP. Its pages: Home
+  (the state of the hub, what it does now, and the key Update), Scan (the
+  devices on the network of the router, from its DHCP leases and its
+  Wi-Fi), a device of the scan (link it, unlink it, make a new key of it,
+  sign in to Pecron, watch it), and the sign-in to Pecron, with the region
+  of the account. The hub knows a station of Pecron by its device
   key, which is its MAC address: the stations that it reads, and the
   stations of the last sign-in. A station that is an item of the house has
   the name of the item and its room. After a sign-in that worked, the page

@@ -35,12 +35,16 @@ defmodule DIYWeb.Stage do
   the top of the last frame (`region/1`). The model comes near enough to
   read it.
 
-  A power station of a home hub (the F5000LFP) also has its own screen
-  (`zoom`): its touch screen, with its live numbers
-  (`DIYWeb.StationScreen`). The whole station shows first, with the screen
-  small on its front. A tap on the screen brings the model near, until the
-  screen is large enough to use. A tap next to the screen, the Escape key
-  and the key "Whole station" show the whole station again.
+  A power station of a home hub (the F5000LFP) and a home hub also have a
+  screen that works (`zoom`): the touch screen of the station
+  (`DIYWeb.StationScreen`), and the screen that the app draws on the
+  router (`DIYWeb.HubScreen`). The whole model shows first, with the
+  screen small on it. The screen takes taps at once, as on the real one.
+
+  The person turns each model from its front to its right side (a drag, or
+  the arrow keys of the model), and brings it near (two fingers, the wheel,
+  or the keys + and −). The key Front, the Escape key and a tap next to
+  the model show the front of the whole model again.
   """
   use DIYWeb, :html
 
@@ -51,6 +55,14 @@ defmodule DIYWeb.Stage do
   # The frames of the flipbook, and the units of the largest side of the
   # drawing.
   @count 12
+
+  # The turns of the model on the stage: the person turns it from its front
+  # to its right side. The camera of a turn has a yaw of @turn_step degrees
+  # less than the turn before it. The drawing shows the top, the front and
+  # the right side of a box (`DIYWeb.Camera`), so a turn goes to the right
+  # side only.
+  @turns 7
+  @turn_step 12.0
   @size 100
 
   # The items with a screen: the place of the screen on the model, in
@@ -91,6 +103,9 @@ defmodule DIYWeb.Stage do
 
   @doc "The number of frames of the flipbook."
   def frame_count, do: @count
+
+  @doc "The number of the turns of a model on the stage, with its front."
+  def turn_count, do: @turns
 
   @doc """
   The face of the model of a kind: its screen, or else the middle of its
@@ -143,6 +158,16 @@ defmodule DIYWeb.Stage do
   end
 
   @doc """
+  The cameras of the turns of the model, after the last camera of the
+  frames (`cameras/2`): each has a yaw of #{@turn_step} degrees less, so the
+  person sees more of the right side of the item. The pitch stays.
+  """
+  def turn_cameras(type) do
+    last = List.last(cameras(type))
+    for j <- 1..(@turns - 1), do: Camera.new(:stage, last.yaw - j * @turn_step, last.pitch)
+  end
+
+  @doc """
   The frames of the model of a kind:
 
   - `view`: the box of all the frames (`{x, y, w, h}`), for the `viewBox`;
@@ -153,7 +178,10 @@ defmodule DIYWeb.Stage do
     view (`{x0, y0, x1, y1, x2, y2}`). It is three corners: at the top
     left, at the top right and at the bottom left;
   - `spots`: the tags on the last frame (`@spots`), each with its point
-    `at` in units of the view.
+    `at` in units of the view, and its point on each turn (`ats`);
+  - `turns`: the polygons of each turn after the last frame
+    (`turn_cameras/1`);
+  - `regions`: the face on the last frame and on each turn.
 
   The center of the model is at 0, 0 in each frame. The largest side of all
   the frames is #{@size} units. The first frame is from the camera of the
@@ -186,47 +214,64 @@ defmodule DIYWeb.Stage do
     {{x0, y0, z0}, {x1, y1, z1}} = Shapes.bounds(model)
     center = {(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2}
     cameras = cameras(type, plan)
+    turns = turn_cameras(type)
 
-    drawn =
-      for camera <- cameras do
-        {cx, cy} = Camera.at(camera, {0, 0}, center)
-        at = fn corner -> Camera.at(camera, {-cx, -cy}, corner) end
+    # Each camera has the center of the model at 0, 0.
+    draw = fn camera ->
+      {cx, cy} = Camera.at(camera, {0, 0}, center)
+      at = fn corner -> Camera.at(camera, {-cx, -cy}, corner) end
 
-        for {:poly, corners, class} <- Shapes.shapes(type, camera),
-            do: {Enum.map(corners, at), class}
+      for {:poly, corners, class} <- Shapes.shapes(type, camera),
+          do: {Enum.map(corners, at), class}
+    end
+
+    drawn = Enum.map(cameras, draw)
+    turned = Enum.map(turns, draw)
+
+    # The corners of the face on the last frame and on each turn. The view
+    # has the whole face.
+    regions =
+      for camera <- [List.last(cameras) | turns] do
+        {lx, ly} = Camera.at(camera, {0, 0}, center)
+        Enum.map(corners(region(type)), &Camera.at(camera, {-lx, -ly}, &1))
       end
 
-    # The corners of the face on the last frame. The view has the whole face.
-    last = List.last(cameras)
-    {lx, ly} = Camera.at(last, {0, 0}, center)
-    region = Enum.map(corners(region(type)), &Camera.at(last, {-lx, -ly}, &1))
-    [{ax, ay}, {bx, by}, {cx, cy}] = region
-    panel = box([{[{ax, ay}, {bx, by}, {cx, cy}, {bx + cx - ax, by + cy - ay}], nil}])
+    panels =
+      for [{ax, ay}, {bx, by}, {cx, cy}] <- regions,
+          do: box([{[{ax, ay}, {bx, by}, {cx, cy}, {bx + cx - ax, by + cy - ay}], nil}])
 
-    boxes = Enum.map(drawn, &box/1)
-    {vx0, vy0, vx1, vy1} = union([panel | boxes])
+    boxes = Enum.map(drawn ++ turned, &box/1)
+    {vx0, vy0, vx1, vy1} = union(panels ++ boxes)
     k = @size / max(vx1 - vx0, vy1 - vy0)
     pad = 2
     view = {vx0 * k - pad, vy0 * k - pad, (vx1 - vx0) * k + 2 * pad, (vy1 - vy0) * k + 2 * pad}
 
-    frames =
-      for polys <- drawn do
-        for {points, class} <- polys, do: {points(points, k), class}
-      end
+    polys = fn frame -> for {points, class} <- frame, do: {points(points, k), class} end
 
     {sx0, sy0, sx1, sy1} = hd(boxes)
 
     spots =
       for {key, tag, where, {u, v}} <- Map.get(@spots, type, []) do
-        at = {ax + u * (bx - ax) + v * (cx - ax), ay + u * (by - ay) + v * (cy - ay)}
-        %{key: key, tag: tag, where: where, at: {elem(at, 0) * k, elem(at, 1) * k}}
+        ats =
+          for [{ax, ay}, {bx, by}, {cx, cy}] <- regions,
+              do:
+                {(ax + u * (bx - ax) + v * (cx - ax)) * k,
+                 (ay + u * (by - ay) + v * (cy - ay)) * k}
+
+        %{key: key, tag: tag, where: where, at: hd(ats), ats: ats}
       end
+
+    regions =
+      for region <- regions,
+          do: region |> Enum.flat_map(fn {x, y} -> [x * k, y * k] end) |> List.to_tuple()
 
     %{
       view: view,
-      frames: frames,
+      frames: Enum.map(drawn, polys),
+      turns: Enum.map(turned, polys),
       start: {sx0 * k, sy0 * k, (sx1 - sx0) * k, (sy1 - sy0) * k},
-      region: region |> Enum.flat_map(fn {x, y} -> [x * k, y * k] end) |> List.to_tuple(),
+      region: hd(regions),
+      regions: regions,
       spots: spots
     }
   end
@@ -277,11 +322,7 @@ defmodule DIYWeb.Stage do
 
   attr :zoom, :boolean,
     default: false,
-    doc: "the screen is small on the model, and a tap brings it near (a power station)"
-
-  attr :zoom_name, :string,
-    default: "station",
-    doc: "what the zoom shows whole again: the station, or the hub"
+    doc: "the screen is small on the whole model, and it takes taps (a power station, a home hub)"
 
   slot :screen, doc: "the screen of the item: on the top of a hub, or on the front of a station"
   slot :inner_block, required: true, doc: "the panel"
@@ -312,6 +353,7 @@ defmodule DIYWeb.Stage do
         data-item={@item}
         data-start={numbers(@frames.start)}
         data-region={numbers(@frames.region)}
+        data-regions={Enum.map_join(@frames.regions, ";", &numbers/1)}
         data-screen={@screen != [] && if(@zoom, do: "tap", else: "true")}
         data-ha={@state}
         role="dialog"
@@ -345,6 +387,15 @@ defmodule DIYWeb.Stage do
             >
               <polygon :for={{points, class} <- polys} points={points} class={class} />
             </svg>
+            <svg
+              :for={{polys, j} <- Enum.with_index(@frames.turns, 1)}
+              viewBox={numbers(@frames.view)}
+              class="stage-frame stage-turn"
+              data-turn={j}
+              hidden
+            >
+              <polygon :for={{points, class} <- polys} points={points} class={class} />
+            </svg>
           </div>
         </div>
         <section class="stage-panel" phx-mounted={JS.ignore_attributes(["style"])}>
@@ -366,6 +417,7 @@ defmodule DIYWeb.Stage do
           class="stage-spot"
           data-spot={spot.key}
           data-at={numbers(spot.at)}
+          data-ats={Enum.map_join(spot.ats, ";", &numbers/1)}
           aria-label={"#{spot.tag}: #{spot.label}, on #{spot.where}"}
           phx-mounted={JS.ignore_attributes(["style"])}
         >
@@ -379,32 +431,53 @@ defmodule DIYWeb.Stage do
         >
           {render_slot(@screen)}
         </div>
-        <%!-- The screen of a station: small on the model, and it does not
-          take a tap or the focus (inert) until it comes near. The hook
-          changes inert: a patch keeps it. --%>
+        <%!-- The screen of a station or of a home hub: small on the model,
+          and it takes taps at once, as on the real one. The person brings
+          the model near with two fingers, the wheel or the keys. --%>
         <div
           :if={@screen != [] and @zoom}
           id={"#{@id}-screen"}
           class="stage-screen stage-screen-tap"
           phx-mounted={JS.ignore_attributes(["style"])}
         >
-          <div
-            id={"#{@id}-screen-body"}
-            class="stage-screen-body"
-            inert
-            phx-mounted={JS.ignore_attributes(["inert"])}
-          >
+          <div id={"#{@id}-screen-body"} class="stage-screen-body">
             {render_slot(@screen)}
           </div>
+        </div>
+        <%!-- The keys of the model: they turn it and bring it near, as a
+          drag, two fingers and the wheel do (WCAG 2.5.7). The hook puts
+          them under the model. --%>
+        <div
+          id={"#{@id}-tools"}
+          class="stage-tools"
+          role="group"
+          aria-label="Turn and zoom the model"
+          phx-mounted={JS.ignore_attributes(["style"])}
+        >
           <button
             type="button"
-            id={"#{@id}-screen-open"}
-            class="stage-screen-open"
-            data-zoom-in
-            aria-label={"Use the screen of the #{@zoom_name}"}
-          ></button>
-          <button type="button" id={"#{@id}-screen-close"} class="stage-screen-close" data-zoom-out>
-            Whole {@zoom_name}
+            class="stage-tool"
+            data-tool="left"
+            aria-label="Turn to the front"
+          >
+            <span aria-hidden="true">&larr;</span>
+          </button>
+          <button
+            type="button"
+            class="stage-tool"
+            data-tool="right"
+            aria-label="Turn to the side"
+          >
+            <span aria-hidden="true">&rarr;</span>
+          </button>
+          <button type="button" class="stage-tool" data-tool="out" aria-label="Zoom out">
+            <span aria-hidden="true">&minus;</span>
+          </button>
+          <button type="button" class="stage-tool" data-tool="in" aria-label="Zoom in">
+            <span aria-hidden="true">+</span>
+          </button>
+          <button type="button" class="stage-tool stage-tool-reset" data-tool="reset">
+            Front
           </button>
         </div>
       </div>

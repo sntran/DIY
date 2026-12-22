@@ -7,14 +7,16 @@ defmodule DIYWeb.HubScreen do
   sets up the devices of the house. The pages:
 
   - `home`: the state of the link to the hub, its version, its stations
-    and its watches, and the keys Scan, Sign in and Update.
+    and its watches, what the hub does now, and the keys Scan, Sign in and
+    Update.
   - `scan`: the devices on the network of the router (the command `scan`
     of the hub, `tools/diy-hub/scan.go`). A station of Pecron that the hub
     knows has its name: the name of its item in the house, else its name
     in the account.
   - `device`: one device of the scan, and what the person can do with it:
-    link a station of Pecron to the hub or unlink it, sign in to Pecron,
-    and watch the device from the router.
+    link a station of Pecron to the hub or unlink it, make a new key of a
+    station that Pecron gave no key of, sign in to Pecron, and watch the
+    device from the router.
   - `sign_in`: the sign-in to the account of Pecron. The password goes to
     the hub, sealed (the hook), as from the card "Home hub". After a good
     sign-in, the browser offers to keep it (`assets/js/maker_link.js`).
@@ -46,6 +48,11 @@ defmodule DIYWeb.HubScreen do
     devices = (scan && scan.devices) || []
     device = Enum.find(devices, &(&1.key == link[:hub_device]))
 
+    # The stations of the last sign-in that Pecron gave no key of: the hub
+    # asks Pecron for a new key ("Make a new key").
+    setup = link.hub && link.hub[:setup]
+    no_key = for d <- (setup && setup[:devices]) || [], !d[:ok] and !d[:linked], do: d[:key]
+
     page =
       cond do
         not connected -> "home"
@@ -62,15 +69,23 @@ defmodule DIYWeb.HubScreen do
         scan: scan,
         devices: Enum.map(devices, &named(&1, assigns.build)),
         device: device && named(device, assigns.build),
+        new_key: device != nil and device.device_key != nil and device.device_key in no_key,
         waiting: MakerLink.waiting?(link),
+        status: MakerLink.hub_status(link),
         back: JS.push("hub_page", value: %{page: "home"})
       )
 
     ~H"""
     <div id="hub-screen" class="flex h-full flex-col gap-1 p-1 text-[11px]" data-page={@page}>
-      <.home :if={@page == "home"} link={@link} connected={@connected} />
+      <.home :if={@page == "home"} link={@link} connected={@connected} status={@status} />
       <.scan :if={@page == "scan"} scan={@scan} devices={@devices} waiting={@waiting} back={@back} />
-      <.device :if={@page == "device"} device={@device} waiting={@waiting} />
+      <.device
+        :if={@page == "device"}
+        device={@device}
+        new_key={@new_key}
+        waiting={@waiting}
+        status={@status}
+      />
       <.sign_in :if={@page == "sign_in"} link={@link} waiting={@waiting} back={@back} />
     </div>
     """
@@ -78,6 +93,7 @@ defmodule DIYWeb.HubScreen do
 
   attr :link, :map, required: true
   attr :connected, :boolean, required: true
+  attr :status, :string, default: nil
 
   defp home(assigns) do
     hub = assigns.link.hub || %{}
@@ -106,6 +122,7 @@ defmodule DIYWeb.HubScreen do
       <p id="hub-screen-watch" class="text-[10px] text-neutral-300">
         {count(@watches, "device")} watched{if @kept > 0, do: ", #{count(@kept, "odd moment")} kept"}.
       </p>
+      <.status text={@status} />
       <div class="mt-auto grid grid-cols-3 gap-1">
         <button
           type="button"
@@ -181,7 +198,9 @@ defmodule DIYWeb.HubScreen do
   end
 
   attr :device, :map, required: true
+  attr :new_key, :boolean, required: true
   attr :waiting, :boolean, required: true
+  attr :status, :string, default: nil
 
   defp device(assigns) do
     ~H"""
@@ -200,9 +219,10 @@ defmodule DIYWeb.HubScreen do
       {@device.mac}{if @device.ip, do: " · #{@device.ip}"}{if @device.signal,
         do: " · #{@device.signal} dBm"}
     </p>
+    <.status text={@status} />
     <div class="mt-auto flex flex-col gap-1">
       <button
-        :if={@device.maker && not @device.linked && @device.device_key}
+        :if={@device.maker && not @device.linked && @device.device_key && not @new_key}
         type="button"
         id="hub-screen-link"
         class="hub-white"
@@ -210,6 +230,19 @@ defmodule DIYWeb.HubScreen do
         disabled={@waiting}
       >
         Link to the hub
+      </button>
+      <%!-- Pecron gave no key of this station at the last sign-in. --%>
+      <button
+        :if={@new_key}
+        type="button"
+        id="hub-screen-new-key"
+        class="hub-white"
+        phx-click="maker_hub_new_key"
+        phx-value-key={@device.device_key}
+        disabled={@waiting}
+        data-confirm="Pecron makes a new key for this station, and its old key stops. Make a new key?"
+      >
+        Make a new key
       </button>
       <button
         :if={@device.linked && @device.device_key}
@@ -264,7 +297,13 @@ defmodule DIYWeb.HubScreen do
       class="flex min-h-0 flex-1 flex-col gap-1"
     >
       <input type="hidden" name="maker" value="pecron" />
-      <input type="hidden" name="region" value="na" />
+      <label class="flex items-center justify-between gap-1 text-[10px] text-neutral-300">
+        Account made in
+        <select name="region" class="rounded bg-neutral-100 px-1 text-[10px] text-black">
+          <option value="na">North America</option>
+          <option value="eu">Europe</option>
+        </select>
+      </label>
       <label class="flex flex-col text-[10px] text-neutral-300">
         Email
         <input
@@ -288,6 +327,18 @@ defmodule DIYWeb.HubScreen do
       </p>
       <button class="hub-white mt-auto" disabled={@waiting}>Connect</button>
     </form>
+    """
+  end
+
+  attr :text, :string, default: nil
+
+  # What the hub does for the person: the command that waits, its end, or
+  # the update (`DIYWeb.MakerLink.hub_status/1`).
+  defp status(assigns) do
+    ~H"""
+    <p :if={@text} id="hub-screen-status" role="status" class="text-[10px] text-amber-200">
+      {@text}
+    </p>
     """
   end
 
