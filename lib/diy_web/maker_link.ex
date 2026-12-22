@@ -1091,6 +1091,8 @@ defmodule DIYWeb.MakerLink do
   defp capture_text(%{on: true, packets: packets}),
     do: "The capture keeps its packets: #{packets} so far."
 
+  defp capture_text(%{packets: packets}), do: "The capture is off. It kept #{packets} packets."
+
   defp watching?(%{state: "connected", hub: %{watch: [_ | _]}}), do: true
   defp watching?(_link), do: false
 
@@ -1105,7 +1107,6 @@ defmodule DIYWeb.MakerLink do
 
   defp event_text(%{when: nil, text: text}), do: text
   defp event_text(event), do: "#{event.when}: #{event.text}"
-  defp capture_text(%{packets: packets}), do: "The capture is off. It kept #{packets} packets."
 
   attr :link, :map, required: true
 
