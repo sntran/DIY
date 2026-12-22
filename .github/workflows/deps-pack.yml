@@ -1,0 +1,51 @@
+# A short job: the deps and the build of the tests, as one file to
+# download. It runs on a push to this branch only.
+name: Deps pack
+on:
+  push:
+    branches: [tools/deps-pack]
+permissions:
+  contents: read
+env:
+  LANG: C.UTF-8
+  BEAM_COM_VERSION: 0.1.0-rc.6
+  BEAM_COM_SHA256: ac841b72180467773d95d0eec1c7a757b67e003e576a6ba34d8debb40fe6b903
+jobs:
+  pack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run APE programs with /bin/sh
+        run: sudo sh -c 'echo ":APE:M::MZqFpD::/bin/sh:" > /proc/sys/fs/binfmt_misc/register' || true
+      - name: Install beam.com
+        run: |
+          mkdir -p "$HOME/bin"
+          cd "$HOME/bin"
+          curl -fsSLO "https://github.com/sntran/BEAM.com/releases/download/v$BEAM_COM_VERSION/beam.com"
+          echo "$BEAM_COM_SHA256  beam.com" | sha256sum -c -
+          chmod +x beam.com
+          for tool in mix.com iex.com; do ln -s beam.com "$tool"; done
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            deps
+            _build
+            ~/.mix
+            ~/.hex
+          key: mix-${{ runner.os }}-beam.com-${{ env.BEAM_COM_VERSION }}-${{ hashFiles('mix.lock') }}
+          restore-keys: mix-${{ runner.os }}-beam.com-${{ env.BEAM_COM_VERSION }}-
+      - name: Deps
+        run: |
+          mix.com local.hex --force
+          mix.com local.rebar --force
+          mix.com deps.get
+          MIX_ENV=test mix.com deps.compile
+      - name: Pack
+        run: tar -czf /tmp/deps.tgz deps _build -C "$HOME" .mix .hex
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deps
+          path: /tmp/deps.tgz
+          retention-days: 1
