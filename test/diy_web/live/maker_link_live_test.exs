@@ -1139,6 +1139,7 @@ defmodule DIYWeb.MakerLinkLiveTest do
     assert has_element?(view, "#hub-screen", "-58 dBm")
     view |> element("#hub-screen-link") |> render_click()
     assert_push_event(view, "maker:hub_command", %{cmd: "link", keys: ["5037CD3A3B91"]})
+    render_hook(view, "maker:command_done", %{"maker" => "hub", "error" => "other"})
 
     # A page that the screen does not have changes nothing; a bad key is no
     # device.
