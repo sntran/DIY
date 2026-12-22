@@ -691,8 +691,13 @@ defmodule DIYWeb.MakerLinkLiveTest do
   test "a home hub: the card takes a pairing code, and gives the hub its devices", %{
     conn: conn
   } do
-    view = open(conn, ~p"/settings", preset())
-    assert has_element?(view, "#hub-card h2", "Home hub")
+    # The card is on the panel of the router of the hub, an item in a room.
+    build = preset()
+    living = Enum.find(build.rooms, &(&1.name == "Living room")).id
+    {:ok, build, router} = Build.add_item(build, living, "home_hub")
+    view = open(conn, ~p"/inside?#{[item: router]}", build)
+    assert has_element?(view, "#part-hub-title", "Home hub")
+    refute has_element?(view, "#hub-card h2")
     hub(view, "none")
     assert has_element?(view, "#hub-status", "Not connected.")
 
@@ -1063,6 +1068,48 @@ defmodule DIYWeb.MakerLinkLiveTest do
              & &1.state
            ) ==
              ["none", "none"]
+  end
+
+  test "the link of the page of a hub: Rooms tells where the hub is, or how to add it", %{
+    conn: conn
+  } do
+    # No hub in the house: the note says how to add it.
+    view = open(conn, ~p"/inside", preset())
+    refute has_element?(view, "#hub-paired")
+    render_hook(view, "maker:paired", %{})
+    assert has_element?(view, "#hub-paired", "open the room, tap Item, and pick Home hub")
+    refute has_element?(view, "#hub-paired a")
+    view |> element("#hub-paired-close") |> render_click()
+    refute has_element?(view, "#hub-paired")
+
+    # A hub in the house: the note links to it, and its panel has no note.
+    build = preset()
+    living = Enum.find(build.rooms, &(&1.name == "Living room")).id
+    {:ok, build, router} = Build.add_item(build, living, "home_hub")
+    view = open(conn, ~p"/inside", build)
+    render_hook(view, "maker:paired", %{})
+    assert has_element?(view, "#hub-paired", "Your home hub is paired with this app.")
+    view |> element("#hub-paired a", "Open the home hub") |> render_click()
+    assert_patch(view, ~p"/inside?#{[item: router]}")
+    refute has_element?(view, "#hub-paired")
+    assert has_element?(view, "#part-hub #hub-card")
+
+    # Settings lists the hubs, with their links, and has no card of a hub.
+    view = open(conn, ~p"/settings", build)
+    refute has_element?(view, "#hub-card")
+    refute has_element?(view, "#home-assistant-card")
+    assert has_element?(view, "#settings-hub-#{router}", "Home hub")
+    assert has_element?(view, "#settings-hubs li", "in Living room.")
+    hub(view, "connected")
+    assert has_element?(view, "#settings-hubs li", "in Living room: connected.")
+    view |> element("#settings-hub-#{router}") |> render_click()
+    assert_patch(view, ~p"/inside?#{[room: living, item: router]}")
+    assert has_element?(view, "#part-hub #hub-card")
+
+    view = open(conn, ~p"/settings", preset())
+    assert has_element?(view, "#settings-no-hub", "pick Home hub or Home Assistant hub")
+    # The cards of the clouds of the makers stay.
+    assert has_element?(view, "#pecron-card")
   end
 
   test "a home hub: the switches, and the screen Input and Output Settings", %{conn: conn} do

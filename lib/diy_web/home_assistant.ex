@@ -842,23 +842,17 @@ defmodule DIYWeb.HomeAssistant do
   def message("signed_out"), do: "Home Assistant ended the sign-in. Connect again."
 
   attr :ha, :map, required: true, doc: "the link (the assign `:ha`)"
-  attr :hub, :map, default: nil, doc: "the hub of the house and its room, for Settings"
-  attr :title, :boolean, default: true, doc: "false in the panel of a hub: it has its title"
-
-  attr :form, :boolean,
-    default: true,
-    doc: "false in the panel of a hub: the address is on the screen of the hub (`screen/1`)"
 
   @doc """
-  The card of the link: the address and the sign-in, or the state of the
-  link and a disconnect.
+  The card of the link, in the panel of a Home Assistant hub (an item in a
+  room): the state of the link and a disconnect. The address and the key
+  Connect are on the screen of the hub (`screen/1`).
   """
   def card(assigns) do
     assigns = assign(assigns, status: status(assigns.ha), linked: linked?(assigns.ha))
 
     ~H"""
     <div id="home-assistant-card" lang="en" class="space-y-2">
-      <h2 :if={@title} class="text-lg font-bold">Home Assistant</h2>
       <p class="text-sm">
         Connect your Home Assistant to bring its rooms and devices into the app.
         The sign-in stays on this device: the server of the app does not see it.
@@ -868,7 +862,7 @@ defmodule DIYWeb.HomeAssistant do
         {message(@ha.error)}
       </p>
       <button
-        :if={not @form and not @linked}
+        :if={not @linked}
         type="button"
         id="ha-show-screen"
         class="stage-link"
@@ -876,26 +870,6 @@ defmodule DIYWeb.HomeAssistant do
       >
         Type the address on the screen of the hub
       </button>
-      <form
-        :if={@form and not @linked}
-        id="ha-form"
-        phx-submit={JS.dispatch("ha:connect")}
-        class="flex flex-wrap gap-2 items-end"
-      >
-        <label>
-          <span class="text-sm">The address of your Home Assistant</span>
-          <input
-            name="url"
-            value={@ha.url}
-            type="url"
-            inputmode="url"
-            autocomplete="url"
-            placeholder="https://home.example.com"
-            class="input input-sm w-72 max-w-full block"
-          />
-        </label>
-        <button class="btn btn-sm">Connect</button>
-      </form>
       <p :if={not @linked} class="text-xs opacity-70">
         The sign-in page of your Home Assistant opens in a new tab. After the sign-in, the tab closes.
         Use the HTTPS address (for example, from Home Assistant Cloud): this page blocks an http address.
@@ -917,15 +891,6 @@ defmodule DIYWeb.HomeAssistant do
       >
         Match the rooms with Home Assistant
       </.link>
-      <p :if={@hub} id="ha-hub" class="text-sm">
-        Your hub is in {@hub.room.name}: <.link
-          patch={~p"/inside?#{[item: @hub.item.id]}"}
-          class="link"
-        >open it</.link>.
-      </p>
-      <p :if={@title and is_nil(@hub)} id="ha-hub" class="text-sm">
-        You can also add a Home Assistant hub to a room on the page Rooms: its panel has this card.
-      </p>
     </div>
     """
   end

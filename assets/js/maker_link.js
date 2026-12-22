@@ -500,10 +500,15 @@ export function makerLinkHook(deps) {
         shown: () => Object.values(this.links).forEach((one) => one.shown()),
       })
       Object.values(this.links).forEach((one) => one.start())
-      // A link of the page of a hub: /settings#hub=<pairing code>. The code
-      // stays on the device (the address after "#" goes to no server).
+      // A link of the page of a hub: /inside#hub=<pairing code> (or
+      // /settings#hub= from an older hub). The code stays on the device
+      // (the address after "#" goes to no server). The LiveView then opens
+      // the home hub of the house ("maker:paired").
       const code = parts.pairing?.()
-      if (code) link("hub").connect(code)
+      if (code) {
+        link("hub").connect(code)
+        push("maker:paired", {})
+      }
     },
     reconnected() { Object.values(this.links).forEach((one) => one.report()) },
     destroyed() {

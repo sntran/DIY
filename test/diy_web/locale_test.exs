@@ -282,10 +282,10 @@ defmodule DIYWeb.LocaleTest do
     assert render(view) =~
              "These numbers come from a line through the bills of the homes of Texas"
 
-    # Settings is in Spanish, with the card of Home Assistant in English.
+    # Settings is in Spanish, with the list of the hubs in English.
     view = open(es, ~p"/settings", build)
     refute has_element?(view, "div[lang=en].contents")
-    assert has_element?(view, "#home-assistant-card[lang=en]")
+    assert has_element?(view, "#settings-hubs[lang=en]")
     render_submit(view, "price", %{"price" => "abc"})
     assert has_element?(view, "#flash-error", "Indique el precio en centavos por un kWh")
     render_submit(view, "house", %{"house" => %{"size" => "1"}})

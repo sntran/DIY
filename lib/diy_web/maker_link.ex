@@ -97,7 +97,8 @@ defmodule DIYWeb.MakerLink do
            rule_help: false,
            io_page: 1,
            io_detail: nil,
-           screen_page: "home"
+           screen_page: "home",
+           paired: false
          }}
       )
 
@@ -583,7 +584,16 @@ defmodule DIYWeb.MakerLink do
     {:halt, assign(socket, makers: Map.put(socket.assigns.makers, "hub", link))}
   end
 
+  # The link of the page of a hub (`#hub=`) paired this page: Rooms tells
+  # where the hub is, or how to add it (`DIYWeb.Inside`), until the person
+  # closes the note.
+  def handle_event("maker:paired", _params, socket), do: {:halt, put_paired(socket, true)}
+  def handle_event("maker_paired_close", _params, socket), do: {:halt, put_paired(socket, false)}
+
   def handle_event(_event, _params, socket), do: {:cont, socket}
+
+  defp put_paired(socket, paired),
+    do: assign(socket, makers: Map.update!(socket.assigns.makers, "hub", &%{&1 | paired: paired}))
 
   # A command of a page to the hub: only with keys of devices, and only
   # while the link to the hub is connected.

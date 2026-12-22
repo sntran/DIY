@@ -2496,9 +2496,18 @@ learns it one time, and then knows each item.
   or the middle of its front. The name of a tag starts with its text
   (WCAG 2.5.3): "Watts: Power, on the label on the back". The keys that
   show a tag or the screen show only when the model is in front.
-- The hub. A Home Assistant hub is the only item with its own screen.
-  Its LED screen on its top has the address of Home Assistant and the
-  key Connect (`DIYWeb.HomeAssistant.screen/1`). The hook puts the
+- The screens. My rule (December 2026): a model that has a screen gets
+  a screen that the person can tap, and each model says what its screen
+  does. `DIYWeb.Stage` knows where the screen of a model is (its
+  region). `DIYWeb.Screens` says which models have a screen that works,
+  and what it shows: the touch screen of a station with the look of the
+  F5000LFP (`DIYWeb.StationScreen`, small on its front, and a tap brings
+  it near), and the LED screen of a Home Assistant hub. A model with no
+  screen that works shows no screen. A hub with no screen of its own (the
+  router of a DIY home hub) has its setup in its panel.
+- The hub. The LED screen on the top of a Home Assistant hub has the
+  address of Home Assistant and the key Connect
+  (`DIYWeb.HomeAssistant.screen/1`). The hook puts the
   screen on the top of the last frame with a CSS matrix, so the screen
   follows the slant of the top. The model comes near enough: the screen
   is 300 pixels wide (for a font of 16 pixels). On a small area, the
@@ -3273,12 +3282,12 @@ sign-in.
 
 `assets/js/home_assistant.js` (the hook `HomeAssistant`) and
 `DIYWeb.HomeAssistant` (the LiveView part, the assign `:ha`) do the
-link. A card (`DIYWeb.HomeAssistant.card/1`) shows it, in two places:
-the panel of a Home Assistant hub, and Settings. On the hub, the address
-and the key Connect are on its LED screen
-(`DIYWeb.HomeAssistant.screen/1`),
-and the panel has the rest of the card. Settings has the whole card, with
-a link to the hub, or a hint to add one.
+link. A hub is a device in a room, not a setting (my request, December
+2026): the person adds a Home Assistant hub to a room, and sets it up on
+its model. The address and the key Connect are on its LED screen
+(`DIYWeb.HomeAssistant.screen/1`), and its panel has the card of the link
+(`DIYWeb.HomeAssistant.card/1`). Settings only lists the hubs of the
+house, with a link to each, or tells how to add one.
 
 The hub is an item of a room, as the other items are:
 
@@ -3410,7 +3419,8 @@ The tests:
   not leave the app.
 - `test/diy_web/home_assistant_test.exs` and
   `test/diy_web/live/sign_in_live_test.exs`: the LiveView part, the card
-  in Settings and on the panel of a hub, and the sign-in page. A property
+  on the panel of a hub, the list of the hubs in Settings, and the sign-in
+  page. A property
   test checks that the sign-in page shows only the states and the errors
   that it knows.
 - The browser test adds a hub, and signs in from its screen on a fake
@@ -4599,11 +4609,16 @@ The keys (`assets/js/hub.js`, `tools/diy-hub/seal.go`):
   sealed state: the two must agree.
 
 The pairing: the page of the hub has the link "Open DIY":
-`https://diy.mkfifo.com/settings#hub=<code>`. The hook takes
-the code from the address one time, keeps it on the device (IndexedDB,
-as a token of a maker), and takes it out of the address. A browser does
-not send the part after `#`, so the server never sees the code. The card
-"Home hub" in Settings also takes the code.
+`https://diy.mkfifo.com/inside#hub=<code>` (an older hub gives
+`/settings#hub=`, and any page takes it). The hook takes the code from the
+address one time, keeps it on the device (IndexedDB, as a token of a
+maker), and takes it out of the address. A browser does not send the part
+after `#`, so the server never sees the code. Then the hook tells the
+LiveView (`maker:paired`), and Rooms shows a note: a link to the home hub
+of the house, or how to add it to the room of the router. The card "Home
+hub" on the panel of the router also takes the code. Like a Home
+Assistant hub, the home hub is a device in a room, not a setting (my
+request, December 2026): Settings only lists it.
 
 The relay (`relay.js`), a Durable Object for each home (`HubRelay`), with
 no VM:
