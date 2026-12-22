@@ -615,10 +615,6 @@ defmodule DIYWeb.Inside do
   attr :maker, :string, default: nil
   attr :text, :any, required: true, doc: "the words of the state of a switch"
 
-  attr :screen, :boolean,
-    default: false,
-    doc: "the station has its touch screen on the stage (`DIYWeb.StationScreen`)"
-
   attr :link_text, :any,
     default: nil,
     doc: "the words of the link of the station, or `nil` (`DIYWeb.HomeAssistant.link_text/1`)"
@@ -703,9 +699,10 @@ defmodule DIYWeb.Inside do
         </p>
       </div>
     </div>
-    <%!-- A station with its touch screen has these screens on it. --%>
+    <%!-- A station with its touch screen has these screens on it: its
+      panel has no station parts. --%>
     <DIYWeb.StationControls.controls
-      :if={@maker == "hub" and not @screen}
+      :if={@maker == "hub"}
       station={@station}
       item={@item}
     />
@@ -1172,7 +1169,6 @@ defmodule DIYWeb.Inside do
       close={@close}
       state={@power && @power.state}
       zoom={match?(%{zoom: true}, @screen)}
-      zoom_name={(@screen && @screen[:name]) || "station"}
     >
       <:screen :if={@screen}>
         <Screens.screen
@@ -1293,7 +1289,9 @@ defmodule DIYWeb.Inside do
       </section>
 
       <%!-- A home hub (tools/diy-hub) runs on this router: its panel has
-        the card of the link to the hub, as in Settings. --%>
+        the state of the link to the hub, and what its watches saw. The
+        screen on the model has the scan, the sign-in, the devices and the
+        update (DIYWeb.HubScreen). --%>
       <section
         :if={@item.type == "home_hub" and Map.has_key?(@makers, "hub")}
         id="part-hub"
@@ -1302,7 +1300,7 @@ defmodule DIYWeb.Inside do
       >
         <h3 id="part-hub-title" class="stage-sec-title">Home hub</h3>
         <p class="text-sm">
-          The hub runs on this router. On your home network, its page is at the address of the router and the port 8787, for example http://192.168.8.1:8787. That page does the setup, and gives the link that pairs this app with the hub.
+          The hub runs on this router. Use the screen on its model to scan your network, sign in to Pecron, link devices and update the hub. On your home network, the page of the hub is at the address of the router and the port 8787, for example http://192.168.8.1:8787.
         </p>
         <MakerLink.card makers={@makers} maker="hub" title={false} />
       </section>
@@ -1416,13 +1414,14 @@ defmodule DIYWeb.Inside do
           the item has a unit: a part that comes or goes moves the key below
           it, and that key loses the focus. --%>
         <div :if={@unit} id="maker-station" class="contents">
+          <%!-- A station with its touch screen on the model: the screen
+            has its numbers and its switches. --%>
           <p :if={touch?(@screen)} id="maker-screen-note" class="text-sm">
-            Tap the screen on the station to use it, as on the real one.
+            Use the screen on the station, as on the real one. Its numbers and its switches are there.
           </p>
           <.station_parts
-            :if={@unit.found}
+            :if={@unit.found and not touch?(@screen)}
             station={@unit}
-            screen={touch?(@screen)}
             prefix={@unit.maker}
             item={@item.id}
             event="maker_switch"

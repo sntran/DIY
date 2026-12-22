@@ -949,19 +949,24 @@ button.stage-switch { padding: 0; border: 0 }
 .page-cover { position: fixed; inset: 0; z-index: 60; overflow: hidden; pointer-events: none; background: var(--color-base-100) }
 .page-cover > * { position: absolute; left: 0; right: 0 }
 
-/* The touch screen of a power station (DIYWeb.StationScreen): small on the
-   glass of the model, and near after a tap. The screen is SCREEN_W px wide,
-   and its matrix scales it to the glass. A key under it shows the whole
-   station again. */
+/* The touch screen of a power station (DIYWeb.StationScreen) and the
+   screen of a home hub (DIYWeb.HubScreen): small on the glass of the model,
+   and they take taps at once. The screen is SCREEN_W px wide, and its matrix
+   scales it to the glass. */
 .stage-screen-tap { overflow: visible; padding: 0; border-radius: 0.3rem; color: #f5f5f5; background: #0a0a0a;
   box-shadow: 0 0 0 2px #1f1f1f; font-family: inherit; justify-content: flex-start }
 .stage-screen-body { width: 100%; height: 100%; overflow: hidden; border-radius: inherit }
-.stage-screen-open { position: absolute; inset: 0; border-radius: inherit; cursor: zoom-in; background: transparent }
-.stage-screen-open:hover { box-shadow: 0 0 0 3px #fb923c }
-[data-zoom] .stage-screen-open { display: none }
-.stage-screen-close { position: absolute; left: 50%; top: calc(100% + 0.75rem); transform: translateX(-50%); display: none;
-  min-height: 2.75rem; padding: 0 1rem; border-radius: 999px; background: #fff; color: #111; font-weight: 600; white-space: nowrap }
-[data-zoom] .stage-screen-close { display: inline-flex; align-items: center }
+/* The scrim takes the drag and the two fingers that turn the model and
+   bring it near: the page does not scroll or zoom with them. */
+.stage-scrim { touch-action: none }
+/* The keys of the model, under it (the hook places them). */
+.stage-tools { position: absolute; left: 0; top: 0; z-index: 1; display: flex; gap: 0.375rem; padding: 0.25rem;
+  transform: translate(-50%, -100%); border-radius: 999px; background: rgb(20 17 14 / 0.7);
+  opacity: 0; visibility: hidden; transition: opacity 260ms }
+[data-stage=landed] .stage-tools { opacity: 1; visibility: visible }
+.stage-tool { display: grid; place-items: center; min-width: 2.75rem; min-height: 2.75rem; padding: 0 0.75rem; border-radius: 999px;
+  background: #fff; color: #111; font-size: 1.1rem; font-weight: 700; cursor: pointer }
+.stage-tool-reset { font-size: 0.9rem }
 .screen-pill { padding: 0 0.3rem; border-radius: 0.3rem; border: 1px solid #525252; color: #a3a3a3; font-size: 9px }
 .screen-pill.is-on { border-color: #22c55e; background: #14532d; color: #bbf7d0 }
 .screen-tile { display: flex; flex-direction: column; justify-content: center; padding: 0.15rem 0.35rem; border-radius: 0.3rem; background: #1c1c1c }
@@ -974,7 +979,7 @@ button.stage-switch { padding: 0; border: 0 }
   /* No ping: a ring shows on the tag or on the screen, and goes after 2 seconds. */
   .stage-spot.stage-ping { box-shadow: 0 0 0 3px #fff, 0 0 0 7px var(--stage-spot) }
   .stage-screen.stage-ping { box-shadow: inset 0 0 0 2px #8dffa8, 0 0 22px rgb(141 255 168 / 0.7) }
-  [data-stage=landed] .stage-panel, .stage-spot, .stage-screen, .stage-field, .stage-switch, .stage-switch::after { transition: none }
+  [data-stage=landed] .stage-panel, .stage-spot, .stage-screen, .stage-tools, .stage-field, .stage-switch, .stage-switch::after { transition: none }
 }
 
 /* The chart of the price for each kWh of plans (DIYWeb.PlanChart): the

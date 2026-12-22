@@ -6,6 +6,7 @@ import fc from "fast-check"
 import {
   OUT, BACK, PING, ZOOM, FRONT, SCREEN_W, zoomPose, posedBox, tapScreenOf, SCREEN_MIN, screenAt, numbers, easeOut, easeIn, frameAt, rectOf, restPose, areaOf, placement, pointAt,
   screenOf, between, transformOf, fly, inside, cssString, browserParts, pageParts, stageHook,
+  TURN_PX, SLOP, ZOOM_STEP, clamp, regionsOf, turnFor, zoomAround, spread, middle,
 } from "../../assets/js/stage.js"
 
 const close = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} is not ${b}`)
@@ -272,9 +273,10 @@ const classes = () => {
 // patch puts the other attributes back to those of the server. The title
 // takes the focus only when the panel shows. The page is narrow (the panel
 // at the bottom), or wide (the panel at the right). A hub has its screen.
-// A station has its touch screen (screen "tap"), with a body and a key to
-// bring it near.
-function page({reduce = false, plan = true, onPlan = true, start = "-5 -10 10 20", top = 0, rem = 16, screen = false, restored = false} = {}) {
+// A station has its touch screen (screen "tap"). The model has its frames
+// of the flight, and two turns (data-turn), each with its face. The model
+// has its keys (tools), or none.
+function page({reduce = false, plan = true, onPlan = true, start = "-5 -10 10 20", top = 0, rem = 16, screen = false, restored = false, tools = true} = {}) {
   const time = clock()
   const timers = []
   const listeners = new Map()
@@ -302,9 +304,11 @@ function page({reduce = false, plan = true, onPlan = true, start = "-5 -10 10 20
   doc.activeElement = before
   const frames = Array.from({length: 12}, (_, i) => element({frame: i}))
   frames.forEach((f, i) => i < 11 && f.toggleAttribute("hidden", true))
+  const turns = Array.from({length: 2}, (_, j) => element({turn: j + 1}))
+  turns.forEach((f) => f.toggleAttribute("hidden", true))
   const model = element({
     dataset: {view: "-50 -50 100 100"},
-    querySelectorAll: (selector) => (assert.equal(selector, ".stage-frame"), frames),
+    querySelectorAll: (selector) => ({".stage-frame:not(.stage-turn)": frames, ".stage-turn": turns})[selector],
     getBoundingClientRect() { return rect(Number.parseFloat(this.style.left), Number.parseFloat(this.style.top), 300, 300) },
   })
   const panel = element({offsetLeft: 0, offsetTop: 354, offsetWidth: 390, offsetHeight: 490})
@@ -312,43 +316,42 @@ function page({reduce = false, plan = true, onPlan = true, start = "-5 -10 10 20
   const kept = new Map()
   const title = {focus: () => attrs.get("data-stage") === "landed" && focus.push("title")}
   // Two tags: the watts on the face, and a tag with no field in the panel.
-  const spots = ["watts", "nothing"].map((key) =>
-    element({dataset: {spot: key, at: key === "watts" ? "10 0" : "0 0"}, classList: classes(), offsetWidth: 80}))
+  const spots = ["watts", "nothing"].map((key) => element({
+    dataset: {spot: key, at: key === "watts" ? "10 0" : "0 0", ...(key === "watts" && {ats: "10 0;12 0;14 0"})},
+    classList: classes(), offsetWidth: 80,
+  }))
   const input = {focus: () => focus.push("field")}
   const field = {
     classList: classes(), scrolls: [],
     scrollIntoView(options) { this.scrolls.push(options) },
     querySelector: (selector) => (assert.equal(selector, "input:not([type=hidden]), select"), input),
   }
-  const key = {focus: () => focus.push("screen-key")}
-  const open = {focus: () => focus.push("open")}
-  const body = element({
-    querySelector: (selector) => (assert.equal(selector, "button:not([disabled]), select:not([disabled]), input:not([disabled])"), key),
-  })
-  body.attrs.set("inert", "")
   const hubScreen = screen === "tap"
-    ? element({
-      classList: classes(), offsetWidth: 300,
-      querySelector: (selector) => ({".stage-screen-body": body, "[data-zoom-in]": open})[selector],
-    })
+    ? element({classList: classes(), offsetWidth: 300})
     : screen && element({
       classList: classes(), offsetWidth: 300,
       querySelector: (selector) => (assert.equal(selector, "input:not([type=hidden])"), {focus: () => focus.push("address")}),
     })
   const closeLink = {getAttribute: (name) => (assert.equal(name, "href"), "/inside?room=r2")}
-  let clicked = null
+  const events = new Map()
   const js = {patches: [], states: []}
+  const toolbar = tools && element()
   const el = {
     ownerDocument: doc,
-    dataset: {item: "i7", start, region: "-20 -10 20 -10 -20 10", ...(screen === "tap" && {screen: "tap"})},
+    dataset: {
+      item: "i7", start, region: "-20 -10 20 -10 -20 10",
+      regions: "-20 -10 20 -10 -20 10;-18 -10 20 -8 -18 10;-16 -10 20 -6 -16 10",
+      ...(screen === "tap" && {screen: "tap"}),
+    },
     clientWidth: 390,
     clientHeight: 844,
-    addEventListener: (type, f) => { clicked = f },
+    addEventListener: (type, f) => events.set(type, f),
     getBoundingClientRect: () => rect(0, 0, 390, 844),
     querySelector(selector) {
       if (selector === ".stage-model") return model
       if (selector === ".stage-panel") return panel
       if (selector === ".stage-screen") return hubScreen || null
+      if (selector === ".stage-tools") return toolbar || null
       if (selector === ".stage-title") return title
       if (selector === "[data-close]") return closeLink
       throw new Error(selector)
@@ -387,19 +390,54 @@ function page({reduce = false, plan = true, onPlan = true, start = "-5 -10 10 20
       preventDefault() { this.prevented = true },
       stopPropagation() { this.stopped = true },
     }
-    clicked(event)
+    events.get("click")(event)
     return event
   }
+  // A pointer on the scrim (or on an element that is not the scrim).
+  const captured = []
+  const pointer = (type, id, x, y, scrim = true) => {
+    const event = {
+      type, pointerId: id, clientX: x, clientY: y,
+      target: {closest: (wanted) => (scrim && wanted === ".stage-scrim" ? {} : null), setPointerCapture: (n) => captured.push(n)},
+    }
+    events.get(type)(event)
+    return event
+  }
+  // The wheel on the scrim, at a point.
+  const wheel = (deltaY, x, y, scrim = true) => {
+    const event = {
+      deltaY, clientX: x, clientY: y, prevented: false,
+      target: {closest: (wanted) => (scrim && wanted === ".stage-scrim" ? {} : null)},
+      preventDefault() { this.prevented = true },
+    }
+    events.get("wheel")(event)
+    return event
+  }
+  // A tap on the scrim, at a point of the page.
+  const tap = (x, y) => {
+    const event = {
+      clientX: x, clientY: y,
+      target: {closest: (wanted) => (wanted === ".stage-scrim" || wanted === "[data-close]" ? closeLink : null)},
+      prevented: false, stopped: false,
+      preventDefault() { this.prevented = true },
+      stopPropagation() { this.stopped = true },
+    }
+    events.get("click")(event)
+    return event
+  }
+  // A key of the model.
+  const tool = (name) => click({dataset: {tool: name}}, "[data-tool]")
   // A patch of the LiveView, for example after a key of the panel.
   const patch = () => {
     attrs.clear()
     kept.forEach((value, name) => attrs.set(name, value))
   }
   const visible = () => frames.findIndex((f) => !f.hasAttribute("hidden"))
+  const turned = () => turns.findIndex((f) => !f.hasAttribute("hidden")) + 1
   const scale = () => Number(model.style.transform.match(/scale\((.*)\)/)[1])
   return {
-    hook, time, timers, head, focus, frames, model, panel, js, attrs, patch, listeners, resize, press, click, closeLink,
-    visible, scale, el, spots, field, screen: hubScreen, body,
+    hook, time, timers, head, focus, frames, turns, model, panel, js, attrs, patch, listeners, resize, press, click, closeLink,
+    visible, turned, scale, el, spots, field, screen: hubScreen, events, pointer, wheel, tap, tool, captured, toolbar,
   }
 }
 
@@ -463,7 +501,7 @@ test("a new look of the item: the new model shows at the pose of the old one", (
   // of the pose shows, and the model keeps its place.
   const frames = Array.from({length: 12}, (_, i) => element({frame: i}))
   const width = p.model.style.width
-  p.model.querySelectorAll = (selector) => (assert.equal(selector, ".stage-frame"), frames)
+  p.model.querySelectorAll = (selector) => ({".stage-frame:not(.stage-turn)": frames, ".stage-turn": []})[selector]
   p.hook.updated()
   assert.deepEqual(frames.map((f) => f.hasAttribute("hidden")), [...Array(11).fill(true), false])
   assert.equal(p.model.style.transform, transformOf(FRONT))
@@ -677,132 +715,220 @@ test("the zoom to the touch screen of a station: its pose, its box, and the scre
   close(large.matrix[0] * large.width, 80)
 })
 
-test("a station: a tap on its touch screen brings it near, and Escape or a tap next to it shows the whole station", () => {
-  const p = page({screen: "tap"})
-  const scaleOf = () => Number(p.screen.style.transform.match(/^matrix\(([^,]+),/)[1])
-  // The whole model shows, with the screen small on its glass.
-  close(Number.parseFloat(p.model.style.width), 295.16)
-  assert.equal(p.screen.style.width, `${SCREEN_W}px`)
-  assert.ok(scaleOf() < 1)
-  p.time.tick(0)
-  p.time.tick(OUT)
-  assert.equal(p.body.attrs.has("inert"), true)
-
-  // A tap on the screen: the model comes near. A resize in the zoom does
-  // not stop it.
-  p.click({}, "[data-zoom-in]")
-  assert.equal(p.attrs.get("data-zoom"), "true")
-  assert.equal(p.body.attrs.has("inert"), false)
-  p.time.tick(ZOOM / 2)
-  p.resize.get("resize")()
-  p.time.tick(ZOOM)
-  // Near, the glass is SCREEN_W px wide: the screen has no scale.
-  close(scaleOf(), 1)
-  close(p.scale(), (SCREEN_W / 40) / 2.9516, 1e-3)
-  assert.equal(p.focus.at(-1), "screen-key")
-  // A second tap does nothing. A resize keeps the model near.
-  p.click({}, "[data-zoom-in]")
-  p.resize.get("resize")()
-  close(scaleOf(), 1)
-  // A tap on a key of the screen keeps it near.
-  p.click({dataset: {show: "nothing"}}, "[data-show]")
-  assert.equal(p.attrs.get("data-zoom"), "true")
-
-  // Escape: the whole station again. The stage stays.
-  assert.equal(p.press("Escape"), true)
-  p.time.tick(ZOOM)
-  assert.equal(p.attrs.has("data-zoom"), false)
-  assert.equal(p.body.attrs.has("inert"), true)
-  assert.equal(p.scale(), 1)
-  close(scaleOf(), (40 * 2.9516) / SCREEN_W, 1e-3)
-  assert.equal(p.focus.at(-1), "open")
-  assert.notEqual(p.js.states.at(-1), "closing")
-  // The key "Whole station" when the station is whole: no change.
-  p.click({}, "[data-zoom-out]")
-  assert.equal(p.attrs.has("data-zoom"), false)
-
-  // Near again: a tap next to the screen shows the whole station, and does
-  // not close the stage.
-  p.click({}, "[data-zoom-in]")
-  p.time.tick(ZOOM)
-  const scrim = {
-    target: {closest: (wanted) => (wanted === ".stage-scrim" || wanted === "[data-close]" ? p.closeLink : null)},
-    prevented: false, stopped: false,
-    preventDefault() { this.prevented = true },
-    stopPropagation() { this.stopped = true },
-  }
-  p.hook.click(scrim)
-  assert.equal(scrim.prevented && scrim.stopped, true)
-  p.time.tick(ZOOM)
-  assert.equal(p.attrs.has("data-zoom"), false)
-  assert.deepEqual(p.js.patches, [])
-
-  // Near, the key "Whole station" does the same. Then a close flies back
-  // from where the model is, and a tap on the screen does nothing.
-  p.click({}, "[data-zoom-in]")
-  p.time.tick(ZOOM)
-  p.click({}, "[data-zoom-out]")
-  p.time.tick(ZOOM / 2)
-  p.click(p.closeLink)
-  p.click({}, "[data-zoom-in]")
-  p.time.tick(BACK)
-  assert.deepEqual(p.js.patches, ["/inside?room=r2"])
-  assert.equal(p.attrs.has("data-zoom"), false)
-})
-
-test("a station with less motion: the zoom is at once", () => {
-  const p = page({screen: "tap", reduce: true})
-  p.time.tick(0)
-  p.click({}, "[data-zoom-in]")
-  close(p.scale(), (SCREEN_W / 40) / 2.9516, 1e-3)
-  assert.equal(p.focus.at(-1), "screen-key")
-  p.click({}, "[data-zoom-out]")
-  assert.equal(p.scale(), 1)
-  assert.equal(p.focus.at(-1), "open")
-})
-
-test("a tap on the model does not close the stage, and on a station it brings the screen near", () => {
-  // A tap on the scrim, at a point of the page.
-  const tap = (p, x, y) => {
-    const event = {
-      clientX: x, clientY: y,
-      target: {closest: (wanted) => (wanted === ".stage-scrim" || wanted === "[data-close]" ? p.closeLink : null)},
-      prevented: false, stopped: false,
-      preventDefault() { this.prevented = true },
-      stopPropagation() { this.stopped = true },
-    }
-    p.hook.click(event)
-    return event
-  }
-  const p = page()
-  p.time.tick(0)
-  p.time.tick(OUT)
-  // The model is at 47, 25, and 300 px wide (the fake box).
-  const event = tap(p, 150, 150)
-  assert.equal(event.prevented && event.stopped, true)
-  p.time.tick(BACK)
-  assert.deepEqual(p.js.patches, [])
-  assert.notEqual(p.js.states.at(-1), "closing")
-  // Next to the model: the stage closes. Under, over or left of the model
-  // is next to it too, and so is a tap with no point (a key).
-  tap(p, 380, 800)
-  for (const [x, y] of [[150, 800], [150, 0], [0, 150], [undefined, undefined]]) assert.equal(tap(p, x, y).prevented, true)
-  p.time.tick(BACK)
-  assert.deepEqual(p.js.patches, ["/inside?room=r2"])
-
-  const s = page({screen: "tap"})
-  s.time.tick(0)
-  s.time.tick(OUT)
-  tap(s, 150, 150)
-  s.time.tick(ZOOM)
-  assert.equal(s.attrs.get("data-zoom"), "true")
-  assert.equal(s.focus.at(-1), "screen-key")
-})
-
 test("after a reconnect, the item of the stage is in front at once, with no flight", () => {
   const p = page({restored: true})
   p.time.tick(0)
   assert.equal(p.visible(), 11)
   assert.equal(p.model.style.transform, transformOf(FRONT))
   assert.deepEqual(p.js.states, ["placed", "landed"])
+})
+
+test("the math of a turn and of a zoom", () => {
+  assert.equal(clamp(5, 0, 3), 3)
+  assert.equal(clamp(-1, 0, 3), 0)
+  assert.equal(clamp(2, 0, 3), 2)
+  assert.deepEqual(regionsOf("1 2 3 4 5 6;7 8 9 10 11 12;1 2"), [[1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12]])
+  assert.deepEqual(regionsOf(undefined), [])
+  // A drag to the left turns the model to its side, and to the right back
+  // to its front.
+  assert.equal(turnFor(0, -TURN_PX, 6), 1)
+  assert.equal(turnFor(0, -10 * TURN_PX, 6), 6)
+  assert.equal(turnFor(3, 2 * TURN_PX, 6), 1)
+  assert.equal(turnFor(0, 100, 6), 0)
+  // The point of the page stays at its place on the model.
+  const box = {left: 10, top: 20}
+  const pose = zoomAround(box, FRONT, 2, [60, 70])
+  assert.deepEqual(pose, {x: -50, y: -50, s: 2})
+  close(box.left + pose.x + pose.s * 50, 60)
+  assert.equal(spread({x: 0, y: 0}, {x: 3, y: 4}), 5)
+  assert.deepEqual(middle({x: 0, y: 0}, {x: 3, y: 4}), [1.5, 2])
+})
+
+// The numbers of the CSS matrix of the screen.
+const matrixOf = (el) => el.style.transform.match(/matrix\((.*)\)/)[1].split(", ").map(Number)
+
+test("the screen of a station takes taps at once: small on the glass of the whole model", () => {
+  const p = page({screen: "tap"})
+  p.time.tick(0)
+  p.time.tick(OUT)
+  // The glass is 40 units wide, at 2.9516 px a unit. The screen keeps its
+  // page of SCREEN_W px, and the matrix makes it as large as the glass.
+  assert.equal(p.screen.style.width, `${SCREEN_W}px`)
+  close(matrixOf(p.screen)[0], 40 * 2.9516 / SCREEN_W, 1e-4)
+  assert.equal(p.model.style.transform, transformOf(FRONT))
+  // A tap on the model does not close the stage.
+  const event = p.tap(150, 150)
+  assert.equal(event.prevented && event.stopped, true)
+  assert.notEqual(p.js.states.at(-1), "closing")
+  // The keys of the model are under the model, at the middle of its area.
+  assert.equal(p.toolbar.style.left, `${16 + 358 / 2}px`)
+  assert.equal(p.toolbar.style.top, `${16 + 314}px`)
+})
+
+test("a drag turns the model to its side and back; its tags and its screen follow", () => {
+  const p = page({screen: "tap"})
+  // Before the model lands, a drag and the wheel do nothing.
+  p.pointer("pointerdown", 1, 200, 100)
+  p.pointer("pointermove", 1, 0, 100)
+  p.pointer("pointerup", 1, 0, 100)
+  assert.equal(p.wheel(-300, 150, 150).prevented, false)
+  p.time.tick(0)
+  p.time.tick(OUT)
+  assert.equal(p.turned(), 0)
+  const glass = matrixOf(p.screen)[4]
+
+  p.pointer("pointerdown", 1, 200, 100)
+  assert.deepEqual(p.captured, [1])
+  // A small move is not a drag yet.
+  p.pointer("pointermove", 1, 200 - SLOP + 1, 100)
+  assert.equal(p.turned(), 0)
+  // One turn: the frame of the turn shows, and not the last frame.
+  p.pointer("pointermove", 1, 200 - TURN_PX, 100)
+  assert.equal(p.turned(), 1)
+  assert.equal(p.visible(), -1)
+  // The tag of the watts is at 12, 0 on the first turn.
+  close(Number.parseFloat(p.spots[0].style.left), 47.42 + 62 * 2.9516, 1e-3)
+  // The screen goes with the face of the turn (2 units to the right).
+  close(matrixOf(p.screen)[4], glass + 2 * 2.9516, 1e-3)
+  // The model has two turns: no more.
+  p.pointer("pointermove", 1, 200 - 10 * TURN_PX, 100)
+  assert.equal(p.turned(), 2)
+  p.pointer("pointermove", 1, 200 - 10 * TURN_PX - 1, 100)
+  assert.equal(p.turned(), 2)
+  // Back to the front.
+  p.pointer("pointermove", 1, 200, 100)
+  assert.equal(p.turned(), 0)
+  assert.equal(p.visible(), 11)
+  p.pointer("pointermove", 1, 200 - 2 * TURN_PX, 100)
+  p.pointer("pointerup", 1, 0, 0)
+  assert.equal(p.turned(), 2)
+
+  // The end of the drag is not a tap: the stage stays.
+  let event = p.tap(380, 800)
+  assert.equal(event.prevented, true)
+  assert.notEqual(p.js.states.at(-1), "closing")
+  // A tap next to a model that turned shows its front again, and the stage
+  // stays.
+  event = p.tap(380, 800)
+  assert.equal(event.prevented, true)
+  p.time.tick(ZOOM)
+  assert.equal(p.turned(), 0)
+  assert.equal(p.model.style.transform, transformOf(FRONT))
+  assert.notEqual(p.js.states.at(-1), "closing")
+
+  // A pointer that is not on the scrim (a key of the screen) does nothing,
+  // and so do a move and an up of no pointer.
+  p.pointer("pointerdown", 2, 10, 10, false)
+  p.pointer("pointermove", 2, 300, 10, false)
+  p.pointer("pointerup", 2, 300, 10, false)
+  p.pointer("pointermove", 3, 0, 0)
+  assert.equal(p.turned(), 0)
+  // Now a tap next to the model (or with no point: a key) closes the
+  // stage, and a turn waits.
+  p.tap(undefined, undefined)
+  assert.equal(p.js.states.at(-1), "closing")
+  p.hook.turnTo(1)
+  p.pointer("pointerdown", 4, 100, 100)
+  assert.equal(p.turned(), 0)
+  p.time.tick(BACK)
+  assert.deepEqual(p.js.patches, ["/inside?room=r2"])
+})
+
+test("two fingers and the wheel bring the model near, up to a limit", () => {
+  const p = page()
+  p.time.tick(0)
+  p.time.tick(OUT)
+  // The face is 40 units wide: near, it is 300 px wide, at 7.5 px a unit.
+  const max = (7.5 / 2.9516) * 2
+  p.pointer("pointerdown", 1, 100, 100)
+  p.pointer("pointerdown", 2, 200, 100)
+  p.pointer("pointermove", 2, 300, 100)
+  close(p.scale(), 2)
+  // The middle of the two fingers moves 50 px: the model moves with it.
+  const near = zoomAround(p.hook.box, FRONT, 2, [150, 100])
+  close(p.hook.pose.x, near.x + 50)
+  close(p.hook.pose.y, near.y)
+  p.pointer("pointermove", 2, 100 + 100 * 10, 100)
+  close(p.scale(), max, 1e-6)
+  // One finger goes up: the other one turns the model.
+  p.pointer("pointerup", 2, 0, 0)
+  p.pointer("pointermove", 1, 100 - TURN_PX, 100)
+  assert.equal(p.turned(), 1)
+  p.pointer("pointercancel", 1, 0, 0)
+  // Two fingers at the same point: their spread starts at 1 px.
+  p.pointer("pointerdown", 5, 100, 100)
+  p.pointer("pointerdown", 6, 100, 100)
+  p.pointer("pointermove", 6, 100, 100.5)
+  close(p.scale(), max / 2, 1e-6)
+  p.pointer("pointerup", 5, 0, 0)
+  p.pointer("pointerup", 6, 0, 0)
+
+  // The wheel, at the pointer: down is near, up is far, to the whole model.
+  const event = p.wheel(-150, 150, 150)
+  assert.equal(event.prevented, true)
+  close(p.scale(), (max / 2) * Math.exp(0.5), 1e-6)
+  p.wheel(100000, 150, 150)
+  close(p.scale(), 1)
+  assert.equal(p.wheel(-300, 1, 1, false).prevented, false)
+  close(p.scale(), 1)
+
+  // Escape shows the front of the whole model again; a second Escape puts
+  // the item back.
+  assert.equal(p.press("Escape"), true)
+  p.time.tick(ZOOM)
+  assert.equal(p.model.style.transform, transformOf(FRONT))
+  assert.equal(p.turned(), 0)
+  assert.notEqual(p.js.states.at(-1), "closing")
+  p.press("Escape")
+  assert.equal(p.js.states.at(-1), "closing")
+})
+
+test("the keys of the model turn it and bring it near, also with less motion", () => {
+  for (const reduce of [false, true]) {
+    const p = page({reduce})
+    // Before the model lands, a key does nothing.
+    p.tool("in")
+    p.time.tick(0)
+    p.time.tick(OUT)
+    p.tool("in")
+    p.time.tick(ZOOM)
+    close(p.scale(), ZOOM_STEP)
+    // The middle of the area stays at its place.
+    const [cx, cy] = [16 + 358 / 2, 16 + 314 / 2]
+    const box = p.hook.box
+    close(box.left + p.hook.pose.x + ZOOM_STEP * (cx - box.left), cx, 1e-6)
+    close(box.top + p.hook.pose.y + ZOOM_STEP * (cy - box.top), cy, 1e-6)
+    p.tool("out")
+    p.tool("out")
+    p.time.tick(ZOOM)
+    close(p.scale(), 1)
+    p.tool("right")
+    p.tool("right")
+    p.tool("right")
+    assert.equal(p.turned(), 2)
+    p.tool("left")
+    assert.equal(p.turned(), 1)
+    p.tool("other")
+    p.tool("reset")
+    p.time.tick(ZOOM)
+    assert.equal(p.turned(), 0)
+    assert.equal(p.model.style.transform, transformOf(FRONT))
+  }
+})
+
+test("a model with no keys, no faces of its turns, and a tag with no point on a turn", () => {
+  const p = page({tools: false, screen: "tap"})
+  delete p.el.dataset.regions
+  delete p.spots[0].dataset.ats
+  p.hook.mounted()
+  p.time.tick(0)
+  p.time.tick(OUT)
+  p.hook.turnTo(1)
+  assert.equal(p.turned(), 1)
+  // The tag keeps its point of the front.
+  close(Number.parseFloat(p.spots[0].style.left), 47.42 + 60 * 2.9516, 1e-3)
+  // A new look of the item with fewer turns keeps a turn that it has.
+  p.model.querySelectorAll = (selector) => ({".stage-frame:not(.stage-turn)": [element()], ".stage-turn": []})[selector]
+  p.hook.updated()
+  assert.equal(p.hook.turn, 0)
 })

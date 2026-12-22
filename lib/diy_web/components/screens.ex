@@ -28,16 +28,16 @@ defmodule DIYWeb.Screens do
 
   @doc """
   The screen of an item that works, or `nil`: what it shows (`kind`), and
-  if a tap brings it near (`zoom`), with what the zoom shows whole again
-  (`name`). `station` is the station of Home
+  if it is small on the whole model and takes taps at once (`zoom`).
+  `station` is the station of Home
   Assistant of the item, and `unit` its station of the cloud of a maker.
   """
   def of(%{type: "home_assistant"}, _links), do: %{kind: :home_assistant, zoom: false}
-  def of(%{type: "home_hub"}, _links), do: %{kind: :home_hub, zoom: true, name: "hub"}
+  def of(%{type: "home_hub"}, _links), do: %{kind: :home_hub, zoom: true}
 
   def of(%{type: "power_station"} = item, %{station: nil, unit: unit})
       when unit in [nil, false] or (unit.maker == "hub" and unit.found) do
-    if Shapes.look(item) == "power_station", do: %{kind: :station, zoom: true, name: "station"}
+    if Shapes.look(item) == "power_station", do: %{kind: :station, zoom: true}
   end
 
   def of(_item, _links), do: nil

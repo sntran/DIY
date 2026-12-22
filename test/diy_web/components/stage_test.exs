@@ -37,6 +37,49 @@ defmodule DIYWeb.StageTest do
             List.last(Stage.cameras("home_assistant")).pitch} == {88.0, 58.0}
   end
 
+  test "the cameras of the turns go from the front to the right side, with the same pitch" do
+    for type <- ["fridge", "home_hub", "home_assistant"] do
+      last = List.last(Stage.cameras(type))
+      turns = Stage.turn_cameras(type)
+      assert length(turns) == Stage.turn_count() - 1
+
+      for {camera, j} <- Enum.with_index(turns, 1) do
+        assert_in_delta camera.yaw, last.yaw - 12 * j, 1.0e-9
+        assert camera.pitch == last.pitch
+        assert camera.yaw > 0
+      end
+    end
+  end
+
+  test "the frames of the turns: in the view, each with its face and the points of its tags" do
+    for type <- @types do
+      %{view: {vx, vy, vw, vh}, turns: turns, regions: regions, region: region, spots: spots} =
+        Stage.frames(type)
+
+      assert length(turns) == Stage.turn_count() - 1, type
+      assert Enum.all?(turns, &(&1 != [])), type
+      assert length(regions) == Stage.turn_count(), type
+      assert hd(regions) == region
+
+      for frame <- turns, {x, y} <- points(frame) do
+        assert x >= vx and x <= vx + vw and y >= vy and y <= vy + vh, type
+      end
+
+      for {ax, ay, bx, by, cx, cy} <- regions, {x, y} <- [{ax, ay}, {bx, by}, {cx, cy}] do
+        assert x >= vx - 1 and x <= vx + vw + 1 and y >= vy - 1 and y <= vy + vh + 1, type
+      end
+
+      for spot <- spots do
+        assert length(spot.ats) == Stage.turn_count()
+        assert hd(spot.ats) == spot.at
+      end
+    end
+
+    # A turn shows more of the right side: the face goes to the right.
+    %{regions: [{front_x, _, _, _, _, _}, {turned_x, _, _, _, _, _} | _]} = Stage.frames("tv")
+    assert turned_x != front_x
+  end
+
   test "the cameras of an item of a van start from the camera of the van" do
     van = Camera.van()
     cameras = Stage.cameras("van_fridge", :van)
