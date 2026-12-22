@@ -1,13 +1,19 @@
 defmodule DIYWeb.Settings do
   @moduledoc """
   The settings of a build: the place, the utility area, the price of one
-  kWh and the numbers of the house. The page also has the link to Home
-  Assistant, and the file of the build (to keep it or to move it).
+  kWh and the numbers of the house. The page also has the links to the
+  clouds of the makers, and the file of the build (to keep it or to move
+  it).
+
+  The hubs (a Home Assistant hub, a DIY home hub) are not here: each one is
+  an item in a room, and its panel on the stage sets it up
+  (`DIYWeb.Inside`). This page only lists them, with a link to each.
   """
   use DIYWeb, :html
 
   alias DIY.{Build, House, Zip}
-  alias DIYWeb.{Format, HomeAssistant, MakerLink}
+  alias DIY.Catalog
+  alias DIYWeb.{Format, MakerLink}
 
   attr :locale, :string, default: "en", doc: "the language of the page"
   attr :build, :map, required: true
@@ -19,11 +25,15 @@ defmodule DIYWeb.Settings do
   attr :zip_error, :string, default: nil, doc: "the error of the last ZIP code"
   attr :zip_text, :string, default: nil, doc: "the text that the person typed, after an error"
 
-  # The first Home Assistant hub of the house, and its room.
-  defp hub(build) do
-    with %{} = item <- Enum.find(build.items, &(&1.type == "home_assistant")),
-         {:ok, room} <- Build.room(build, item.room),
-         do: %{item: item, room: room}
+  # The kinds of the hubs.
+  @hubs ~w(home_assistant home_hub)
+
+  # The hubs of the build, each with its room, in the order of the items.
+  defp hubs(build) do
+    for %{type: type} = item <- build.items,
+        type in @hubs,
+        {:ok, room} <- [Build.room(build, item.room)],
+        do: %{item: item, room: room}
   end
 
   def settings(assigns) do
@@ -202,8 +212,32 @@ defmodule DIYWeb.Settings do
         </p>
       </div>
 
-      <HomeAssistant.card ha={@ha} hub={hub(@build)} />
-      <MakerLink.card :for={maker <- Map.keys(@makers)} makers={@makers} maker={maker} />
+      <div id="settings-hubs" lang="en" class="space-y-2">
+        <h2 class="text-lg font-bold">Hubs</h2>
+        <p class="text-sm">
+          Your hubs are devices in your rooms. Open a hub to set it up and to connect it.
+        </p>
+        <ul :if={hubs(@build) != []} class="list-disc pl-5 text-sm">
+          <li :for={hub <- hubs(@build)}>
+            <.link
+              id={"settings-hub-#{hub.item.id}"}
+              patch={~p"/inside?#{[room: hub.room.id, item: hub.item.id]}"}
+              class="link"
+            >
+              {Catalog.name(hub.item)}
+            </.link>
+            in {hub.room.name}{hub_state(hub.item.type, @ha, @makers)}
+          </li>
+        </ul>
+        <p :if={hubs(@build) == []} id="settings-no-hub" class="text-sm">
+          To add one, open a room, tap Item, and pick Home hub or Home Assistant hub.
+        </p>
+      </div>
+      <MakerLink.card
+        :for={maker <- Map.keys(@makers) -- ["hub"]}
+        makers={@makers}
+        maker={maker}
+      />
 
       <div class="space-y-2">
         <h2 class="text-lg font-bold">{gettext("The file of your build")}</h2>
@@ -243,4 +277,9 @@ defmodule DIYWeb.Settings do
     </section>
     """
   end
+
+  # The state of the link of a hub, in a few words.
+  defp hub_state("home_assistant", %{state: "connected"}, _makers), do: ": connected."
+  defp hub_state("home_hub", _ha, %{"hub" => %{state: "connected"}}), do: ": connected."
+  defp hub_state(_type, _ha, _makers), do: "."
 end

@@ -212,7 +212,7 @@ func (s *session) station(d CloudDevice, key string) (DeviceConfig, string) {
 // pairLink is the link that pairs the app with the hub. The code is
 // after "#": a browser does not send it to the app.
 func pairLink(cfg *Config) string {
-	return cfg.site() + "/settings#hub=" + cfg.Code
+	return cfg.site() + "/inside#hub=" + cfg.Code
 }
 
 func runPair(args []string) error {

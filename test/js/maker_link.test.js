@@ -1278,9 +1278,12 @@ test("the hook: the pairing code of a hub in the address", async () => {
   const page = parts({fetch: () => new Promise(() => {})})
   const code = `dh1_${"A".repeat(43)}`
   const deps = () => ({...page.deps, close: () => {}, notify: () => {}, listen: () => () => {}, pairing: () => code})
-  const self = {...makerLinkHook(deps), pushEvent: (event, payload, reply) => reply(), handleEvent: () => {}}
+  const pushed = []
+  const self = {...makerLinkHook(deps), pushEvent: (event, payload, reply) => { pushed.push(event); reply() }, handleEvent: () => {}}
   self.mounted()
   await until(() => page.tokens.get("hub") === code)
+  // The LiveView opens the home hub of the house.
+  assert.ok(pushed.includes("maker:paired"))
   self.destroyed()
 })
 

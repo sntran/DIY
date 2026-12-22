@@ -1146,8 +1146,8 @@ async function build(context, name) {
 
   await page.waitForSelector("#device-status:has-text('Saved on this device')")
 
-  // Settings has the card too, with a link to the hub.
-  await page.waitForSelector("#ha-hub:has-text('Your hub is in Living room')")
+  // Settings lists the hub, with a link to it.
+  await page.waitForSelector("#settings-hubs li:has-text('in Living room')")
   return page
 }
 

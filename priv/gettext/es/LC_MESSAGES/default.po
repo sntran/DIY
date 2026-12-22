@@ -46,12 +46,12 @@ msgstr "Una casa que planeo"
 msgid "A house like mine"
 msgstr "Una casa como la mía"
 
-#: lib/diy_web/components/settings.ex:116
+#: lib/diy_web/components/settings.ex:126
 #, elixir-autogen, elixir-format
 msgid "A plan with a different price at night (for example, free nights): the price and the hours of the night."
 msgstr "Un plan con otro precio de noche (por ejemplo, noches gratis): el precio y las horas de la noche."
 
-#: lib/diy_web/components/settings.ex:122
+#: lib/diy_web/components/settings.ex:132
 #, elixir-autogen, elixir-format
 msgid "At night (cents)"
 msgstr "De noche (centavos)"
@@ -76,7 +76,7 @@ msgstr "Factura"
 msgid "Build a model of your house. See your power bill at once, and then see what each change does."
 msgstr "Haga un modelo de su casa. Vea su factura de luz al momento, y luego vea lo que hace cada cambio."
 
-#: lib/diy_web/components/settings.ex:54
+#: lib/diy_web/components/settings.ex:64
 #, elixir-autogen, elixir-format
 msgid "Change"
 msgstr "Cambiar"
@@ -96,13 +96,13 @@ msgstr "Calefacción eléctrica"
 msgid "Find your next small step"
 msgstr "Encuentre su próximo pequeño paso"
 
-#: lib/diy_web/components/settings.ex:179
+#: lib/diy_web/components/settings.ex:189
 #: lib/diy_web/components/start.ex:272
 #, elixir-autogen, elixir-format
 msgid "Floors"
 msgstr "Pisos"
 
-#: lib/diy_web/components/settings.ex:132
+#: lib/diy_web/components/settings.ex:142
 #, elixir-autogen, elixir-format
 msgid "From (hour)"
 msgstr "Desde (hora)"
@@ -118,7 +118,7 @@ msgstr "Gas"
 msgid "Give the size of the lot, if you know it. Then start from a house like the one that you plan, or from nothing."
 msgstr "Indique el tamaño del terreno, si lo sabe. Luego empiece con una casa como la que planea, o desde cero."
 
-#: lib/diy_web/components/settings.ex:187
+#: lib/diy_web/components/settings.ex:197
 #: lib/diy_web/components/start.ex:294
 #, elixir-autogen, elixir-format
 msgid "Heat"
@@ -134,7 +134,7 @@ msgstr "Bomba de calor"
 msgid "House"
 msgstr "Casa"
 
-#: lib/diy_web/components/settings.ex:78
+#: lib/diy_web/components/settings.ex:88
 #, elixir-autogen, elixir-format
 msgid "I choose my retail plan"
 msgstr "Yo elijo mi plan de electricidad"
@@ -149,7 +149,7 @@ msgstr "Vivo en la casa ahora."
 msgid "I look at a lot or a new build."
 msgstr "Miro un terreno o una casa nueva."
 
-#: lib/diy_web/components/settings.ex:221
+#: lib/diy_web/components/settings.ex:255
 #, elixir-autogen, elixir-format
 msgid "Keep a file of the build"
 msgstr "Guardar un archivo del modelo"
@@ -165,12 +165,12 @@ msgstr "Idioma"
 msgid "Large"
 msgstr "Grande"
 
-#: lib/diy_web/components/settings.ex:110
+#: lib/diy_web/components/settings.ex:120
 #, elixir-autogen, elixir-format
 msgid "Leave it empty to use the typical price. Then the app also forgets the kWh of your bill."
 msgstr "Déjelo vacío para usar el precio típico. Así la app también olvida los kWh de su factura."
 
-#: lib/diy_web/components/settings.ex:152
+#: lib/diy_web/components/settings.ex:162
 #, elixir-autogen, elixir-format
 msgid "Leave the price empty for one price at all hours."
 msgstr "Deje el precio vacío para tener un solo precio a todas horas."
@@ -185,7 +185,7 @@ msgstr "Mediana"
 msgid "My house"
 msgstr "Mi casa"
 
-#: lib/diy_web/components/settings.ex:75
+#: lib/diy_web/components/settings.ex:85
 #, elixir-autogen, elixir-format
 msgid "My utility is a city utility or a co-op"
 msgstr "Mi compañía de luz es municipal o una cooperativa"
@@ -195,7 +195,7 @@ msgstr "Mi compañía de luz es municipal o una cooperativa"
 msgid "Next"
 msgstr "Siguiente"
 
-#: lib/diy_web/components/settings.ex:71
+#: lib/diy_web/components/settings.ex:81
 #, elixir-autogen, elixir-format
 msgid "No retail choice: a city utility or a co-op sells the power."
 msgstr "Sin elección de proveedor: una compañía de luz municipal o una cooperativa vende la electricidad."
@@ -205,7 +205,7 @@ msgstr "Sin elección de proveedor: una compañía de luz municipal o una cooper
 msgid "Not saved yet"
 msgstr "Aún no se guardó"
 
-#: lib/diy_web/components/settings.ex:87
+#: lib/diy_web/components/settings.ex:97
 #, elixir-autogen, elixir-format
 msgid "Now: %{price} for each kWh, %{source}."
 msgstr "Ahora: %{price} por kWh, %{source}."
@@ -215,7 +215,7 @@ msgstr "Ahora: %{price} por kWh, %{source}."
 msgid "One acre is 43,560 square feet."
 msgstr "Un acre tiene 43,560 pies cuadrados."
 
-#: lib/diy_web/components/settings.ex:225
+#: lib/diy_web/components/settings.ex:259
 #, elixir-autogen, elixir-format
 msgid "Open a file of a build"
 msgstr "Abrir un archivo de un modelo"
@@ -230,17 +230,17 @@ msgstr "Planes"
 msgid "Power"
 msgstr "Energía"
 
-#: lib/diy_web/components/settings.ex:237
+#: lib/diy_web/components/settings.ex:271
 #, elixir-autogen, elixir-format
 msgid "Remove this build from this device and start again?"
 msgstr "¿Borrar este modelo de este dispositivo y empezar de nuevo?"
 
-#: lib/diy_web/components/settings.ex:68
+#: lib/diy_web/components/settings.ex:78
 #, elixir-autogen, elixir-format
 msgid "Retail choice."
 msgstr "Elección de proveedor."
 
-#: lib/diy_web/components/settings.ex:65
+#: lib/diy_web/components/settings.ex:75
 #, elixir-autogen, elixir-format
 msgid "Retail choice: %{utility} delivers the power."
 msgstr "Elección de proveedor: %{utility} distribuye la electricidad."
@@ -250,13 +250,13 @@ msgstr "Elección de proveedor: %{utility} distribuye la electricidad."
 msgid "Rooms"
 msgstr "Cuartos"
 
-#: lib/diy_web/components/settings.ex:107
-#: lib/diy_web/components/settings.ex:149
+#: lib/diy_web/components/settings.ex:117
+#: lib/diy_web/components/settings.ex:159
 #, elixir-autogen, elixir-format
 msgid "Save"
 msgstr "Guardar"
 
-#: lib/diy_web/components/settings.ex:198
+#: lib/diy_web/components/settings.ex:208
 #, elixir-autogen, elixir-format
 msgid "Save the house"
 msgstr "Guardar la casa"
@@ -272,12 +272,12 @@ msgid "See my house"
 msgstr "Ver mi casa"
 
 #: lib/diy_web/components/layouts.ex:104
-#: lib/diy_web/components/settings.ex:35
+#: lib/diy_web/components/settings.ex:45
 #, elixir-autogen, elixir-format
 msgid "Settings"
 msgstr "Ajustes"
 
-#: lib/diy_web/components/settings.ex:161
+#: lib/diy_web/components/settings.ex:171
 #, elixir-autogen, elixir-format
 msgid "Size (sq ft)"
 msgstr "Tamaño (pies²)"
@@ -287,8 +287,8 @@ msgstr "Tamaño (pies²)"
 msgid "Small"
 msgstr "Pequeña"
 
-#: lib/diy_web/components/settings.ex:232
-#: lib/diy_web/components/settings.ex:240
+#: lib/diy_web/components/settings.ex:266
+#: lib/diy_web/components/settings.ex:274
 #, elixir-autogen, elixir-format
 msgid "Start again"
 msgstr "Empezar de nuevo"
@@ -318,17 +318,17 @@ msgstr "Paso 2 de 2"
 msgid "The ZIP code gives the weather history of the place and the price of power. It stays on this device."
 msgstr "El código postal da el historial del clima del lugar y el precio de la electricidad. Se queda en este dispositivo."
 
-#: lib/diy_web/components/settings.ex:209
+#: lib/diy_web/components/settings.ex:243
 #, elixir-autogen, elixir-format
 msgid "The file of your build"
 msgstr "El archivo de su modelo"
 
-#: lib/diy_web/components/settings.ex:201
+#: lib/diy_web/components/settings.ex:211
 #, elixir-autogen, elixir-format
 msgid "The heat here is for the preset only. The items of the rooms give the estimate."
 msgstr "La calefacción aquí es solo para la casa de ejemplo. Los aparatos de los cuartos dan el cálculo."
 
-#: lib/diy_web/components/settings.ex:158
+#: lib/diy_web/components/settings.ex:168
 #, elixir-autogen, elixir-format
 msgid "The house"
 msgstr "La casa"
@@ -343,12 +343,12 @@ msgstr "El terreno y la casa"
 msgid "The parts of your build"
 msgstr "Las partes de su modelo"
 
-#: lib/diy_web/components/settings.ex:40
+#: lib/diy_web/components/settings.ex:50
 #, elixir-autogen, elixir-format
 msgid "The place"
 msgstr "El lugar"
 
-#: lib/diy_web/components/settings.ex:85
+#: lib/diy_web/components/settings.ex:95
 #, elixir-autogen, elixir-format
 msgid "The price of power"
 msgstr "El precio de la electricidad"
@@ -368,7 +368,7 @@ msgstr "El tamaño del terreno (pies cuadrados)"
 msgid "The year that the house was built"
 msgstr "El año en que se construyó la casa"
 
-#: lib/diy_web/components/settings.ex:141
+#: lib/diy_web/components/settings.ex:151
 #, elixir-autogen, elixir-format
 msgid "To (hour)"
 msgstr "Hasta (hora)"
@@ -383,12 +383,12 @@ msgstr "Muy grande"
 msgid "Where is the house?"
 msgstr "¿Dónde está la casa?"
 
-#: lib/diy_web/components/settings.ex:170
+#: lib/diy_web/components/settings.ex:180
 #, elixir-autogen, elixir-format
 msgid "Year built"
 msgstr "Año de construcción"
 
-#: lib/diy_web/components/settings.ex:211
+#: lib/diy_web/components/settings.ex:245
 #, elixir-autogen, elixir-format
 msgid "Your build stays on this device. Keep a file of it, or open it on a different device."
 msgstr "Su modelo se queda en este dispositivo. Guarde un archivo de él, o ábralo en otro dispositivo."
@@ -398,18 +398,18 @@ msgstr "Su modelo se queda en este dispositivo. Guarde un archivo de él, o ábr
 msgid "Your build stays on this device. The server keeps no copy."
 msgstr "Su modelo se queda en este dispositivo. El servidor no guarda ninguna copia."
 
-#: lib/diy_web/components/settings.ex:95
+#: lib/diy_web/components/settings.ex:105
 #, elixir-autogen, elixir-format
 msgid "Your price, in cents for one kWh (the total of the bill ÷ the kWh of the bill)"
 msgstr "Su precio, en centavos por kWh (el total de la factura ÷ los kWh de la factura)"
 
-#: lib/diy_web/components/settings.ex:43
+#: lib/diy_web/components/settings.ex:53
 #: lib/diy_web/components/start.ex:105
 #, elixir-autogen, elixir-format
 msgid "ZIP code"
 msgstr "Código postal"
 
-#: lib/diy_web/components/settings.ex:127
+#: lib/diy_web/components/settings.ex:137
 #, elixir-autogen, elixir-format
 msgid "none"
 msgstr "ninguno"

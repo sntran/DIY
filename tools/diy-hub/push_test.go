@@ -144,7 +144,7 @@ func TestPair(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg, _ := loadConfig(path)
-	if cfg.Code == "" || !strings.Contains(out.String(), "https://diy.mkfifo.com/settings#hub="+cfg.Code) {
+	if cfg.Code == "" || !strings.Contains(out.String(), "https://diy.mkfifo.com/inside#hub="+cfg.Code) {
 		t.Fatalf("%s", out.String())
 	}
 	first := cfg.Code
@@ -164,7 +164,7 @@ func TestPair(t *testing.T) {
 	if err := pair(path, false, "https://feat-x-diy.example.dev/", &out); err != nil {
 		t.Fatal(err)
 	}
-	if cfg, _ = loadConfig(path); cfg.Site != "https://feat-x-diy.example.dev" || !strings.Contains(out.String(), "https://feat-x-diy.example.dev/settings#hub=") {
+	if cfg, _ = loadConfig(path); cfg.Site != "https://feat-x-diy.example.dev" || !strings.Contains(out.String(), "https://feat-x-diy.example.dev/inside#hub=") {
 		t.Fatalf("site %q: %s", cfg.Site, out.String())
 	}
 	// With no config, pair makes one with a code and no station.

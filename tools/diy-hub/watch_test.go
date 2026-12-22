@@ -434,6 +434,13 @@ func TestWatchCommands(t *testing.T) {
 	}
 
 	// The page of the hub lists the files and gives one.
+	// The watcher writes its files after its first look: they can be late.
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(filepath.Join(dataDir, "events-5037cd3a3b91.jsonl")); err == nil {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 	os.WriteFile(filepath.Join(dataDir, "capture-x-000001.pcap"), []byte("pcap"), 0o600)
 	os.WriteFile(filepath.Join(dataDir, "other.txt"), []byte("no"), 0o600)
 	resp, err := http.Get(srv.URL + "/watch")

@@ -28,14 +28,19 @@ defmodule DIYWeb.HomeAssistantTest do
     view
   end
 
-  defp settings(conn), do: page(conn, ~p"/settings")
-
   # The build with a Home Assistant hub in the living room.
   defp hub do
     build = build()
     room = Enum.find(build.rooms, &(&1.name == "Living room"))
     {:ok, build, id} = Build.add_item(build, room.id, "home_assistant")
     {build, id}
+  end
+
+  # The panel of the hub: the card of the link, and the screen of the hub
+  # with the address.
+  defp panel(conn) do
+    {build, id} = hub()
+    page(conn, ~p"/inside?#{[item: id]}", build)
   end
 
   defp status(view, payload), do: render_hook(view, "ha:status", payload)
@@ -93,11 +98,12 @@ defmodule DIYWeb.HomeAssistantTest do
     assert has_element?(view, "#home-assistant[phx-hook=HomeAssistant]")
   end
 
-  test "Settings: the address, the sign-in, the state and the disconnect", %{conn: conn} do
-    view = settings(conn)
+  test "the hub: the address, the sign-in, the state and the disconnect", %{conn: conn} do
+    view = panel(conn)
 
-    # Before the hook tells, the page shows the form and no state.
-    assert has_element?(view, "#home-assistant-card #ha-form")
+    # Before the hook tells, the screen of the hub shows the form and the
+    # card no state.
+    assert has_element?(view, "#item-stage #ha-form")
     refute has_element?(view, "#ha-status", "Not")
 
     # The key Connect gives the address to the hook in the tap, not to the
@@ -175,8 +181,8 @@ defmodule DIYWeb.HomeAssistantTest do
     assert has_element?(view, "#ha-error", "blocks an http address")
   end
 
-  test "Settings: a status that the page cannot read changes nothing", %{conn: conn} do
-    view = settings(conn)
+  test "the hub: a status that the page cannot read changes nothing", %{conn: conn} do
+    view = panel(conn)
     status(view, %{"state" => "connected", "url" => "https://ha.example.com", "name" => "Home"})
 
     # "done" is a state of the sign-in page only.
@@ -269,7 +275,7 @@ defmodule DIYWeb.HomeAssistantTest do
     refute has_element?(view, "#ha-alert")
     status(view, %{"state" => "none", "error" => "denied"})
     assert has_element?(view, "#ha-alert", "Home Assistant: Home Assistant did not give access.")
-    assert has_element?(view, "#ha-alert a[href='/settings']")
+    assert has_element?(view, "#ha-alert a[href='/inside?item=#{id}']", "Open the hub")
 
     # The sheet of the hub has the card, with the error: no alert over it.
     view |> render_patch(~p"/inside?#{[item: id]}")
@@ -294,6 +300,12 @@ defmodule DIYWeb.HomeAssistantTest do
       status(view, %{"state" => "none", "error" => error})
       refute has_element?(view, "#ha-alert"), error
     end
+
+    # With no hub in the house, the alert says how to connect again.
+    view = page(conn, ~p"/inside")
+    status(view, %{"state" => "none", "error" => "denied"})
+    assert has_element?(view, "#ha-alert", "Add a Home Assistant hub to a room")
+    refute has_element?(view, "#ha-alert a")
   end
 
   test "the pill of a planned hub is pale, as the hub", %{conn: conn} do
@@ -311,15 +323,20 @@ defmodule DIYWeb.HomeAssistantTest do
              DIYWeb.SceneFacts.item(DIYWeb.SceneFacts.facts(view), id)
   end
 
-  test "Settings: a link to the hub, or a hint to add one", %{conn: conn} do
-    view = settings(conn)
-    assert has_element?(view, "#ha-hub", "add a Home Assistant hub to a room")
+  test "Settings: no card, a link to the hub, or a hint to add one", %{conn: conn} do
+    view = page(conn, ~p"/settings")
+    refute has_element?(view, "#home-assistant-card")
+    assert has_element?(view, "#settings-no-hub", "Home Assistant hub")
 
     {build, id} = hub()
     view = page(conn, ~p"/settings", build)
-    assert has_element?(view, "#ha-hub", "Your hub is in Living room")
-    view |> element("#ha-hub a") |> render_click()
-    assert_patch(view, ~p"/inside?#{[item: id]}")
+    assert has_element?(view, "#settings-hub-#{id}", "Home Assistant hub")
+    assert has_element?(view, "#settings-hubs li", "in Living room.")
+    status(view, %{"state" => "connected", "url" => "https://ha.example.com", "name" => "Home"})
+    assert has_element?(view, "#settings-hubs li", "in Living room: connected.")
+    view |> element("#settings-hub-#{id}") |> render_click()
+    {:ok, item} = Build.item(build, id)
+    assert_patch(view, ~p"/inside?#{[room: item.room, item: id]}")
     assert has_element?(view, "#item-stage #home-assistant-card")
   end
 
@@ -363,11 +380,11 @@ defmodule DIYWeb.HomeAssistantTest do
   end
 
   test "the card links to the match when Home Assistant is connected", %{conn: conn} do
-    view = settings(conn)
+    view = panel(conn)
     refute has_element?(view, "#ha-match")
     connected(view)
     assert has_element?(view, "#ha-match[href='/inside?sheet=ha_rooms']")
-    # Settings has no sheet of the match: it does not read the areas.
+    # The panel has no sheet of the match: it does not read the areas.
     refute_push_event(view, "ha:rooms_fetch", %{})
   end
 
@@ -698,7 +715,7 @@ defmodule DIYWeb.HomeAssistantTest do
   end
 
   test "the other events of the page still work", %{conn: conn} do
-    view = settings(conn)
+    view = page(conn, ~p"/settings")
     view |> form("#settings-zip", %{"zip" => "77002"}) |> render_submit()
     assert render(view) =~ "77002"
   end

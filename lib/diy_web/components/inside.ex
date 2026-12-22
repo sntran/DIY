@@ -16,7 +16,7 @@ defmodule DIYWeb.Inside do
   use DIYWeb, :html
 
   alias DIY.{Build, Catalog, Estimate, Layout, Power, Prices, Solar}
-  alias DIYWeb.{Camera, Format, HomeAssistant, Icon, MakerLink, SceneView, Stage, Wires}
+  alias DIYWeb.{Camera, Format, HomeAssistant, Icon, MakerLink, SceneView, Screens, Stage, Wires}
 
   @place_names %{indoor: "Inside", outdoor: "Outside", roof: "On the roof"}
 
@@ -121,6 +121,16 @@ defmodule DIYWeb.Inside do
         levels: Build.levels(assigns.build.house.floors),
         ha_alert:
           assigns.ha.error in ~w(state denied token unreachable signed_out) and not hub_open,
+        ha_hub: Enum.find(assigns.build.items, &(&1.type == "home_assistant")),
+        home_hub: Enum.find(assigns.build.items, &(&1.type == "home_hub")),
+        # The link of the page of a hub paired this page: a note tells where
+        # the hub is, or how to add it. The panel of the hub has its card.
+        paired:
+          get_in(assigns.makers, ["hub", :paired]) == true and
+            not match?(
+              {:ok, %{type: "home_hub"}},
+              assigns.item && Build.item(assigns.build, assigns.item)
+            ),
         devices_error:
           if(assigns.ha.state == "connected" and match?(%{error: _}, assigns.ha_devices),
             do: assigns.ha_devices.error
@@ -138,7 +148,34 @@ defmodule DIYWeb.Inside do
     <section id="inside" class="space-y-2" data-ha={@ha.state}>
       <div :if={@ha_alert} id="ha-alert" role="alert" class="alert alert-warning text-sm">
         <span>Home Assistant: {HomeAssistant.message(@ha.error)}</span>
-        <.link patch={~p"/settings"} class="link">Open Settings</.link>
+        <.link :if={@ha_hub} patch={~p"/inside?#{[item: @ha_hub.id]}"} class="link">
+          Open the hub
+        </.link>
+        <span :if={is_nil(@ha_hub)}>
+          Add a Home Assistant hub to a room to connect it again.
+        </span>
+      </div>
+      <div
+        :if={@paired}
+        id="hub-paired"
+        role="status"
+        class="alert alert-info text-sm flex flex-wrap"
+      >
+        <span :if={@home_hub}>Your home hub is paired with this app.</span>
+        <.link :if={@home_hub} patch={~p"/inside?#{[item: @home_hub.id]}"} class="link">
+          Open the home hub
+        </.link>
+        <span :if={is_nil(@home_hub)}>
+          Your home hub is paired with this app. Now add it to the room of your router: open the room, tap Item, and pick Home hub.
+        </span>
+        <button
+          type="button"
+          id="hub-paired-close"
+          phx-click="maker_paired_close"
+          class="btn btn-xs btn-ghost"
+        >
+          Close
+        </button>
       </div>
       <div class="flex items-center justify-between">
         <h1 class="text-xl font-bold">Rooms</h1>
@@ -675,16 +712,9 @@ defmodule DIYWeb.Inside do
     """
   end
 
-  # A station with the look of the F5000LFP has its touch screen on the
-  # stage (DIYWeb.StationScreen): the glass of its model is the region of
-  # the stage (DIYWeb.Stage.region/1). It shows the numbers of a home hub,
-  # or, with no link, the stations of the hub that it can link to. A
-  # station of another maker keeps its panel.
-  defp touch_screen?(%{type: "power_station"} = item, unit)
-       when unit in [nil, false] or (unit.maker == "hub" and unit.found),
-       do: Icon.Shapes.look(item) == "power_station"
-
-  defp touch_screen?(_item, _unit), do: false
+  # The item has the touch screen of a station on the stage
+  # (DIYWeb.Screens): its panel does not repeat the screens.
+  defp touch?(screen), do: match?(%{kind: :station}, screen)
 
   # The energy of the battery of a station and its extra batteries, in kWh.
   defp battery_kwh(%{params: params}) do
@@ -1123,8 +1153,8 @@ defmodule DIYWeb.Inside do
         name: Catalog.name(assigns.item),
         device: device(assigns.build, assigns.item, assigns.ha_devices),
         twin: twin(assigns.build, assigns.item),
-        # A station that Home Assistant reads keeps its panel.
-        touch: is_nil(assigns.station) and touch_screen?(assigns.item, assigns.unit),
+        # The screen of the model that works, if it has one (DIYWeb.Screens).
+        screen: Screens.of(assigns.item, %{station: assigns.station, unit: assigns.unit}),
         hub_choices: Enum.filter(assigns.unit_choices, &(&1.maker == "hub"))
       )
 
@@ -1141,13 +1171,12 @@ defmodule DIYWeb.Inside do
       }
       close={@close}
       state={@power && @power.state}
-      zoom={@touch}
+      zoom={match?(%{zoom: true}, @screen)}
     >
-      <:screen :if={@item.type == "home_assistant"}>
-        <HomeAssistant.screen ha={@ha} />
-      </:screen>
-      <:screen :if={@touch}>
-        <DIYWeb.StationScreen.screen
+      <:screen :if={@screen}>
+        <Screens.screen
+          screen={@screen}
+          ha={@ha}
           station={@unit || nil}
           choices={@hub_choices}
           item={@item.id}
@@ -1257,7 +1286,7 @@ defmodule DIYWeb.Inside do
         aria-labelledby="part-link-title"
       >
         <h3 id="part-link-title" class="stage-sec-title">Home Assistant</h3>
-        <HomeAssistant.card ha={@ha} title={false} form={false} />
+        <HomeAssistant.card ha={@ha} />
       </section>
 
       <%!-- A home hub (tools/diy-hub) runs on this router: its panel has
@@ -1384,13 +1413,13 @@ defmodule DIYWeb.Inside do
           the item has a unit: a part that comes or goes moves the key below
           it, and that key loses the focus. --%>
         <div :if={@unit} id="maker-station" class="contents">
-          <p :if={@touch} id="maker-screen-note" class="text-sm">
+          <p :if={touch?(@screen)} id="maker-screen-note" class="text-sm">
             Tap the screen on the station to use it, as on the real one.
           </p>
           <.station_parts
             :if={@unit.found}
             station={@unit}
-            screen={@touch}
+            screen={touch?(@screen)}
             prefix={@unit.maker}
             item={@item.id}
             event="maker_switch"

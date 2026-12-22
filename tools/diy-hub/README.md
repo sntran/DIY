@@ -126,8 +126,10 @@ its service. On a GL.iNet router:
    network. The firewall of the router does not let the internet open
    this port.
 4. On that page, tap **Open DIY**: DIY pairs with the hub.
-5. In DIY, in Settings, the card "Home hub": under **Add devices from an
-   account**, type the email and the password of the Pecron account, tap
+5. In DIY, add the hub to the room of the router: open the room, tap
+   **Item**, and pick **Home hub**. The hub is a device in the room, as
+   the other devices. Its panel has the card "Home hub".
+6. On that card, under **Add devices from an account**, type the email and the password of the Pecron account, tap
    **Find devices**, select the stations, and tap **Link to the hub**.
    For a station with no key, tap **Make a new key** first.
 
