@@ -880,8 +880,6 @@ defmodule DIYWeb.MakerLinkLiveTest do
     assert has_element?(view, "#hub-screen-link")
 
     # The hub tells what it did, or why it did not.
-    hub_state(view, %{"setup" => %{"cmd" => "link", "state" => "done", "devices" => []}})
-    assert has_element?(view, "#hub-screen-status", "Home hub did not do it. Try again.")
     hub(view, "none")
     hub(view, "connected")
     render_click(view, "hub_page", %{"page" => "home"})

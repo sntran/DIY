@@ -814,11 +814,11 @@ defmodule DIYWeb.MakerLink do
   The screen of the hub shows them (`DIYWeb.HubScreen`).
   """
   def hub_status(link) do
-    setup = link.hub && link.hub.setup
+    setup = link.hub && link.hub[:setup]
     waiting = waiting?(link)
     # The setup of the command that waits, and a setup of a command before
     # it, which the screen does not show while it waits.
-    mine = setup && setup.id != nil && setup.id == link.command_id
+    mine = setup && setup[:id] != nil && setup[:id] == link.command_id
 
     cond do
       waiting -> (mine && setup_text(setup)) || command_text(link.command)
