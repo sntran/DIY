@@ -1007,6 +1007,10 @@ button.stage-switch { padding: 0; border: 0 }
   color: #fff; font-size: 1rem; text-align: center }
 .hub-white { min-height: 1.75rem; border-radius: 999px; background: #fff; color: #000 }
 .hub-white:disabled { opacity: 0.4 }
+/* A device of the scan on the screen of a home hub (DIYWeb.HubScreen). */
+.hub-row { display: flex; width: 100%; flex-direction: column; padding: 0.2rem 0.4rem; border: 1px solid #404040; border-radius: 0.3rem; background: #1c1c1c; text-align: left }
+.hub-row.is-known { border-color: #fbbf24 }
+.hub-row.is-linked { border-color: #22c55e }
 .hub-input { min-height: 1.5rem; padding: 0 0.25rem; border-radius: 0.25rem; background: #262626; color: #fff }
 .hub-toggle { flex: none; position: relative; width: 2rem; height: 1.125rem; padding: 0; border: 0; border-radius: 999px;
   background: #525252 }

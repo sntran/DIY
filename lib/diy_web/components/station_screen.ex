@@ -66,7 +66,7 @@ defmodule DIYWeb.StationScreen do
         Link to {choice.name}
       </button>
       <span :if={@choices == []} id="screen-no-hub" class="text-[10px] text-neutral-400">
-        Connect a home hub in Settings, and then link this station to see it live.
+        Add your home hub to the room of its router and connect it. Then link this station to see it live.
       </span>
     </div>
     """

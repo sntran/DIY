@@ -35,6 +35,16 @@ The hub waits 0.5 seconds after the login, asks again after 1 second, and
 then opens a new link. The problem of the station tells what the station
 sent: no answer, empty parts, or parts that its key does not open.
 
+## The scan of the network
+
+The screen of the hub in DIY (on the model of the router) has the key
+Scan. The hub reads the DHCP leases and the clients of the Wi-Fi of the
+router (`scan.go`), and never connects to a device for it. It knows a
+station of Pecron by its device key, which is its MAC address: the
+stations that it reads, and the stations of the last sign-in (15
+minutes). It keeps the last scan (40 devices at most) in memory, and
+sends it in its sealed state.
+
 ## The watch from the router
 
 The hub can watch a device from the router, with no link to the device.

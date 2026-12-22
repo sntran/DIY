@@ -1308,9 +1308,13 @@ defmodule DIYWeb.Icon.Shapes do
   def model("home_hub") do
     {w, d, h} = {0.245, 0.152, 0.046}
 
+    # The real router has no screen. The app draws one on its top, in
+    # front of the antennas (DIYWeb.Stage, DIYWeb.HubScreen): the glass
+    # is its place.
     rbox({0, 0, 0}, {w, d, h}, 0.02, "white") ++
       Enum.flat_map(0..3, &box({0.03 + &1 * 0.058, 0.012, h}, {0.014, 0.01, 0.15}, "dark")) ++
-      Enum.map(0..3, &front({0.08 + &1 * 0.022, d, 0.02}, {0.01, 0.004}, "i-blue-t", 0.0005))
+      Enum.map(0..3, &front({0.08 + &1 * 0.022, d, 0.02}, {0.01, 0.004}, "i-blue-t", 0.0005)) ++
+      [top({0.02, 0.028, h}, {0.205, 0.116}, "i-glass-dark", 0.0005)]
   end
 
   # A pool pump: the motor lies along x, with the cap of its fan at its

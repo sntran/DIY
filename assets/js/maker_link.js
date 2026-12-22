@@ -121,6 +121,10 @@ export class MakerLink {
     this.region = null
     // The changes that a home hub has to tell the end of: id -> {end, at}.
     this.hubWaits = new Map()
+    // The last sign-in of a hub to the account of a maker, until the hub
+    // tells its end: {id, email, password}. The password stays in this
+    // memory only, for the browser to keep it after a good sign-in.
+    this.signIn = null
   }
 
   // Reads the token of the store, and starts the link.
@@ -151,6 +155,7 @@ export class MakerLink {
     if (this.stopped) return
     this.generation += 1
     this.stopCalls()
+    this.signIn = null
     this.token = token
     if (token?.region) this.region = token.region
     this.busy = false
@@ -233,7 +238,10 @@ export class MakerLink {
       this.stations = answer.body.stations
       this.push("maker:stations", {maker: this.maker, stations: this.stations})
       // A home hub tells its version and the state of the last command.
-      if (answer.body.hub !== undefined) this.push("maker:hub", {maker: this.maker, hub: answer.body.hub})
+      if (answer.body.hub !== undefined) {
+        this.push("maker:hub", {maker: this.maker, hub: answer.body.hub})
+        this.signedIn(answer.body.hub)
+      }
       this.status("connected")
     } else {
       this.status(answer.error === "token" ? "refused" : "offline", answer.error ?? "failed")
@@ -340,7 +348,22 @@ export class MakerLink {
     // its end (the part "setup" of the state, with the same id).
     const end = {maker: this.maker, cmd: command.cmd, error: answer.ok ? null : answer.error}
     this.push("maker:command_done", answer.ok ? {...end, id: answer.id} : end)
+    if (command.cmd === "sign_in") {
+      this.signIn = answer.ok ? {id: answer.id, email: command.email, password: command.password} : null
+    }
     if (answer.ok) this.after(null)
+  }
+
+  // The end of a sign-in of the hub, in its state. After a good sign-in,
+  // the browser offers to keep the email and the password in its password
+  // manager (saveSignIn), so it fills them the next time. The hub and the
+  // server of the app never keep the password. After the end, the page
+  // forgets the password.
+  signedIn(hub) {
+    const setup = hub?.setup
+    if (!this.signIn || setup?.id !== this.signIn.id || !["done", "failed"].includes(setup.state)) return
+    if (setup.state === "done") this.saveSignIn?.(this.signIn.email, this.signIn.password)
+    this.signIn = null
   }
 
   // After a control: its end (with no error) waits for the next poll. A
@@ -410,6 +433,7 @@ export class MakerLink {
     this.stopped = true
     this.generation += 1
     this.stopCalls()
+    this.signIn = null
     this.clearTimer(this.timer)
     this.timer = null
   }
@@ -473,6 +497,8 @@ export function makerLinkHook(deps) {
         if (["link", "unlink", "new_key", "watch", "unwatch"].includes(cmd) && Array.isArray(keys)) {
           link("hub").command({cmd, keys: keys.filter((key) => typeof key === "string")})
         }
+        // The scan of the network of the router: no keys.
+        if (cmd === "scan") link("hub").command({cmd})
       })
       // The rules of the person for a hub: the LiveView checks them, and the
       // hub checks them again (tools/diy-hub/rules.go).
@@ -549,6 +575,14 @@ export function makerParts(window) {
       return hash.slice(5)
     },
     notify: (maker) => channel?.postMessage(maker),
+    // The password manager of the browser keeps a sign-in that worked
+    // (the Credential Management API, in Chrome and Edge). Another browser
+    // keeps nothing.
+    saveSignIn: (email, password) => {
+      if (!window.PasswordCredential || !window.navigator?.credentials) return
+      window.navigator.credentials.store(new window.PasswordCredential({id: email, password, name: email}))
+        .catch(() => {})
+    },
     visible: () => window.document.visibilityState !== "hidden",
     setTimer: (f, ms) => window.setTimeout(f, ms),
     clearTimer: (id) => window.clearTimeout(id),

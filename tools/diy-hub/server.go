@@ -45,8 +45,9 @@ type app struct {
 	seen         []string
 	candidates   []DeviceConfig
 	candidatesAt time.Time
-	session      *session  // the last sign-in, for a new key (command.go)
-	controls     []Control // the last changes of parts of stations
+	scanned      *ScanState // the last scan of the network (scan.go)
+	session      *session   // the last sign-in, for a new key (command.go)
+	controls     []Control  // the last changes of parts of stations
 	watchers     []*watcher
 }
 

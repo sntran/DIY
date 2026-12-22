@@ -98,6 +98,8 @@ defmodule DIYWeb.MakerLink do
            io_page: 1,
            io_detail: nil,
            screen_page: "home",
+           hub_page: "home",
+           hub_device: nil,
            paired: false
          }}
       )
@@ -584,6 +586,22 @@ defmodule DIYWeb.MakerLink do
     {:halt, assign(socket, makers: Map.put(socket.assigns.makers, "hub", link))}
   end
 
+  # The page of the screen of the hub (DIYWeb.HubScreen), and the device of
+  # the scan that the person picked.
+  def handle_event("hub_page", %{"page" => page} = params, socket) do
+    link = socket.assigns.makers["hub"]
+
+    link =
+      if page in DIYWeb.HubScreen.pages(),
+        do: %{link | hub_page: page, hub_device: if(key?(params["key"]), do: params["key"])},
+        else: link
+
+    {:halt, assign(socket, makers: Map.put(socket.assigns.makers, "hub", link))}
+  end
+
+  # The scan of the network of the router (tools/diy-hub/scan.go).
+  def handle_event("maker_hub_scan", _params, socket), do: hub_command(socket, "scan", [])
+
   # The link of the page of a hub (`#hub=`) paired this page: Rooms tells
   # where the hub is, or how to add it (`DIYWeb.Inside`), until the person
   # closes the note.
@@ -601,7 +619,7 @@ defmodule DIYWeb.MakerLink do
     keys = Enum.filter(keys, &key?/1)
 
     case socket.assigns.makers["hub"] do
-      %{state: "connected"} = link when keys != [] ->
+      %{state: "connected"} = link when keys != [] or cmd == "scan" ->
         link = %{link | command: "pending", command_id: nil}
         makers = Map.put(socket.assigns.makers, "hub", link)
 
@@ -629,11 +647,41 @@ defmodule DIYWeb.MakerLink do
       setup: if(is_map(setup), do: read_setup(setup)),
       rules: HubRules.read(hub["rules"]),
       rule_states: HubRules.read_states(hub["rule_states"]),
-      watch: read_watch(hub["watch"])
+      watch: read_watch(hub["watch"]),
+      scan: read_scan(hub["scan"])
     }
   end
 
   def read_hub(_hub), do: :error
+
+  # The last scan of the network of the router (tools/diy-hub/scan.go):
+  # the devices, and the time in the words of the page (`when`).
+  @max_scan 40
+
+  defp read_scan(%{} = scan) do
+    %{
+      when: text(scan["when"]),
+      devices:
+        for %{"key" => key} = device <- Enum.take(list(scan["devices"]), @max_scan), key?(key) do
+          %{
+            key: key,
+            mac: text(device["mac"]),
+            ip: text(device["ip"]),
+            host: text(device["host"]),
+            wifi: device["wifi"] == true,
+            signal: if(is_number(device["signal"]), do: round(device["signal"])),
+            maker: if(device["maker"] == "pecron", do: "pecron"),
+            device_key: if(key?(device["device_key"]), do: device["device_key"]),
+            name: text(device["name"]),
+            model: text(device["model"]),
+            linked: device["linked"] == true,
+            watched: device["watched"] == true
+          }
+        end
+    }
+  end
+
+  defp read_scan(_scan), do: nil
 
   # The watches of a hub (tools/diy-hub/watch.go): what the router sees of
   # each device. The page gives each time in the words of its time zone
@@ -724,7 +772,7 @@ defmodule DIYWeb.MakerLink do
     %{
       id: if(key?(setup["id"]), do: setup["id"]),
       cmd:
-        if(setup["cmd"] in ~w(sign_in link unlink new_key rules watch unwatch),
+        if(setup["cmd"] in ~w(sign_in link unlink new_key rules watch unwatch scan),
           do: setup["cmd"]
         ),
       state: if(setup["state"] in ~w(working done failed), do: setup["state"]),
@@ -785,6 +833,9 @@ defmodule DIYWeb.MakerLink do
     do: "The hub watches the device from the router now."
 
   def setup_text(%{state: "done", cmd: "unwatch"}), do: "The hub stopped the watch."
+
+  def setup_text(%{state: "done", cmd: "scan"}),
+    do: "The hub looked at the devices on its network. The screen of the hub shows them."
 
   def setup_text(%{state: "done", cmd: "new_key"}),
     do: "Pecron made a new key. Select the station to link it to the hub."

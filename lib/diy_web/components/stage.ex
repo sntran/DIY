@@ -57,7 +57,9 @@ defmodule DIYWeb.Stage do
   # meters. A screen on the front is in the plane y, from x, z. A screen on
   # the top is in the plane z, from x, y. The tags of a TV are on its
   # screen, and the LED screen of a hub is on its top. The screen of a power
-  # station (the F5000LFP) is the glass of its touch screen.
+  # station (the F5000LFP) is the glass of its touch screen. The router of
+  # a home hub has no screen: the app draws one on its top, in front of its
+  # antennas (DIYWeb.HubScreen).
   @screens %{
     "tv" => {:front, {0.015, 0.137, 0.135}, {1.09, 0.57}},
     "computer" => {:front, {0.015, 0.107, 0.135}, {0.58, 0.358}},
@@ -65,7 +67,8 @@ defmodule DIYWeb.Stage do
     "power_station" => {:front, {0.152, 0.382, 0.336}, {0.082, 0.056}},
     "smart_meter" => {:front, {0.035, 0.15, 0.08}, {0.18, 0.18}},
     "cpap" => {:top, {0.04, 0.012, 0.111}, {0.12, 0.128}},
-    "home_assistant" => {:top, {0.0078, 0.0078, 0.0256}, {0.086, 0.086}}
+    "home_assistant" => {:top, {0.0078, 0.0078, 0.0256}, {0.086, 0.086}},
+    "home_hub" => {:top, {0.02, 0.028, 0.0465}, {0.205, 0.116}}
   }
 
   # The places on an item where the person finds a number: a label, or a
@@ -276,6 +279,10 @@ defmodule DIYWeb.Stage do
     default: false,
     doc: "the screen is small on the model, and a tap brings it near (a power station)"
 
+  attr :zoom_name, :string,
+    default: "station",
+    doc: "what the zoom shows whole again: the station, or the hub"
+
   slot :screen, doc: "the screen of the item: on the top of a hub, or on the front of a station"
   slot :inner_block, required: true, doc: "the panel"
 
@@ -394,10 +401,10 @@ defmodule DIYWeb.Stage do
             id={"#{@id}-screen-open"}
             class="stage-screen-open"
             data-zoom-in
-            aria-label="Use the screen of the station"
+            aria-label={"Use the screen of the #{@zoom_name}"}
           ></button>
           <button type="button" id={"#{@id}-screen-close"} class="stage-screen-close" data-zoom-out>
-            Whole station
+            Whole {@zoom_name}
           </button>
         </div>
       </div>

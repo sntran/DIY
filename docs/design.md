@@ -2502,9 +2502,22 @@ learns it one time, and then knows each item.
   region). `DIYWeb.Screens` says which models have a screen that works,
   and what it shows: the touch screen of a station with the look of the
   F5000LFP (`DIYWeb.StationScreen`, small on its front, and a tap brings
-  it near), and the LED screen of a Home Assistant hub. A model with no
-  screen that works shows no screen. A hub with no screen of its own (the
-  router of a DIY home hub) has its setup in its panel.
+  it near), the LED screen of a Home Assistant hub, and the screen of a
+  DIY home hub. A model with no screen that works shows no screen.
+- The screen of a home hub. My rule (December 2026): the models of the
+  devices are where I set up the devices of the house. The router of the
+  hub has no screen, so the app draws one on its top, in front of its
+  antennas (`DIYWeb.HubScreen`), and a tap brings it near, as on the
+  F5000LFP. Its pages: Home (the state of the hub), Scan (the devices on
+  the network of the router, from its DHCP leases and its Wi-Fi), a
+  device of the scan (link it, unlink it, sign in to Pecron, watch it), and
+  the sign-in to Pecron. The hub knows a station of Pecron by its device
+  key, which is its MAC address: the stations that it reads, and the
+  stations of the last sign-in. A station that is an item of the house has
+  the name of the item and its room. After a sign-in that worked, the page
+  asks the password manager of the browser to keep it (the Credential
+  Management API, in Chrome and Edge), so the browser fills it the next
+  time. The hub and the server of the app never keep the password.
 - The hub. The LED screen on the top of a Home Assistant hub has the
   address of Home Assistant and the key Connect
   (`DIYWeb.HomeAssistant.screen/1`). The hook puts the

@@ -1070,6 +1070,99 @@ defmodule DIYWeb.MakerLinkLiveTest do
              ["none", "none"]
   end
 
+  test "the screen of the hub: on its model, its pages, and the scan of the network", %{
+    conn: conn
+  } do
+    build = preset()
+    living = Enum.find(build.rooms, &(&1.name == "Living room")).id
+    {:ok, build, router} = Build.add_item(build, living, "home_hub")
+    view = open(conn, ~p"/inside?#{[item: router]}", build)
+
+    # The screen is on the model, small, and a tap brings it near.
+    assert has_element?(view, "#item-stage-screen.stage-screen-tap #hub-screen[data-page=home]")
+    assert has_element?(view, "#item-stage-screen-close", "Whole hub")
+    assert has_element?(view, "#item-stage-screen-open[aria-label='Use the screen of the hub']")
+    hub(view, "none")
+    assert has_element?(view, "#hub-screen-pair")
+    hub(view, "connected")
+    hub_state(view, %{"version" => "0.4.7"})
+    assert has_element?(view, "#hub-screen-state", "Connected")
+
+    # Scan: the page, and the command to the hub with no keys.
+    render_click(view, "hub_page", %{"page" => "scan"})
+    assert has_element?(view, "#hub-screen[data-page=scan]", "No scan yet")
+    render_click(view, "maker_hub_scan", %{})
+    assert_push_event(view, "maker:hub_command", %{cmd: "scan", keys: []})
+    assert has_element?(view, "#hub-screen-scan-title", "Scanning…")
+    render_hook(view, "maker:command_done", %{"maker" => "hub", "id" => "s1"})
+
+    hub_state(view, %{
+      "version" => "0.4.7",
+      "setup" => %{"id" => "s1", "cmd" => "scan", "state" => "done"},
+      "scan" => %{
+        "when" => "Dec 22, 9:00 AM",
+        "devices" => [
+          %{
+            "key" => "5037cd3a3b91",
+            "mac" => "50:37:cd:3a:3b:91",
+            "ip" => "192.168.8.50",
+            "wifi" => true,
+            "signal" => -58.4,
+            "maker" => "pecron",
+            "device_key" => "5037CD3A3B91",
+            "name" => "Home F5000",
+            "model" => "F5000LFP",
+            "linked" => false,
+            "watched" => false
+          },
+          %{
+            "key" => "aabbccddee02",
+            "host" => "pixel-9",
+            "maker" => "other",
+            "device_key" => "bad key!"
+          },
+          %{"key" => "bad key!"},
+          5
+        ]
+      }
+    })
+
+    assert has_element?(view, "#hub-setup", "The screen of the hub shows them.")
+    assert has_element?(view, "#hub-screen-scan-title", "On your network: 2")
+    assert has_element?(view, "#hub-screen-device-5037cd3a3b91", "Home F5000")
+    assert has_element?(view, "#hub-screen-device-aabbccddee02", "Maker not known")
+
+    # A device: its page, and its link to the hub.
+    render_click(view, "hub_page", %{"page" => "device", "key" => "5037cd3a3b91"})
+    assert has_element?(view, "#hub-screen[data-page=device]")
+    assert has_element?(view, "#hub-screen-device-note", "Pecron · not linked")
+    assert has_element?(view, "#hub-screen", "-58 dBm")
+    view |> element("#hub-screen-link") |> render_click()
+    assert_push_event(view, "maker:hub_command", %{cmd: "link", keys: ["5037CD3A3B91"]})
+    render_hook(view, "maker:command_done", %{"maker" => "hub", "error" => "other"})
+
+    # A page that the screen does not have changes nothing; a bad key is no
+    # device.
+    render_click(view, "hub_page", %{"page" => "reboot"})
+    assert has_element?(view, "#hub-screen[data-page=device]")
+    render_click(view, "hub_page", %{"page" => "device", "key" => "bad key!"})
+    assert has_element?(view, "#hub-screen[data-page=scan]")
+    render_click(view, "hub_page", %{"page" => "sign_in"})
+    assert has_element?(view, "#hub-screen-sign-in[phx-submit*='maker:hub_sign_in']")
+
+    # A scan with no list, and a state with no scan.
+    hub_state(view, %{"scan" => %{"devices" => "x"}})
+    render_click(view, "hub_page", %{"page" => "scan"})
+    assert has_element?(view, "#hub-screen-scan-title", "On your network: 0")
+    hub_state(view, %{"scan" => 5})
+    assert has_element?(view, "#hub-screen-scan-title", "No scan yet")
+
+    # With no link to the hub, a scan does not go.
+    hub(view, "offline")
+    render_click(view, "maker_hub_scan", %{})
+    refute_push_event(view, "maker:hub_command", %{cmd: "scan"})
+  end
+
   test "the link of the page of a hub: Rooms tells where the hub is, or how to add it", %{
     conn: conn
   } do
