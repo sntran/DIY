@@ -65,3 +65,12 @@ func (r *rawFrames) Read(buf []byte) (int, error) {
 }
 
 func (r *rawFrames) Close() error { return syscall.Close(r.fd) }
+
+// freeSpace gives the free bytes of the storage of a folder, or -1.
+func freeSpace(dir string) int64 {
+	var st syscall.Statfs_t
+	if err := syscall.Statfs(dir, &st); err != nil {
+		return -1
+	}
+	return int64(st.Bavail) * int64(st.Bsize)
+}

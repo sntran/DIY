@@ -268,7 +268,8 @@ test("the part of a state about the hub", () => {
   // words of the browser.
   const t = Date.UTC(2026, 11, 22, 13, 5)
   const watch = hubOf({hub: {watch: [
-    {key: "b8d08f98c9db", last: {t, ip: "192.168.8.50"}, events: [{t, text: "The watch started."}, null, {text: "x"}]},
+    {key: "b8d08f98c9db", last: {t, ip: "192.168.8.50"}, events: [{t, text: "The watch started."}, null, {text: "x"}],
+      kept: [{t, why: "The device left the Wi-Fi.", files: 4, bytes: 9}, 3]},
     {key: "k2", last: null, events: "x"},
     5,
   ]}}).watch
@@ -276,7 +277,8 @@ test("the part of a state about the hub", () => {
   assert.equal(watch[0].when, when(t))
   assert.deepEqual(watch[0].last, {t, ip: "192.168.8.50"})
   assert.deepEqual(watch[0].events, [{t, text: "The watch started.", when: when(t)}, {text: "x", when: null}])
-  assert.deepEqual(watch[1], {key: "k2", last: null, events: [], when: null})
+  assert.deepEqual(watch[0].kept, [{t, why: "The device left the Wi-Fi.", files: 4, bytes: 9, when: when(t)}])
+  assert.deepEqual(watch[1], {key: "k2", last: null, events: [], kept: [], when: null})
   assert.equal(hubOf({hub: {watch: Array(MAX_WATCH + 2).fill({key: "k"})}}).watch.length, MAX_WATCH)
   assert.match(when(t), /22/)
   assert.equal(when(Number.NaN), null)

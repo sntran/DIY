@@ -443,7 +443,7 @@ func TestWatchCommands(t *testing.T) {
 	var files struct{ Files []WatchFile }
 	json.NewDecoder(resp.Body).Decode(&files)
 	resp.Body.Close()
-	if len(files.Files) != 2 {
+	if len(files.Files) != 3 {
 		t.Fatalf("%+v", files)
 	}
 	resp, _ = http.Get(srv.URL + "/watch/capture-x-000001.pcap")
@@ -452,7 +452,7 @@ func TestWatchCommands(t *testing.T) {
 	if string(body) != "pcap" || !strings.Contains(resp.Header.Get("Content-Disposition"), "capture-x-000001.pcap") {
 		t.Fatalf("%s", body)
 	}
-	for _, name := range []string{"other.txt", "..%2Fdiy-hub.json", ".watch-x.jsonl"} {
+	for _, name := range []string{"other.txt", "..%2Fdiy-hub.json", ".watch-x.jsonl", "kept-x-why.json"} {
 		resp, _ = http.Get(srv.URL + "/watch/" + name)
 		resp.Body.Close()
 		if resp.StatusCode != 404 {

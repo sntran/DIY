@@ -52,7 +52,8 @@ var (
 	watchCmdWait = 5 * time.Second
 	// The file of the connections of the router.
 	conntrackPath = "/proc/net/nf_conntrack"
-	// The biggest file of samples. The watch keeps it and one older file.
+	// The biggest file of samples. The watch keeps it and watchKeep older
+	// files (keep.go).
 	watchFileMax int64 = 4 << 20
 	// The most watches, events and links that the hub sends to DIY, and
 	// the longest text of an event: the relay of the app takes a state of
@@ -138,6 +139,7 @@ type WatchState struct {
 	Events  []Event      `json:"events"`
 	Capture CaptureState `json:"capture"`
 	Since   int64        `json:"since"`
+	Kept    []Kept       `json:"kept"`
 }
 
 // watcher watches one device.
@@ -154,6 +156,7 @@ type watcher struct {
 	bytes   map[string]float64 // link -> its bytes at the last sample
 	quiet   map[string]bool    // links that the watch told as quiet
 	capture *capturer
+	pending *Kept // the moment that waits to be kept (keep.go)
 }
 
 // macOf gives the MAC address of a key: "b8d08f98c9db" -> "b8:d0:8f:98:c9:db".
@@ -173,13 +176,15 @@ func newWatcher(c WatchConfig, leases, dir string, now time.Time) *watcher {
 	w := &watcher{cfg: c, mac: macOf(c.Key), leases: leases, dir: dir,
 		moved: map[string]int64{}, bytes: map[string]float64{}, quiet: map[string]bool{}}
 	w.state = WatchState{Key: normMAC(c.Key), Name: c.Name, Model: c.Model, MAC: w.mac,
-		Events: []Event{}, Since: now.UnixMilli()}
+		Events: lastEvents(dir, normMAC(c.Key), maxWatchEvents), Since: now.UnixMilli(),
+		Kept: readKept(dir, normMAC(c.Key))}
 	return w
 }
 
 // run samples the device until stop closes.
 func (w *watcher) run(stop <-chan struct{}) {
 	defer w.stopCapture()
+	defer func() { w.keepDue(time.Now(), true) }()
 	for {
 		w.sample(time.Now())
 		select {
@@ -196,6 +201,7 @@ func (w *watcher) snapshot() WatchState {
 	defer w.mu.Unlock()
 	s := w.state
 	s.Events = slices.Clone(s.Events)
+	s.Kept = slices.Clone(s.Kept)
 	if w.capture != nil {
 		s.Capture = w.capture.state()
 	}
@@ -228,6 +234,7 @@ func (w *watcher) sample(now time.Time) *Sample {
 	s.Log = w.newLines(lines)
 	w.trackLinks(s, now)
 	s.Events = w.events(s, now)
+	w.mark(s.Events)
 	w.prev = s
 	w.state.Last = s
 	w.state.Events = append(w.state.Events, s.Events...)
@@ -237,7 +244,9 @@ func (w *watcher) sample(now time.Time) *Sample {
 	w.mu.Unlock()
 
 	w.write(s)
+	w.writeEvents(s.Events)
 	w.ensureCapture(s.IP)
+	w.keepDue(now, false)
 	return s
 }
 
@@ -354,7 +363,8 @@ func (s Sources) text() string {
 		s.Wifi, s.Links, s.Log)
 }
 
-// write adds a sample to the file of the watch, and keeps one older file.
+// write adds a sample to the file of the watch, and keeps watchKeep older
+// files (keep.go).
 func (w *watcher) write(s *Sample) {
 	if w.dir == "" {
 		return
@@ -362,17 +372,7 @@ func (w *watcher) write(s *Sample) {
 	if os.MkdirAll(w.dir, 0o700) != nil {
 		return
 	}
-	path := filepath.Join(w.dir, "watch-"+w.state.Key+".jsonl")
-	if info, err := os.Stat(path); err == nil && info.Size() > watchFileMax {
-		os.Rename(path, path+".1")
-	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
-	if err != nil {
-		return
-	}
-	defer f.Close()
-	data, _ := json.Marshal(s)
-	f.Write(append(data, '\n'))
+	appendLine(filepath.Join(w.dir, "watch-"+w.state.Key+".jsonl"), s, watchFileMax, watchKeep)
 }
 
 // ensureCapture starts the capture on the network of the address, and
@@ -747,11 +747,39 @@ type WatchFile struct {
 // watchFileName tells if a name is a name of a file of the watch, with no
 // folder in it.
 func watchFileName(name string) bool {
-	if strings.ContainsAny(name, "/\\") || strings.HasPrefix(name, ".") {
+	if strings.ContainsAny(name, "/\\") || strings.HasPrefix(name, ".") || strings.Contains(name, "..") {
 		return false
 	}
-	return (strings.HasPrefix(name, "watch-") && (strings.HasSuffix(name, ".jsonl") || strings.HasSuffix(name, ".jsonl.1"))) ||
-		(strings.HasPrefix(name, "capture-") && strings.HasSuffix(name, ".pcap"))
+	if rest, ok := strings.CutPrefix(name, "kept-"); ok {
+		// kept-<stamp>-<key>-<a name of a record>, or ...-why.json
+		parts := strings.SplitN(rest, "-", 4)
+		if len(parts) != 4 || len(parts[0]) != 8 || len(parts[1]) != 6 {
+			return false
+		}
+		return parts[3] == "why.json" || recordName(parts[3])
+	}
+	return recordName(name)
+}
+
+// recordName tells if a name is a name of a record of the watch: the
+// samples (and their older files), the events, or a capture.
+func recordName(name string) bool {
+	base, n, numbered := strings.Cut(name, ".jsonl.")
+	if numbered {
+		if _, err := strconv.Atoi(n); err != nil {
+			return false
+		}
+		name = base + ".jsonl"
+	}
+	switch {
+	case strings.HasPrefix(name, "watch-") && strings.HasSuffix(name, ".jsonl"):
+		return true
+	case strings.HasPrefix(name, "events-") && strings.HasSuffix(name, ".jsonl"):
+		return true
+	case strings.HasPrefix(name, "capture-") && strings.HasSuffix(name, ".pcap") && !numbered:
+		return true
+	}
+	return false
 }
 
 // watchFiles gives the files of the watch, newest first.

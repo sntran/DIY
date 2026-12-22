@@ -93,6 +93,13 @@ export async function sealCommand(subtle, k, command, nonce = crypto.getRandomVa
 export const MAX_CONTROLS = 16
 // The most rules of a hub (tools/diy-hub/rules.go).
 export const MAX_RULES = 24
+// The objects of a list, each with its time (t) in the words of the
+// browser (when).
+const timed = (list) =>
+  (Array.isArray(list) ? list : [])
+    .filter((item) => item !== null && typeof item === "object")
+    .map((item) => ({...item, when: when(item.t)}));
+
 // The most watches of a hub (tools/diy-hub/watch.go).
 export const MAX_WATCH = 8
 
@@ -129,9 +136,8 @@ export function hubOf(state) {
     watch: objects(hub.watch).slice(0, MAX_WATCH).map((watch) => ({
       ...watch,
       when: when(watch.last?.t),
-      events: (Array.isArray(watch.events) ? watch.events : [])
-        .filter((event) => event !== null && typeof event === "object")
-        .map((event) => ({...event, when: when(event.t)})),
+      events: timed(watch.events),
+      kept: timed(watch.kept),
     })),
     setup: setup && {
       id: String(setup.id ?? ""),

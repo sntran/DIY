@@ -631,6 +631,7 @@ defmodule DIYWeb.MakerLink do
   @max_watch 8
   @max_watch_links 12
   @max_watch_events 30
+  @max_watch_kept 20
 
   defp read_watch(list) when is_list(list) do
     for %{"key" => key} = watch <- Enum.take(list, @max_watch), key?(key) do
@@ -662,6 +663,17 @@ defmodule DIYWeb.MakerLink do
             %{"text" => text} = event <- Enum.take(list(watch["events"]), -@max_watch_events),
             text(text),
             do: %{text: text, when: text(event["when"])}
+          )
+          |> Enum.reverse(),
+        kept:
+          for(
+            %{"why" => why} = kept <- Enum.take(list(watch["kept"]), -@max_watch_kept),
+            text(why),
+            do: %{
+              why: why,
+              when: text(kept["when"]),
+              files: if(is_integer(kept["files"]), do: kept["files"], else: 0)
+            }
           )
           |> Enum.reverse(),
         capture: %{
@@ -1052,7 +1064,7 @@ defmodule DIYWeb.MakerLink do
     <div id="hub-watch" class="space-y-3 pt-2">
       <h3 class="text-base font-bold">Watch from the router</h3>
       <p class="text-sm">
-        The hub looks at these devices from the router each 30 seconds, and never connects to them. It keeps all records and a capture of their packets on the router: open the page of the hub at home to download them.
+        The hub looks at these devices from the router each 30 seconds, and never connects to them. The router keeps about 10 days of records and of their packets, and a copy of each odd moment. Open the page of the hub at home to download them.
       </p>
       <div :for={w <- @watch} id={"hub-watch-#{w.key}"} class="space-y-1 text-sm">
         <p class="font-medium">{watch_name(w)}</p>
@@ -1064,6 +1076,13 @@ defmodule DIYWeb.MakerLink do
           <li :for={link <- w.links}>{link_text(link)}</li>
         </ul>
         <p id={"hub-watch-capture-#{w.key}"}>{capture_text(w.capture)}</p>
+        <p :if={w.kept == []} id={"hub-watch-kept-#{w.key}"}>No odd moment yet.</p>
+        <div :if={w.kept != []} id={"hub-watch-kept-#{w.key}"}>
+          <p>Odd moments that the router keeps:</p>
+          <ul class="list-disc pl-5">
+            <li :for={kept <- w.kept}>{kept_text(kept)}</li>
+          </ul>
+        </div>
         <details :if={w.events != []}>
           <summary>Changes ({length(w.events)})</summary>
           <ul id={"hub-watch-events-#{w.key}"} class="list-disc pl-5 text-xs">
@@ -1104,6 +1123,9 @@ defmodule DIYWeb.MakerLink do
     "#{link.proto} #{link.remote}:#{link.port}" <>
       if(link.state, do: ", #{link.state}", else: "") <> if(link.quiet, do: ", no data", else: "")
   end
+
+  defp kept_text(kept),
+    do: "#{if kept.when, do: kept.when <> ": "}#{kept.why} (#{kept.files} files)"
 
   defp event_text(%{when: nil, text: text}), do: text
   defp event_text(event), do: "#{event.when}: #{event.text}"

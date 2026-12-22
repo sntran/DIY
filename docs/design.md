@@ -4689,6 +4689,11 @@ to the device, and records what the router sees of it each 30 seconds
 it), with a capture of its packets. The card "Home hub" starts and stops
 the watch of a device of the last sign-in, and shows the last look and
 the last changes. The page of the hub at home gives the full records.
+Nobody looks at the watch all the time, so the router keeps the records
+(`tools/diy-hub/keep.go`): about 10 days of looks and of packets, a file
+of the changes, and a copy of each odd moment (a drop of the Wi-Fi, a new
+address, a connection with no data) that the rotation does not remove.
+After a restart, the hub reads the last changes and the moments again.
 
 ### The energy data
 
