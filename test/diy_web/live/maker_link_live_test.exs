@@ -901,7 +901,13 @@ defmodule DIYWeb.MakerLinkLiveTest do
             %{"text" => 5},
             "x"
           ],
-          "capture" => %{"on" => true, "packets" => 12}
+          "capture" => %{"on" => true, "packets" => 12},
+          "kept" => [
+            %{"why" => "The device left the Wi-Fi.", "when" => "Dec 22, 9:14 AM", "files" => 4},
+            %{"why" => "The address changed."},
+            %{"why" => 5},
+            "x"
+          ]
         },
         %{
           "key" => "k2",
@@ -944,6 +950,15 @@ defmodule DIYWeb.MakerLinkLiveTest do
            )
 
     assert has_element?(view, "#hub-watch-events-b8d08f98c9db", "No time.")
+
+    assert has_element?(
+             view,
+             "#hub-watch-kept-b8d08f98c9db",
+             "Dec 22, 9:14 AM: The device left the Wi-Fi. (4 files)"
+           )
+
+    assert has_element?(view, "#hub-watch-kept-b8d08f98c9db", "The address changed. (0 files)")
+    assert has_element?(view, "#hub-watch-kept-k2", "No odd moment yet.")
     assert has_element?(view, "#hub-watch-b8d08f98c9db", "F5000LFP_C9DB (F5000LFP)")
     assert has_element?(view, "#hub-watch-b8d08f98c9db", "Last look: Dec 22, 7:05 AM")
     assert has_element?(view, "#hub-watch-b8d08f98c9db", "Address: 192.168.8.50")

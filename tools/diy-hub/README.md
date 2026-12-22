@@ -56,11 +56,25 @@ of the network of the router can send the packets of a connection with
 no help of the processor, so the capture can have only the first packets
 of a connection.
 
-The records go to `/root/diy-hub` (`data_dir`): `watch-<MAC>.jsonl` (one
-look on each line, 4 MiB and one older file) and
-`capture-<MAC>-<n>.pcap` (12 files of 8 MiB at most). The page of the hub
-on the home network lists them for download. DIY shows the last look and
-the last changes.
+The records go to `/root/diy-hub` (`data_dir`), on the storage of the
+router, so they stay after a restart:
+
+- `watch-<MAC>.jsonl`: one look on each line, 4 MiB and 14 older files
+  (about 10 days).
+- `events-<MAC>.jsonl`: one change on each line, 2 MiB and one older
+  file.
+- `capture-<MAC>-<n>.pcap`: the packets, 12 files of 8 MiB at most.
+- `kept-<time>-<MAC>-...`: a copy of the records of each odd moment. When
+  the device leaves the Wi-Fi or joins it again, when its address
+  changes, or when a connection carries no data, the hub waits 30
+  minutes. Then it copies the captures of the hour before (3 files at
+  most), the looks and the events. The rotation does not remove these
+  copies. The hub keeps 20 moments, and keeps none when the storage has
+  less than 512 MiB free.
+
+I do not have to look at the watch: the records stay. The page of the hub
+on the home network lists them for download. DIY shows the last look, the
+last changes and the odd moments.
 
 I use the watch to find why my F5000LFP stops sending its numbers to the
 Pecron cloud while the app shows it online.
