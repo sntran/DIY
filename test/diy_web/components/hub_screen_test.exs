@@ -49,6 +49,7 @@ defmodule DIYWeb.HubScreenTest do
         state: "connected",
         stations: [%{}],
         command: nil,
+        command_id: nil,
         update: nil,
         hub_page: "home",
         hub_device: nil,

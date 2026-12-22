@@ -25,6 +25,7 @@ defmodule DIYWeb.HubScreen do
   use DIYWeb, :html
 
   alias DIY.{Build, Catalog}
+  alias DIYWeb.MakerLink
 
   @pages ~w(home scan device sign_in)
 
@@ -36,7 +37,9 @@ defmodule DIYWeb.HubScreen do
 
   @doc "The screen of the hub: the page that the person opened."
   def screen(assigns) do
-    link = assigns.link || %{state: "none", hub: nil, stations: nil, command: nil, update: nil}
+    link =
+      assigns.link ||
+        %{state: "none", hub: nil, stations: nil, command: nil, command_id: nil, update: nil}
     connected = link.state == "connected"
     scan = link.hub && link.hub[:scan]
     devices = (scan && scan.devices) || []
@@ -58,7 +61,7 @@ defmodule DIYWeb.HubScreen do
         scan: scan,
         devices: Enum.map(devices, &named(&1, assigns.build)),
         device: device && named(device, assigns.build),
-        waiting: link.command in ~w(pending sent),
+        waiting: MakerLink.waiting?(link),
         back: JS.push("hub_page", value: %{page: "home"})
       )
 
