@@ -40,6 +40,7 @@ defmodule DIYWeb.HubScreen do
     link =
       assigns.link ||
         %{state: "none", hub: nil, stations: nil, command: nil, command_id: nil, update: nil}
+
     connected = link.state == "connected"
     scan = link.hub && link.hub[:scan]
     devices = (scan && scan.devices) || []
