@@ -84,6 +84,12 @@
 
 <main id="cards"><p class="empty">Waiting for the first data…</p></main>
 
+<section id="watch" class="card panel" hidden>
+  <h2>Watch records</h2>
+  <p>The records of the devices that the hub watches. A .jsonl file has a look at the device each 30 seconds. A .pcap file has its packets: open it with Wireshark.</p>
+  <ul id="watch-files"></ul>
+</section>
+
 <footer class="panel row">
   <span id="version" class="model"></span>
   <button id="update" type="button" class="quiet">Check for updates</button>
@@ -233,6 +239,22 @@ fetch("pair").then((r) => r.json()).then(({link: url, stations, version}) => {
     document.getElementById("pair-note").textContent =
       "Open this link on each phone or computer where you want to see your devices in DIY. Keep the link private: it is the key to your hub.";
   }
+}).catch(() => {});
+
+// The files of the watch, newest first.
+fetch("watch").then((r) => r.json()).then(({files}) => {
+  if (!files || files.length === 0) return;
+  const list = document.getElementById("watch-files");
+  for (const f of files) {
+    const li = document.createElement("li");
+    const a = document.createElement("a");
+    a.href = `watch/${encodeURIComponent(f.name)}`;
+    a.download = f.name;
+    a.textContent = f.name;
+    li.append(a, ` (${Math.ceil(f.size / 1024)} KB, ${new Date(f.modified).toLocaleString()})`);
+    list.append(li);
+  }
+  document.getElementById("watch").hidden = false;
 }).catch(() => {});
 
 pairLink.addEventListener("focus", () => pairLink.select());

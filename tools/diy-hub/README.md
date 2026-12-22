@@ -22,7 +22,7 @@ sends them. An E3600LFP sends about each 20 minutes. The local link
 
 | Model | Local link | Source |
 |---|---|---|
-| F5000LFP | Battery, power in and out, AC and DC parts | [pecron-monitor #129](https://github.com/attractify-logan/pecron-monitor/issues/129) |
+| F5000LFP | No data. A write does not change the station. My station sent nothing in 3 minutes after the login (hub 0.4.3, 21 December 2026) | [known quirks](https://github.com/attractify-logan/pecron-monitor/blob/main/docs/known-pecron-api-quirks.md) |
 | E3600LFP | Not known. Early tests got only the settings, no power | [pecron-monitor #30](https://github.com/attractify-logan/pecron-monitor/issues/30) |
 
 The page of the hub shows all the fields that each station sends, under
@@ -34,6 +34,36 @@ An F5000LFP can accept the login and then send no data
 The hub waits 0.5 seconds after the login, asks again after 1 second, and
 then opens a new link. The problem of the station tells what the station
 sent: no answer, empty parts, or parts that its key does not open.
+
+## The watch from the router
+
+The hub can watch a device from the router, with no link to the device.
+In DIY, sign in on the card "Home hub" and select "Watch" next to the
+device. The device needs no key. Each 30 seconds the hub records:
+
+- The Wi-Fi of the device: its signal, its speed, its bytes, and its time
+  on the Wi-Fi (hostapd on ubus, else `iw`, else `iwinfo`).
+- Its address (the DHCP leases).
+- Its connections through the router (`/proc/net/nf_conntrack`): the host,
+  the port, the state, and the bytes when the router counts them. A
+  connection that is open with no new bytes for 3 minutes is "quiet".
+- The lines of the log of the router that name the device (`logread`).
+
+The hub also keeps a capture of the packets of the device, in the pcap
+format (open it with Wireshark). It reads the frames from and to the MAC
+address of the device on the interface of its network. The acceleration
+of the network of the router can send the packets of a connection with
+no help of the processor, so the capture can have only the first packets
+of a connection.
+
+The records go to `/root/diy-hub` (`data_dir`): `watch-<MAC>.jsonl` (one
+look on each line, 4 MiB and one older file) and
+`capture-<MAC>-<n>.pcap` (12 files of 8 MiB at most). The page of the hub
+on the home network lists them for download. DIY shows the last look and
+the last changes.
+
+I use the watch to find why my F5000LFP stops sending its numbers to the
+Pecron cloud while the app shows it online.
 
 ## How it works
 
@@ -157,6 +187,8 @@ To see the log: `logread -e diy-hub`.
 | `site` | (empty: `https://diy.mkfifo.com`) | The app that gets the sealed state |
 | `pairing_code` | (made at the first start) | The key of the seal; with none, nothing goes out |
 | `devices[].ip` | (from the leases) | A fixed address of a station |
+| `watch` | (none) | The devices that the hub watches from the router (`key`: the MAC address) |
+| `data_dir` | `/root/diy-hub` | The folder of the records and the captures of the watch |
 
 ## Build and test
 

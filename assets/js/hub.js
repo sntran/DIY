@@ -93,12 +93,21 @@ export async function sealCommand(subtle, k, command, nonce = crypto.getRandomVa
 export const MAX_CONTROLS = 16
 // The most rules of a hub (tools/diy-hub/rules.go).
 export const MAX_RULES = 24
+// The most watches of a hub (tools/diy-hub/watch.go).
+export const MAX_WATCH = 8
+
+// A time of the hub (Unix milliseconds) in the words of the time zone of
+// the browser, for example "Dec 22, 7:05 AM", or null.
+export const when = (t) => typeof t === "number" && Number.isFinite(t)
+  ? new Date(t).toLocaleString([], {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"})
+  : null
 
 // The part of a state about the hub: its version, the state of the last
 // command of a page (setup), the states of the last changes of the parts
 // of stations (controls), and the rules of the person with their states
-// (rules, rule_states). Only the parts that the page uses. The LiveView
-// checks each rule (DIYWeb.MakerLink.read_hub/1).
+// (rules, rule_states), and the watches of devices from the router, with
+// their times in the words of the browser (watch). Only the parts that the
+// page uses. The LiveView checks each part (DIYWeb.MakerLink.read_hub/1).
 export function hubOf(state) {
   const hub = state?.hub
   if (!hub || typeof hub !== "object") return null
@@ -117,6 +126,13 @@ export function hubOf(state) {
     controls,
     rules: objects(hub.rules),
     rule_states: objects(hub.rule_states),
+    watch: objects(hub.watch).slice(0, MAX_WATCH).map((watch) => ({
+      ...watch,
+      when: when(watch.last?.t),
+      events: (Array.isArray(watch.events) ? watch.events : [])
+        .filter((event) => event !== null && typeof event === "object")
+        .map((event) => ({...event, when: when(event.t)})),
+    })),
     setup: setup && {
       id: String(setup.id ?? ""),
       cmd: String(setup.cmd ?? ""),
@@ -129,6 +145,7 @@ export function hubOf(state) {
         ok: device?.ok === true,
         note: typeof device?.note === "string" ? device.note : null,
         linked: device?.linked === true,
+        watched: device?.watched === true,
       })),
     },
   }

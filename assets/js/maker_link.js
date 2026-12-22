@@ -466,10 +466,11 @@ export function makerLinkHook(deps) {
       const link = (maker) => this.links[maker]
       this.handleEvent("maker:disconnect", ({maker}) => link(maker)?.disconnect())
       this.handleEvent("maker:update", ({maker}) => link(maker)?.update())
-      // The devices to link to a hub, to unlink, or to give a new key (the
-      // LiveView has no secret of them: their device keys only).
+      // The devices to link to a hub, to unlink, to give a new key, or to
+      // watch from the router (the LiveView has no secret of them: their
+      // device keys only).
       this.handleEvent("maker:hub_command", ({cmd, keys}) => {
-        if (["link", "unlink", "new_key"].includes(cmd) && Array.isArray(keys)) {
+        if (["link", "unlink", "new_key", "watch", "unwatch"].includes(cmd) && Array.isArray(keys)) {
           link("hub").command({cmd, keys: keys.filter((key) => typeof key === "string")})
         }
       })
