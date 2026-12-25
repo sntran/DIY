@@ -77,6 +77,24 @@ defmodule DIYWeb.ConnCase do
     do: match?({:message_queue_len, n} when n > 0, Process.info(view.pid, :message_queue_len))
 
   @doc """
+  Waits until the view has the element with the text, for 5 seconds at
+  most. It gives false when the element does not come.
+  """
+  def eventually(view, selector, text, tries \\ 250) do
+    cond do
+      Phoenix.LiveViewTest.has_element?(view, selector, text) ->
+        true
+
+      tries == 0 ->
+        false
+
+      true ->
+        Process.sleep(20)
+        eventually(view, selector, text, tries - 1)
+    end
+  end
+
+  @doc """
   A setup that makes an account and signs it in: it puts the connection,
   the account and its scope in the context of the test.
 

@@ -341,8 +341,7 @@ defmodule DIYWeb.WiresLiveTest do
     view |> element("#wire-#{third.id}-remove") |> render_click()
     assert has_element?(view, "#item-said", "The wire is removed.")
     view |> element("#wire-#{fourth.id}-remove") |> render_click()
-    Process.sleep(150)
-    assert has_element?(view, "#item-said", "The wire is removed.")
+    assert eventually(view, "#item-said", "The wire is removed.")
     # A late status of a different item changes nothing.
     send(view.pid, {:said, "i0", "A late status."})
     refute render(view) =~ "A late status."
