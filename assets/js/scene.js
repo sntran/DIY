@@ -260,10 +260,13 @@ export function roomAt(facts, {x, y}, level) {
 
 // From above, a room hides the items under it: an item of a level under the
 // shown level does not show at a point (inches) in a room of a level over
-// it. The items of a yard have no room over them, so they show.
+// it. The items of a yard have no room over them, so they show. A zone with
+// no floor and no roof hides nothing: the roof of a van that has no model
+// of World.
 export function covered(facts, item, point, level) {
   const ids = facts.levels.map((l) => l.id)
-  return ids.slice(ids.indexOf(item.level) + 1, ids.indexOf(level) + 1).some((over) => roomAt(facts, point, over) !== null)
+  const drawn = {...facts, rooms: facts.rooms.filter((r) => facts.model || r.floor !== null || r.roof)}
+  return ids.slice(ids.indexOf(item.level) + 1, ids.indexOf(level) + 1).some((over) => roomAt(drawn, point, over) !== null)
 }
 
 // The extent of an item on the floor after its turn (inches).
@@ -462,6 +465,7 @@ export function sceneHook(load) {
       this.names = this.store("get") === "on"
       this.pressNames()
       this.follow()
+      this.press()
       this.watch = new this.win.MutationObserver(() => this.updated())
       this.watch.observe(this.el, {attributes: true, attributeFilter: ["data-scene", "data-item", "data-room", "data-states"]})
       this.el.addEventListener("click", (e) => this.button(e))
@@ -476,28 +480,57 @@ export function sceneHook(load) {
     // chosen item or room draws its frame, on its level.
     updated() {
       const text = this.el.getAttribute("data-scene")
-      const fresh = text !== this.text
-      if (fresh) this.text = text, this.facts = JSON.parse(text)
-      const moved = this.follow()
-      if (this.three) fresh || moved ? this.build() : this.draw()
+      const [fresh, level] = [text !== this.text, this.level]
+      if (fresh) this.text = text, this.facts = JSON.parse(text), this.buttons()
+      this.follow()
+      this.press()
+      if (this.three) fresh || this.level !== level ? this.build() : this.draw()
     },
 
-    // The level of the chosen item, else of the chosen room, when the choice
-    // is new or goes to a different level: for example, the next room of the
-    // bar is on floor 2. Then the person can go to a different level, and
-    // the choice stays. In 3D, a level under the shown level shows already.
-    // Gives true for a new level.
+    // The buttons of the levels, for new facts: a house can get an attic, or
+    // lose its roof. When the shown level goes away, the first one shows.
+    buttons() {
+      const {levels, level} = this.facts
+      const [first, ...rest] = this.el.querySelectorAll("button[data-level]")
+      if ([first, ...rest].map((b) => b.dataset.level).join() !== levels.map((l) => l.id).join()) {
+        first.parentNode.replaceChildren(...levels.map(({id, name}) => {
+          const b = first.cloneNode(false)
+          b.dataset.level = id
+          b.textContent = name
+          return b
+        }))
+      }
+      const there = (id) => levels.some((l) => l.id === id)
+      if (!there(this.level)) this.level = level
+      if (!there(this.home)) this.home = level
+      if (!there(this.later)) this.later = null
+    },
+
+    // Shows the level of the chosen item, else of the chosen room, when the
+    // choice is new or goes to a different level: for example, the next room
+    // of the bar is on floor 2. Then the person can go to a different level,
+    // and the choice stays. When the item closes, the level of the chosen
+    // room before it comes back (`home`).
     follow() {
       const find = (list, name) => list.find((one) => one.id && one.id === this.el.getAttribute(name))
-      const chosen = find(this.facts.items, "data-item") || find(this.facts.rooms, "data-room")
-      const choice = chosen ? `${chosen.id} ${chosen.level}` : ""
-      if (choice === this.choice) return false
-      this.choice = choice
-      if (!chosen || chosen.level === this.level) return false
-      if (this.view === "3d" && shown(this.facts, this.level).has(chosen.level)) return false
-      this.level = chosen.level
-      this.press()
-      return true
+      const [item, room] = [find(this.facts.items, "data-item"), find(this.facts.rooms, "data-room")]
+      const key = (one) => (one ? `${one.id} ${one.level}` : "")
+      const was = this.choice || {item: "", room: ""}
+      this.choice = {item: key(item), room: key(room)}
+      const fresh = {item: item && this.choice.item !== was.item, room: room && this.choice.room !== was.room}
+      if (fresh.room) this.home = room.level
+      else if (fresh.item && !was.item) this.home = this.later || this.level
+      if (fresh.item) this.go(item.level)
+      else if (!item && room && (fresh.room || was.item)) this.go(this.home)
+      else if (!item && !room) this.later = null
+    },
+
+    // Goes to a level. In 3D, a level under the shown level shows already: it
+    // is the level of the next view from above (`later`).
+    go(level) {
+      const shows = this.view === "3d" && shown(this.facts, this.level).has(level)
+      this.later = shows ? level : null
+      if (!shows) this.level = level
     },
 
     destroyed() {
@@ -517,11 +550,13 @@ export function sceneHook(load) {
       const b = e.target.closest("button[data-view], button[data-level], button[data-names]")
       if (!b) return
       if (b.hasAttribute("data-names")) return this.toggleNames()
+      const level = this.level
       if (b.dataset.view) this.view = b.dataset.view
-      if (b.dataset.level) this.level = b.dataset.level
+      if (b.dataset.level) this.level = b.dataset.level, this.later = null
+      if (this.view === "top" && this.later) this.level = this.later, this.later = null
       this.press()
       // A new level cuts its walls at a new height.
-      if (this.three) b.dataset.level ? this.build() : this.show()
+      if (this.three) this.level !== level ? this.build() : this.show()
     },
 
     // The buttons of the view and of the level that show are pressed.
@@ -828,7 +863,7 @@ export function sceneHook(load) {
         el.dataset.ha = state
       }
       // A name is as wide as its room at most: a long name ends with "…".
-      // The words of a ghost have a contrast of 8.8 with their pill (WCAG AA:
+      // The words of a ghost have a contrast of 9.5 with their pill (WCAG AA:
       // 4.5). The colors of the scene do not follow the theme of the page.
       const looks = {
         ghost: "absolute -translate-x-1/2 -translate-y-full rounded-full bg-blue-900 px-2 text-xs text-blue-50",
@@ -932,17 +967,19 @@ export function sceneHook(load) {
     },
 
     // The item nearest to a tap that hits no item: the center of each item
-    // that shows, on the screen, NEAR pixels from the tap at most.
-    near(e) {
+    // that shows, on the screen, NEAR pixels from the tap at most. A tap on
+    // the floor of a room does not take an item of a level under the room.
+    near(e, floor) {
       const {T, renderer, group} = this.three
       const r = renderer.domElement.getBoundingClientRect()
       const {cx, cy} = this.facts.frame
+      const at = floor && fromScene(this.facts.frame, floor.x, floor.z)
       let best = null
       let reach = NEAR
       for (const g of group.children) {
         const item = g.userData.item
         const {x, y} = center(item, 0, 0)
-        if (!this.seen(g, {x, y})) continue
+        if (!this.seen(g, {x, y}) || (at && !this.seen(g, at))) continue
         const p = new T.Vector3(x * INCH - cx, item.base + (item.h * INCH) / 2, y * INCH - cy).project(this.camera())
         const far = Math.hypot(r.left + ((p.x + 1) / 2) * r.width - e.clientX, r.top + ((1 - p.y) / 2) * r.height - e.clientY)
         if (far <= reach) [best, reach] = [g, far]
@@ -994,7 +1031,7 @@ export function sceneHook(load) {
       if (!drag) return
       if (drag.moved) return this.drop(drag.movers)
       if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > TAP) return
-      const hit = drag.item || this.near(e)
+      const hit = drag.item || this.near(e, drag.floor)
       const tapped = hit && hit.userData.item
       if (this.readonly) return this.choose(tapped, drag.floor)
       if (tapped && tapped.ghost) return this.pushEvent("ha_add_device", {id: tapped.ghost})

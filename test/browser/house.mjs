@@ -421,7 +421,7 @@ async function van(page, name) {
   await page.waitForSelector("#van-notes:has-text('no power station')")
 
   // The van as one scene: from above, the person sees its inside, and drags
-  // the fridge. The model of the van loads after the page.
+  // the fridge. This van has no model of World to load.
   await page.waitForFunction((status) => document.querySelector(status).textContent === "", `${PICTURE} [data-status]`)
   await level(page, "inside")
   const vanFridge = await itemOf(page, "12 V fridge")
@@ -429,8 +429,7 @@ async function van(page, name) {
   await changed(page, "items", vanFridge, `${name}: the fridge moves in the van with a drag`)
   await check(page, `${name} van plan`)
 
-  // A tap on the cab chooses it: the seats of the picture let the tap
-  // through. The cab is fixed: a drag does not move it.
+  // A tap on the cab chooses it. The cab is fixed: a drag does not move it.
   const cab = await roomOf(page, "Cab")
   await tapOnPlan(page, middleOf(cab))
   await page.waitForSelector("#zone-bar:has-text('It stays where it is')")

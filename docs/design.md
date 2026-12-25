@@ -1501,8 +1501,13 @@ the levels, the rooms (or the zones), the items and their looks.
   as the lines of a plan. The roof shows the whole house.
 - A new choice shows its level: a room or an item of the list, the next
   room of the bar, or a link. Then the person can go to a different level,
-  and the choice stays. In 3D, the level stays when it shows the choice
-  already.
+  and the choice stays. When an item closes, the level that the person had
+  before it comes back with the chosen room. In 3D, the level stays when it
+  shows the choice already, and the next view from above shows the level of
+  the choice.
+- The buttons of the levels follow the house: a new attic gets its button,
+  and the button of a roof that goes away goes too. When the shown level
+  goes away, floor 1 shows.
 - The picture is less high while a room is the choice, so the bar of the
   room is on the screen of a phone.
 - From above, the back of the house (y = 0) is at the top of the screen,
@@ -1516,7 +1521,7 @@ the levels, the rooms (or the zones), the items and their looks.
   the chosen room has its name. The device keeps the choice. A name that
   would cover a name already there does not show, and the rooms go first.
   A ghost always has its name, and a device of Home Assistant its state.
-  The words of a ghost have a contrast of 8.8 with their pill. The names
+  The words of a ghost have a contrast of 9.5 with their pill. The names
   are for the eyes only (`aria-hidden`), so axe does not check them: the
   browser test measures this contrast.
 - From above is a blueprint: a grid with a line for each foot and a darker
