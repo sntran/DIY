@@ -724,7 +724,7 @@ defmodule DIYWeb.VanPage do
 
   # The zones and their items, as a list: for a screen reader, and for a
   # keyboard (it shows when it has the focus). The arrow keys move an item
-  # or a zone (the hook Plan).
+  # or a zone (the hook Scene).
   defp list(assigns) do
     assigns = assign(assigns, :zones, Build.zones(assigns.build, assigns.van.id))
 
