@@ -24,8 +24,9 @@ defmodule DIYWeb.Cutaway do
   the warm light of a lamp (the class `p-glow`). The van
   (`DIYWeb.VanCutaway`) keeps its look.
 
-  The page moves the items and the rooms with a script (the hook Plan,
-  `assets/js/plan.js`). The SVG gives the script what it needs:
+  The pages draw the house with `DIYWeb.SceneView`, and a person moves the
+  items there. This SVG is the picture of a link (`DIYWeb.Picture`). Its
+  attributes still have the facts of its parts:
 
   - the SVG: `data-axes`, `data-arrows`, `data-fit`, `data-start` and
     `data-open`.
@@ -842,8 +843,7 @@ defmodule DIYWeb.Cutaway do
   @doc """
   The label of a room for a camera: its name, near the front of the room,
   at a height (meters). A label on a roof is on its slope. Its rank is the
-  area of the room: where two labels overlap, the hook Plan shows the
-  label of the larger room.
+  area of the room.
   """
   def label(room, z, camera) do
     p = meters(room.plan)
@@ -1336,9 +1336,8 @@ defmodule DIYWeb.Cutaway do
     doc: "the state of each item of a device of Home Assistant (`DIYWeb.HomeAssistant`)"
 
   @doc """
-  The SVG of the cut-open house. The hook Plan moves, zooms, and sends the
-  changes to the page. The SVG is for the eyes: the list of the rooms on
-  the page gives the same facts.
+  The SVG of the cut-open house, for the picture of a link. The SVG is for
+  the eyes: the list of the rooms on the page gives the same facts.
   """
   def cutaway(assigns) do
     camera = assigns.view.camera
