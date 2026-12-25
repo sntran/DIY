@@ -15,6 +15,7 @@ import { createRequire } from "node:module"
 import assert from "node:assert/strict"
 import { fakeHomeAssistant } from "./fake_ha.mjs"
 import { fakeEcoFlow } from "./fake_ecoflow.mjs"
+import { INCH, center, toScene, topView } from "../../assets/js/scene.js"
 
 const require = createRequire(import.meta.url)
 const { chromium } = await import(process.env.PLAYWRIGHT ?? "playwright-core")
@@ -146,13 +147,80 @@ async function follow(page, selector) {
   await page.keyboard.press("Enter")
 }
 
-// The id of an item of the plan by its name, and of a room by its name.
-const itemId = (page, name) =>
-  page.evaluate((name) => [...document.querySelectorAll("g[data-item]")]
-    .find((g) => g.querySelector("title").textContent === name).getAttribute("data-item"), name)
-const roomId = (page, name) =>
-  page.evaluate((name) => [...document.querySelectorAll('li[id^="room-"]')]
-    .find((li) => li.querySelector("h3").textContent.trim().startsWith(name)).id.slice(5), name)
+// The scene of a house or of a van (the hook Scene, assets/js/scene.js).
+// The browser draws it on a canvas: so its items and its rooms are not
+// elements of the page. The server gives the facts of the scene (the
+// places and the sizes, in inches) in data-scene, and only the server
+// changes them. So new facts show that a change came to the server.
+const SCENE = "[phx-hook=Scene]"
+// The picture of the scene: the canvas, and the names and the marks over it.
+const PICTURE = `${SCENE} [data-canvas]`
+const facts = (page) => page.$eval(SCENE, (el) => JSON.parse(el.getAttribute("data-scene")))
+
+// An item, a ghost or a room of the scene, by its name.
+async function find(page, kind, name) {
+  const found = (await facts(page))[kind].find((one) => one.name === name)
+  assert.ok(found, `the scene has ${name}`)
+  return found
+}
+const itemOf = (page, name) => find(page, "items", name)
+const roomOf = (page, name) => find(page, "rooms", name)
+
+// The points of the plan (inches) on the page, in the view from above: with
+// the same math as the camera of the scene. The page scrolls to the scene.
+async function onPage(page, ...points) {
+  const canvas = page.locator(`${SCENE} canvas`)
+  await canvas.scrollIntoViewIfNeeded()
+  const box = await canvas.boundingBox()
+  const scene = await facts(page)
+  const view = topView(scene, box.width, box.height)
+  const [ux, , uz] = view.up
+  const pixels = box.width / 2 / view.halfW
+  return points.map(({ x, y }) => {
+    const [sx, , sz] = toScene(scene.frame, [x * INCH, y * INCH, 0])
+    const [dx, dz] = [sx - view.middle[0], sz - view.middle[1]]
+    // The way to the right on the screen is the way up, a quarter turn
+    // clockwise.
+    return {
+      x: box.x + box.width / 2 + (dz * ux - dx * uz) * pixels,
+      y: box.y + box.height / 2 - (dx * ux + dz * uz) * pixels,
+    }
+  })
+}
+
+// Waits for new facts of an item or of a room, and gives them.
+async function changed(page, kind, { id, name, ...before }, message) {
+  const at = JSON.stringify([before.x, before.y, before.room, before.plan])
+  await page.waitForFunction(([scene, kind, id, at]) => {
+    const one = JSON.parse(document.querySelector(scene).getAttribute("data-scene"))[kind].find((one) => one.id === id)
+    return JSON.stringify([one.x, one.y, one.room, one.plan]) !== at
+  }, [SCENE, kind, id, at]).catch(() => assert.fail(message))
+  return find(page, kind, name)
+}
+
+// The contrast of the words of an element with its background (WCAG).
+const contrast = (page, selector) => page.$eval(selector, (el) => {
+  // A color of CSS can have many forms: a canvas gives its red, its green
+  // and its blue.
+  const light = (color) => {
+    const paint = new OffscreenCanvas(1, 1).getContext("2d")
+    paint.fillStyle = color
+    paint.fillRect(0, 0, 1, 1)
+    const [r, g, b] = [...paint.getImageData(0, 0, 1, 1).data]
+      .map((value) => value / 255)
+      .map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const { color, backgroundColor } = getComputedStyle(el)
+  const [low, high] = [light(color), light(backgroundColor)].sort((a, b) => a - b)
+  return (high + 0.05) / (low + 0.05)
+})
+
+// A level of the scene: a floor of the house, or the inside of a van.
+async function level(page, id) {
+  await page.click(`${SCENE} button[data-level=${id}]`)
+  await page.waitForSelector(`${SCENE} button[data-level=${id}][aria-pressed=true]`)
+}
 
 // A drag with the mouse, in steps.
 async function drag(page, from, dx, dy) {
@@ -162,7 +230,37 @@ async function drag(page, from, dx, dy) {
   await page.mouse.up()
 }
 
-const center = (box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 })
+// The same drag on the plan of the scene, in inches.
+async function dragOnPlan(page, from, dx, dy) {
+  const [a, b] = await onPage(page, from, { x: from.x + dx, y: from.y + dy })
+  await drag(page, a, b.x - a.x, b.y - a.y)
+}
+
+// A tap on a point of the plan of the scene, in inches.
+async function tapOnPlan(page, point) {
+  const [at] = await onPage(page, point)
+  await page.mouse.click(at.x, at.y)
+}
+
+// The color of the picture of the scene at a point of the plan, in inches:
+// its red, its green and its blue. The scene draws a change at the next
+// frame.
+async function colorAt(page, point) {
+  const [at] = await onPage(page, point)
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  const picture = await page.screenshot({ clip: { x: at.x - 1, y: at.y - 1, width: 2, height: 2 } })
+  return page.evaluate(async (png) => {
+    const image = Object.assign(new Image(), { src: `data:image/png;base64,${png}` })
+    await image.decode()
+    const paint = new OffscreenCanvas(1, 1).getContext("2d")
+    paint.drawImage(image, 0, 0)
+    return [...paint.getImageData(0, 0, 1, 1).data].slice(0, 3)
+  }, picture.toString("base64"))
+}
+
+// The middle of a box on the page, and of a room on the plan.
+const middle = (box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 })
+const middleOf = ({ plan: { x, y, w, d } }) => ({ x: x + w / 2, y: y + d / 2 })
 
 // A CSV of Smart Meter Texas: 15-minute reads from July 2024 to June
 // 2025, with more use in the hot and the cold months.
@@ -322,29 +420,26 @@ async function van(page, name) {
   await page.waitForSelector("#item-stage", { state: "detached" })
   await page.waitForSelector("#van-notes:has-text('no power station')")
 
-  // The van cut open: the person zooms to its floor, and drags the fridge.
-  await page.click('div[id^="van-plan-"] button[data-focus=floor]')
-  const vanFridge = `g[data-item="${await itemId(page, "12 V fridge")}"]`
-  const vanFridgeAt = await page.getAttribute(vanFridge, "data-at")
-  await page.locator(vanFridge).scrollIntoViewIfNeeded()
-  await drag(page, center(await page.locator(vanFridge).boundingBox()), 8, 6)
-  await page.waitForFunction(([s, at]) => document.querySelector(s).getAttribute("data-at") !== at, [vanFridge, vanFridgeAt])
-    .catch(() => assert.fail(`${name}: the fridge moves in the van with a drag`))
+  // The van as one scene: from above, the person sees its inside, and drags
+  // the fridge. The model of the van loads after the page.
+  await page.waitForFunction((status) => document.querySelector(status).textContent === "", `${PICTURE} [data-status]`)
+  await level(page, "inside")
+  const vanFridge = await itemOf(page, "12 V fridge")
+  await dragOnPlan(page, center(vanFridge, 0, 0), -12, 18)
+  await changed(page, "items", vanFridge, `${name}: the fridge moves in the van with a drag`)
   await check(page, `${name} van plan`)
 
-  // A tap on the cab chooses it: the seats and the dash let the tap
-  // through. The cab is fixed.
-  const zoneId = (zone) =>
-    page.evaluate((zone) => [...document.querySelectorAll('#van-list li[id^="zone-"]')]
-      .find((li) => li.querySelector("h3").textContent.trim().startsWith(zone)).id.slice(5), zone)
-  const cab = `polygon[data-room="${await zoneId("Cab")}"]`
-  await page.locator(cab).scrollIntoViewIfNeeded()
-  await page.mouse.click(...Object.values(center(await page.locator(cab).boundingBox())))
+  // A tap on the cab chooses it: the seats of the picture let the tap
+  // through. The cab is fixed: a drag does not move it.
+  const cab = await roomOf(page, "Cab")
+  await tapOnPlan(page, middleOf(cab))
   await page.waitForSelector("#zone-bar:has-text('It stays where it is')")
+  await dragOnPlan(page, middleOf(cab), 0, -24)
   await check(page, `${name} van zone`)
+  assert.deepEqual((await roomOf(page, "Cab")).plan, cab.plan, `${name}: the cab stays where it is`)
 
   // The bed: its bar and its sheet.
-  await follow(page, `#choose-${await zoneId("Bed")}`)
+  await follow(page, `#choose-${(await roomOf(page, "Bed")).id}`)
   await page.waitForSelector("#zone-bar:has-text('Bed')")
   await page.click("#bar-change")
   await page.waitForSelector("#zone-sheet")
@@ -414,7 +509,11 @@ async function pool(page, name) {
   await check(page, `${name} pool turned`)
   await page.click("#item-stage .stage-back")
   await page.waitForSelector("#item-stage", { state: "detached" })
-  await page.waitForSelector("#plan-svg polygon.p-water", { state: "attached" })
+  // The pool is in the yard on the picture, with its water: it is blue at its
+  // middle.
+  await level(page, "ground")
+  const [red, green, blue] = await colorAt(page, center(await itemOf(page, "Pool"), 0, 0))
+  assert.ok(blue > 180 && blue > red + 40 && blue > green, `${name}: the water of the pool is ${[red, green, blue]}`)
 
   await follow(page, 'a[id^="add-"][aria-label="Add an item to Backyard"]')
   await page.waitForSelector("#add-sheet")
@@ -424,16 +523,15 @@ async function pool(page, name) {
   await page.click("#item-stage .stage-back")
   await page.waitForSelector("#item-stage", { state: "detached" })
 
-  // The person drags the dryer onto the washer: it goes on the washer
-  // (data-on).
-  await page.click("button[data-focus=ground]")
-  const [washerId, dryerId] = [await itemId(page, "Clothes washer"), await itemId(page, "Clothes dryer")]
-  const dryer = `g[data-item="${dryerId}"]`
-  const washer = center(await page.locator(`g[data-item="${washerId}"]`).boundingBox())
-  const from = center(await page.locator(dryer).boundingBox())
-  await drag(page, from, washer.x - from.x, washer.y - from.y)
-  await page.waitForSelector(`${dryer}[data-on="${washerId}"]`, { state: "attached" })
-    .catch(() => assert.fail(`${name}: the dryer goes on the washer with a drag`))
+  // The person drags the dryer onto the washer: it goes on the washer. Its
+  // corner is at the corner of the washer, and its bottom is over the floor.
+  await level(page, "ground")
+  const [washer, dryer] = [await itemOf(page, "Clothes washer"), await itemOf(page, "Clothes dryer")]
+  const [to, from] = [center(washer, 0, 0), center(dryer, 0, 0)]
+  await dragOnPlan(page, from, to.x - from.x, to.y - from.y)
+  const stacked = await changed(page, "items", dryer, `${name}: the dryer moves with a drag`)
+  assert.deepEqual([stacked.x, stacked.y], [washer.x, washer.y], `${name}: the dryer is at the place of the washer`)
+  assert.ok(stacked.base > dryer.base, `${name}: the dryer goes on the washer with a drag`)
   await check(page, `${name} dryer on the washer`)
 
   await follow(page, 'a[id^="add-"][aria-label="Add an item to Kitchen"]')
@@ -640,54 +738,77 @@ async function build(context, name) {
   await shared.waitForSelector("#adopt-confirm", { state: "detached" })
   await shared.close()
 
+  // The house as one scene. The browser draws it when three.js is there.
   await page.click("#go-in")
-  await page.waitForSelector("#plan-svg")
+  await page.waitForSelector("#house-scene canvas")
   await page.click("#plan-hint button")
   await page.waitForSelector("#plan-hint", { state: "detached" })
   await check(page, `${name} rooms`)
 
-  // The plan at scale: the person zooms to the first floor. A drag of the
-  // AC, held at its top: its top is over the house, but its space stays
-  // in the yard. So it moves in the yard, with no message.
-  await page.click("button[data-focus=ground]")
-  const ac = `g[data-item="${await itemId(page, "Central AC")}"]`
-  const [acAt, acIn] = [await page.getAttribute(ac, "data-at"), await page.getAttribute(ac, "data-in")]
-  const acBox = await page.locator(ac).boundingBox()
-  await drag(page, { x: acBox.x + acBox.width / 2, y: acBox.y + 3 }, 10, 6)
-  await page.waitForFunction(([s, at]) => document.querySelector(s).getAttribute("data-at") !== at, [ac, acAt])
-    .catch(() => assert.fail(`${name}: the AC moves with a drag at its top`))
-  assert.equal(await page.getAttribute(ac, "data-in"), acIn, `${name}: the AC stays in the yard`)
+  // The view from above, on floor 1. A drag of the AC, held at its edge at
+  // the wall of the house: the pointer goes over the kitchen, but the middle
+  // of the AC stays in the yard. So it moves in the yard, with no message.
+  await level(page, "ground")
+  const ac = await itemOf(page, "Central AC")
+  await dragOnPlan(page, { x: ac.x + ac.w / 2, y: ac.y + 3 }, 24, -9)
+  const acNow = await changed(page, "items", ac, `${name}: the AC moves with a drag at its edge`)
+  assert.equal(acNow.x, ac.x + 24, `${name}: the AC goes 2 feet to the right`)
+  assert.equal(acNow.room, ac.room, `${name}: the AC stays in the yard`)
   assert.equal(await page.locator("#flash-error").count(), 0, `${name}: no message after the drag`)
 
-  // The person zooms in, and drags the TV from the back wall to the middle
-  // of the living room.
-  await page.click("button[data-zoom=in]")
-  const tv = `g[data-item="${await itemId(page, "TV")}"]`
-  const tvAt = await page.getAttribute(tv, "data-at")
-  await drag(page, center(await page.locator(tv).boundingBox()), -24, 40)
-  await page.waitForFunction(([s, at]) => document.querySelector(s).getAttribute("data-at") !== at, [tv, tvAt])
-    .catch(() => assert.fail(`${name}: the TV moves with a drag`))
+  // The person drags the TV from the back wall to the middle of the living
+  // room.
+  const tv = await itemOf(page, "TV")
+  await dragOnPlan(page, center(tv, 0, 0), 36, 100)
+  await changed(page, "items", tv, `${name}: the TV moves with a drag`)
 
-  // A tap on the kitchen chooses it. The handle of its left wall moves the
-  // wall.
-  const kitchen = `polygon[data-room="${await roomId(page, "Kitchen")}"]`
-  await page.mouse.click(...Object.values(center(await page.locator(kitchen).boundingBox())))
+  // In 3D, a drag turns the house, and it moves no item.
+  const [scene, canvas] = [await facts(page), page.locator("#house-scene canvas")]
+  await page.click("#house-scene button[data-view='3d']")
+  await page.waitForSelector("#house-scene button[data-view='3d'][aria-pressed=true]")
+  await canvas.scrollIntoViewIfNeeded()
+  const front = await canvas.screenshot()
+  await drag(page, middle(await canvas.boundingBox()), 80, 0)
+  assert.ok(!front.equals(await canvas.screenshot()), `${name}: a drag turns the house in 3D`)
+  assert.deepEqual(await facts(page), scene, `${name}: a drag in 3D moves no item`)
+  await check(page, `${name} rooms in 3D`)
+  await page.click("#house-scene button[data-view=top]")
+  await page.waitForSelector("#house-scene button[data-view=top][aria-pressed=true]")
+
+  // A tap on the kitchen chooses it.
+  await tapOnPlan(page, middleOf(await roomOf(page, "Kitchen")))
   await page.waitForSelector("#room-bar:has-text('Kitchen')")
   await check(page, `${name} room`)
-  // The arrows of the bar go to the next room and back. The outline of
-  // the new room is on the plan on the screen.
+  // The arrows of the bar go to the next room and back. The frame of the
+  // new room is on the picture, at the place of the room.
   await page.click("#room-next")
   await page.waitForSelector("#room-bar:has-text('Living room')")
-  await page.waitForTimeout(300)
-  const [screen, line] = [await page.locator("#plan-svg").boundingBox(), await page.locator("[data-outline]").boundingBox()]
-  assert.ok(line.x >= screen.x - 1 && line.y >= screen.y - 1 && line.x + line.width <= screen.x + screen.width + 1 &&
-    line.y + line.height <= screen.y + screen.height + 1, `${name}: the next room is on the screen`)
+  await page.waitForSelector(`${PICTURE} span:has-text('Living room')`)
+  const { x, y, w, d } = (await roomOf(page, "Living room")).plan
+  const [a, b] = await onPage(page, { x, y }, { x: x + w, y: y + d })
+  const [screen, frame] = [await canvas.boundingBox(), await page.locator(`${PICTURE} .border-dashed`).boundingBox()]
+  assert.ok(frame.x >= screen.x - 1 && frame.y >= screen.y - 1 && frame.x + frame.width <= screen.x + screen.width + 1 &&
+    frame.y + frame.height <= screen.y + screen.height + 1, `${name}: the next room is on the picture`)
+  assert.ok(Math.abs(frame.x - a.x) < 3 && Math.abs(frame.y - a.y) < 3 && Math.abs(frame.x + frame.width - b.x) < 3 &&
+    Math.abs(frame.y + frame.height - b.y) < 3, `${name}: the frame is round the next room`)
   await page.click("#room-before")
   await page.waitForSelector("#room-bar:has-text('Kitchen')")
-  const plan = await page.getAttribute(kitchen, "data-plan")
-  await drag(page, center(await page.locator('circle[data-handle="x0"]').boundingBox()), -26, -15)
-  await page.waitForFunction(([s, p]) => document.querySelector(s).getAttribute("data-plan") !== p, [kitchen, plan])
-    .catch(() => assert.fail(`${name}: the left wall of the kitchen moves with its handle`))
+  // A drag on the chosen kitchen moves it to the left, with its items.
+  const [kitchen, stove] = [await roomOf(page, "Kitchen"), await itemOf(page, "Stove and oven")]
+  await dragOnPlan(page, middleOf(kitchen), -24, 0)
+  const kitchenNow = await changed(page, "rooms", kitchen, `${name}: the kitchen moves with a drag`)
+  assert.deepEqual(kitchenNow.plan, { ...kitchen.plan, x: kitchen.plan.x - 24 })
+  assert.equal((await itemOf(page, "Stove and oven")).x, stove.x - 24, `${name}: the stove moves with the kitchen`)
+  // Its sheet gives it a size: 2 feet more, up to the living room.
+  await page.click("#bar-change")
+  await page.waitForSelector("#room-sheet")
+  await check(page, `${name} room sheet`)
+  await page.fill("#room-sheet input[name=w]", String(kitchen.plan.w / 12 + 2))
+  await page.click("#room-sheet button:has-text('Set the size')")
+  const wider = await changed(page, "rooms", kitchenNow, `${name}: the kitchen gets a size`)
+  assert.deepEqual(wider.plan, { ...kitchenNow.plan, w: kitchen.plan.w + 24 })
+  await page.click("#room-sheet a[data-close]")
+  await page.waitForSelector("#room-sheet", { state: "detached" })
   // The living room is next to the kitchen. So the button that moves the
   // kitchen to it cannot move, but it keeps the focus, and the page says
   // why.
@@ -743,10 +864,9 @@ async function build(context, name) {
   // The list of the rooms shows while it has the focus: first the focus
   // goes away, as with a tap on the page.
   await page.evaluate(() => document.activeElement?.blur())
-  const fridgeId = await itemId(page, "Fridge")
-  const spot = await page.locator(`#plan-item-${fridgeId}`).boundingBox()
-  await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2)
-  await page.waitForSelector(`#item-stage-${fridgeId}`)
+  const fridgeOnPlan = await itemOf(page, "Fridge")
+  await tapOnPlan(page, center(fridgeOnPlan, 0, 0))
+  await page.waitForSelector(`#item-stage-${fridgeOnPlan.id}`)
   if (!(await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches))) {
     const shown = new Set()
     for (let i = 0; i < 15; i++) {
@@ -793,22 +913,23 @@ async function build(context, name) {
   await page.keyboard.press("Escape")
   await page.waitForSelector("#item-stage", { state: "detached" })
 
-  // The list chooses a bedroom on floor 2: floor 2 comes, and floor 1
-  // hides.
-  await follow(page, `#choose-${await roomId(page, "Bedroom 1")}`)
+  // The list chooses a bedroom on floor 2: floor 2 comes, with a frame round
+  // the room.
+  const level2 = "#house-scene button[data-level=f2][aria-pressed=true]"
+  assert.equal(await page.locator(level2).count(), 0)
+  await follow(page, `#choose-${(await roomOf(page, "Bedroom 1")).id}`)
   await page.waitForSelector("#room-bar:has-text('Bedroom 1')")
-  await page.waitForSelector("#plan-svg[data-dim=f2]")
-  await page.waitForSelector("button[data-focus=f2][aria-pressed=true]")
+  await page.waitForSelector(level2)
+  await page.waitForSelector(`${PICTURE} .border-dashed`)
   await check(page, `${name} a room on floor 2`)
   await page.click("#room-bar a[aria-label=Close]")
   await page.waitForSelector("#room-bar", { state: "detached" })
   // The list opens the computer on floor 2 while floor 1 shows: floor 2
   // comes.
-  await page.click("button[data-focus=ground]")
-  await page.waitForSelector("#plan-svg[data-dim=ground]")
+  await level(page, "ground")
   await follow(page, 'a[id^="item-"]:has-text("Computer")')
   await page.waitForSelector("#item-stage")
-  await page.waitForSelector("#plan-svg[data-dim=f2]")
+  await page.waitForSelector(level2)
   await page.click("#item-stage .stage-back")
   await page.waitForSelector("#item-stage", { state: "detached" })
 
@@ -864,9 +985,9 @@ async function build(context, name) {
   await page.waitForFunction(
     (selector) => {
       const light = document.querySelector(selector)
-      return light && getComputedStyle(light).fill === "rgb(34, 197, 94)"
+      return light && getComputedStyle(light).color === "rgb(34, 197, 94)"
     },
-    `g.p-hub-label[data-item="${hub}"] .i-ha-light`,
+    `${PICTURE} [data-hub="${hub}"] .i-ha-light`,
   )
   await page.waitForSelector("#item-stage [data-stage=landed]")
   await check(page, `${name} Home Assistant`)
@@ -901,44 +1022,43 @@ async function build(context, name) {
   await page.goto(`${site}/inside`)
   await connected(page)
   await page.waitForSelector("#ha-ghosts:has-text('4 devices of Home Assistant are not in the house yet.')")
-  assert.equal(await page.locator("#plan-svg g.p-ghost").count(), 4)
-  // A ghost is pale and blue, with a dashed edge: not the colors of an
-  // item. Its edge has a contrast of 3:1 at least on the floors.
-  const look = await page.$eval("#plan-svg g.p-ghost polygon:not(.p-shadow)", (polygon) => {
-    const style = getComputedStyle(polygon)
-    return { stroke: style.stroke, dash: style.strokeDasharray }
-  })
-  assert.ok(["rgb(11, 51, 117)", "rgb(187, 222, 251)"].includes(look.stroke), `the edge of a ghost is ${look.stroke}`)
-  assert.equal(look.dash, "3px, 2px")
-  // On a hidden layer, the pill of a ghost takes no tap.
-  const hidden = await page.evaluate(() => {
-    const svg = document.getElementById("plan-svg")
-    const pill = document.querySelector("#plan-ground .p-ghost-label text")
-    const box = pill.getBoundingClientRect()
-    const point = [box.x + box.width / 2, box.y + box.height / 2]
-    const before = document.elementFromPoint(...point)?.closest("[data-ghost]") != null
-    svg.setAttribute("data-dim", "f2")
-    const after = document.elementFromPoint(...point)?.closest("[data-ghost]") != null
-    svg.removeAttribute("data-dim")
-    return { before, after }
-  })
-  assert.deepEqual(hidden, { before: true, after: false })
+  const ghosts = async () => (await facts(page)).items.filter((item) => item.ghost).map((item) => item.name).sort()
+  assert.deepEqual(await ghosts(), ["Backup battery", "Ceiling Lights", "Living Room TV", "Patio fan"])
+  // From above, each ghost has a pill with its name. Its words have a
+  // contrast of 4.5:1 at least: the names are not for a screen reader, so
+  // axe does not check them.
+  const pill = (name) => `${PICTURE} span:text-is("${name}")`
+  for (const ghost of await ghosts()) await page.waitForSelector(pill(ghost))
+  const words = await contrast(page, pill("Living Room TV"))
+  assert.ok(words >= 4.5, `${name}: the words of a ghost have a contrast of ${words.toFixed(2)}`)
+  // On floor 2, the ghosts of floor 1 have no name, and take no tap: a tap at
+  // the place of one chooses the room of floor 2 over it.
+  const tvGhost = await itemOf(page, "Living Room TV")
+  await level(page, "f2")
+  await page.waitForSelector(pill("Living Room TV"), { state: "detached" })
+  await tapOnPlan(page, center(tvGhost, 0, 0))
+  await page.waitForSelector("#room-bar:has-text('Floor 2')")
+  assert.equal((await ghosts()).length, 4, `${name}: a tap on floor 2 adds no ghost of floor 1`)
+  await page.click("#room-bar a[aria-label=Close]")
+  await page.waitForSelector("#room-bar", { state: "detached" })
+  await level(page, "ground")
   await check(page, `${name} ghosts`)
   // Each run of the walk starts with the lights on.
   homeAssistant.set("light.ceiling", "on")
   await follow(page, "#plan-list button:has-text('Add Ceiling Lights from Home Assistant')")
   await page.waitForSelector("#item-stage #ha-device:has-text('This is Ceiling Lights in Home Assistant.')")
   await page.waitForSelector("#item-stage [data-stage=landed]")
-  // The lights are on: the switch, the words, and the plan tell it.
+  // The lights are on: the switch, the words, and a dot on the picture tell
+  // it.
   await page.waitForSelector("#ha-switch[role=switch][aria-checked=true]")
   await page.waitForSelector("#ha-power-state:has-text('It is on.')")
-  await page.waitForSelector("#plan-svg g.p-item[data-ha=on]")
+  await page.waitForSelector(`${PICTURE} [data-ha=on]`)
   await check(page, `${name} ghost item`)
   // The switch turns the lights off in Home Assistant.
   await page.click("#ha-switch")
   await page.waitForSelector("#ha-switch[aria-checked=false]")
   await page.waitForSelector("#ha-power-state:has-text('It is off.')")
-  await page.waitForSelector("#plan-svg g.p-item[data-ha=off]")
+  await page.waitForSelector(`${PICTURE} [data-ha=off]`)
   await page.waitForSelector("#item-stage .stage[data-ha=off]")
   assert.deepEqual(homeAssistant.calls.at(-1), { domain: "light", service: "turn_off", ids: ["light.ceiling"] })
   // A person turns them on in Home Assistant: the page follows.
@@ -956,15 +1076,11 @@ async function build(context, name) {
   await page.waitForSelector("#ha-energy:has-text('The estimate for the same months')")
   await page.click("#item-stage .stage-back")
   await page.waitForSelector("#item-stage", { state: "detached" })
-  await page.waitForSelector('#plan-svg g.p-ghost[data-ghost="lights"]', { state: "detached" })
-  // The largest face of the ghost of the TV, for a tap.
-  const face = await page.evaluate(() => {
-    const boxes = [...document.querySelectorAll('#plan-svg g.p-ghost[data-ghost="tv"] polygon')]
-      .map((polygon) => polygon.getBoundingClientRect())
-    const box = boxes.reduce((a, b) => (b.width * b.height > a.width * a.height ? b : a))
-    return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-  })
-  await page.mouse.click(face.x, face.y)
+  assert.deepEqual(await ghosts(), ["Backup battery", "Living Room TV", "Patio fan"])
+  // A tap on the ghost of the TV on the picture. First the focus goes away
+  // from the list of the rooms, so the list hides.
+  await page.evaluate(() => document.activeElement?.blur())
+  await tapOnPlan(page, center(await itemOf(page, "Living Room TV"), 0, 0))
   // The house has a TV of the preset: the panel tells that it can be the
   // same TV.
   await page.waitForSelector("#item-stage #ha-twin")
@@ -1080,7 +1196,7 @@ async function build(context, name) {
   await page.click("#item-stage .stage-back")
   await page.waitForSelector("#item-stage", { state: "detached" })
   // After the disconnect, no ghost.
-  assert.equal(await page.locator("#plan-svg [data-ghost]").count(), 0)
+  assert.deepEqual(await ghosts(), [])
 
   // The sign-in page that no tab of the app opened, for example from a link
   // of a different site. It does not leave the app, and tells the error.
@@ -1212,6 +1328,9 @@ for (const colorScheme of ["light", "dark"]) {
     await connected(page)
     await other.waitForSelector('a[id^="item-"]', { state: "attached" })
     const before = await other.$$eval('a[id^="item-"]', (items) => items.length)
+    // The browser draws a tab at the back one time each second. So the first
+    // tab comes to the front again.
+    await page.bringToFront()
     await follow(page, 'a[id^="add-"][aria-label="Add an item to Backyard"]')
     await page.click("#add-pool_pump")
     await other.waitForFunction((n) => document.querySelectorAll('a[id^="item-"]').length > n, before)
@@ -1224,6 +1343,7 @@ for (const colorScheme of ["light", "dark"]) {
     await page.waitForSelector(".phx-connected")
     // The new LiveView restores the build: the pool pump is there.
     await page.waitForSelector("#item-stage:has-text('Pool pump')")
+    await other.close()
     await page.click("#item-stage .stage-back")
     await page.waitForSelector("#item-stage", { state: "detached" })
     await page.click("nav >> text=House")
@@ -1428,7 +1548,7 @@ for (const colorScheme of ["light", "dark"]) {
     await check(page, `${name} front with a plan`)
     // A tap on the house goes in.
     await page.click("#house-picture")
-    await page.waitForSelector("#plan-svg")
+    await page.waitForSelector("#house-scene canvas")
 
     // A station that is too small for its items: the warning.
     await page.click("nav >> text=Rooms")
