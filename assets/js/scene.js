@@ -45,6 +45,8 @@
 // to X = x - cx and Z = y - cy (meters), with the center (cx, cy) of the
 // frame. Y is up.
 
+import {inside} from "./stage.js"
+
 export const INCH = 0.0254
 // The scripts of three.js 0.128 (priv/static/scene/three).
 export const SCRIPTS = ["/scene/three/three.min.js", "/scene/three/GLTFLoader.js", "/scene/three/OrbitControls.js"]
@@ -472,6 +474,8 @@ export function sceneHook(load) {
       this.root = this.el.closest("[data-plan-root]") || this.el
       this.onKey = (e) => this.key(e)
       this.root.addEventListener("keydown", this.onKey)
+      this.onStage = (e) => this.stage(e.detail)
+      this.el.ownerDocument.addEventListener("stage:item", this.onStage)
       this.ready = load().then(() => this.start(this.win.THREE), (error) => this.fail(error))
     },
 
@@ -536,7 +540,41 @@ export function sceneHook(load) {
     destroyed() {
       this.watch.disconnect()
       this.root.removeEventListener("keydown", this.onKey)
+      this.el.ownerDocument.removeEventListener("stage:item", this.onStage)
       if (this.three) this.three.renderer.dispose(), this.three.observer.disconnect()
+    },
+
+    // The stage of an item (assets/js/stage.js) asks for the box of the item
+    // on the page. The item does not show in the scene while it is on the
+    // stage (`away`): it flies out of its place, and back to it.
+    stage(detail) {
+      const away = detail.away ? detail.id : null
+      const fresh = away !== this.away
+      this.away = away
+      if (!this.three) return
+      detail.rect = this.rect(detail.id)
+      if (fresh) this.show()
+    },
+
+    // The box of an item on the page (pixels), round the 8 corners of its
+    // space. Null when the item does not show, or is out of the picture.
+    rect(id) {
+      const {T, renderer} = this.three
+      const item = this.facts.items.find((i) => i.id === id)
+      if (!item || !shown(this.facts, this.level).has(item.level)) return null
+      const canvas = renderer.domElement.getBoundingClientRect()
+      const [ew, ed] = extent(item)
+      const [xs, ys] = [[], []]
+      for (const x of [item.x, item.x + ew])
+        for (const y of [item.y, item.y + ed])
+          for (const z of [item.base, item.base + item.h * INCH]) {
+            const at = new T.Vector3(...toScene(this.facts.frame, [x * INCH, y * INCH, z])).project(this.camera())
+            xs.push(canvas.left + ((at.x + 1) / 2) * canvas.width)
+            ys.push(canvas.top + ((1 - at.y) / 2) * canvas.height)
+          }
+      const [left, top] = [Math.min(...xs), Math.min(...ys)]
+      const rect = {left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top}
+      return inside(rect, canvas) ? rect : null
     },
 
     fail(error) {
@@ -777,7 +815,7 @@ export function sceneHook(load) {
         if (g.userData.grid) g.visible = this.view === "top"
         for (const m of g.children) if (m.userData.pattern) m.visible = this.view === "3d"
       }
-      for (const g of group.children) g.visible = levels.has(g.userData.item.level)
+      for (const g of group.children) g.visible = levels.has(g.userData.item.level) && !(this.away && g.userData.id === this.away)
       controls.enabled = this.view === "3d"
       // A scene that only shows lets a finger scroll the page from above:
       // there is nothing to drag. In 3D, a finger turns the house.

@@ -361,9 +361,14 @@ function setup(sceneFacts = facts, {three = fakeThree(), root = true, storage = 
   const attrs = {"data-scene": JSON.stringify(sceneFacts), "data-item": null, "data-room": null, "data-states": "{}"}
   if (readonly) attrs["data-readonly"] = ""
   const listeners = {}
+  const docListeners = {}
   const rootEl = {listeners: {}, addEventListener(t, f) { this.listeners[t] = f }, removeEventListener(t) { delete this.listeners[t] }}
   const el = {
-    ownerDocument: {defaultView: win},
+    ownerDocument: {
+      defaultView: win,
+      addEventListener: (t, f) => (docListeners[t] = f),
+      removeEventListener: (t) => delete docListeners[t],
+    },
     getAttribute: (k) => attrs[k],
     hasAttribute: (k) => k in attrs && attrs[k] !== null,
     // The hook changes the attributes of a scene that only shows: the page
@@ -380,7 +385,7 @@ function setup(sceneFacts = facts, {three = fakeThree(), root = true, storage = 
   const hook = Object.assign({el, pushEvent: (n, p, cb) => (pushed.push([n, p]), cb && cb())}, sceneHook(() => Promise.resolve()))
   const flush = () => { while (frames.length) frames.shift()() }
   const change = (k, v) => ((attrs[k] = v), watched())
-  return {hook, three, attrs, status, picked, canvasBox, buttons, listeners, rootEl, el, pushed, flush, frames, change, resize: () => observed(), win, storage}
+  return {hook, three, attrs, status, picked, canvasBox, buttons, listeners, docListeners, rootEl, el, pushed, flush, frames, change, resize: () => observed(), win, storage}
 }
 
 const click = (t, b) => t.listeners.click({target: {closest: () => b}})
@@ -539,6 +544,43 @@ test("a hidden canvas does not draw; the end stops the scene", async () => {
   assert.equal(t.three.log.disposed, true)
   assert.equal(t.three.log.disconnected, true)
   assert.equal(t.rootEl.listeners.keydown, undefined)
+  assert.deepEqual(t.docListeners, {})
+})
+
+test("the stage of an item gets the box of the item, and the scene hides it", async () => {
+  const t = setup()
+  const ask = (id, away = true) => {
+    const detail = {id, away, rect: null}
+    t.docListeners["stage:item"]({detail})
+    return detail.rect
+  }
+  const shows = (id) => t.hook.three.group.children.find((g) => g.userData.id === id).visible
+  t.hook.mounted()
+  // A page that opens with the stage of an item: the picture is not there
+  // yet. Its first draw does not show the item.
+  assert.equal(ask("i1"), null)
+  await t.hook.ready
+  t.flush()
+  assert.equal(shows("i1"), false)
+  // The fridge: 30 by 20 in after its turn, with its corner at (10, 10) in.
+  // The fake camera puts a point at x / 10 and -z / 10 of a canvas of 100
+  // by 200 px.
+  const {cx, cy} = facts.frame
+  const box = ask("i1")
+  near(box.left, (((10 * INCH - cx) / 10 + 1) / 2) * 100)
+  near(box.top, ((1 + (10 * INCH - cy) / 10) / 2) * 200)
+  near(box.width, 30 * INCH * 5)
+  near(box.height, 20 * INCH * 10)
+  // The stage closes: the scene shows the item again.
+  ask("i1", false)
+  t.flush()
+  assert.equal(shows("i1"), true)
+  // No box: an item of a level that hides, an item that is not there, and
+  // an item out of the picture.
+  assert.equal(ask("i2"), null)
+  assert.equal(ask("i9"), null)
+  t.change("data-scene", JSON.stringify({...facts, frame: {cx: 100, cy: 2}}))
+  assert.equal(ask("i1"), null)
 })
 
 test("a new scene builds again; the chosen item or room has a frame", async () => {

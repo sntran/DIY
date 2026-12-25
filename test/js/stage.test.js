@@ -4,8 +4,8 @@ import {test} from "node:test"
 import assert from "node:assert/strict"
 import fc from "fast-check"
 import {
-  OUT, BACK, PING, ZOOM, FRONT, SCREEN_W, zoomPose, posedBox, tapScreenOf, SCREEN_MIN, screenAt, numbers, easeOut, easeIn, frameAt, rectOf, restPose, areaOf, placement, pointAt,
-  screenOf, between, transformOf, fly, inside, cssString, browserParts, pageParts, stageHook,
+  OUT, BACK, PING, ZOOM, FRONT, SCREEN_W, zoomPose, posedBox, tapScreenOf, SCREEN_MIN, screenAt, numbers, easeOut, easeIn, frameAt, restPose, areaOf, placement, pointAt,
+  screenOf, between, transformOf, fly, inside, browserParts, pageParts, stageHook,
   TURN_PX, SLOP, ZOOM_STEP, clamp, regionsOf, turnFor, zoomAround, spread, middle,
 } from "../../assets/js/stage.js"
 
@@ -35,21 +35,8 @@ test("the frame of a part of the flight", () => {
 })
 
 const rect = (left, top, width, height) => ({left, top, width, height, right: left + width, bottom: top + height})
-const polygon = (r) => ({getBoundingClientRect: () => r})
 
-test("the box of an item on the plan has its polygons and the crown of a tree, but not its shadow", () => {
-  const group = {
-    querySelectorAll(selector) {
-      assert.equal(selector, "polygon:not(.p-shadow), polygon.p-crown")
-      return [polygon(rect(10, 20, 5, 5)), polygon(rect(12, 18, 10, 3)), polygon(rect(0, 0, 0, 0))]
-    },
-  }
-  assert.deepEqual(rectOf(group), {left: 10, top: 18, width: 12, height: 7})
-  assert.equal(rectOf(null), null)
-  assert.equal(rectOf({querySelectorAll: () => [polygon(rect(5, 5, 0, 0))]}), null)
-})
-
-test("the rest pose puts the first frame on the item of the plan", () => {
+test("the rest pose puts the first frame on the item of the scene", () => {
   // A box of 200 by 100 with a view of 100 by 100. The SVG is 100 by 100,
   // at the middle of the box: 50 px from its left.
   const box = rect(20, 30, 200, 100)
@@ -241,12 +228,11 @@ test("the area of the model, its place, a point on it, and the screen of a hub",
   close(b / a, 0.1)
 })
 
-test("a rect in a box, and a text in a CSS string", () => {
+test("a rect in a box", () => {
   const box = {left: 0, top: 0, width: 100, height: 100}
   assert.equal(inside({left: 40, top: 40, width: 10, height: 10}, box), true)
   assert.equal(inside({left: 140, top: 40, width: 10, height: 10}, box), false)
   assert.equal(inside({left: 40, top: -40, width: 10, height: 10}, box), false)
-  assert.equal(cssString('i7"] { x } [a="'), 'i7\\"] { x } [a=\\"')
 })
 
 // An element with attributes, as the DOM has them.
@@ -267,8 +253,9 @@ const classes = () => {
   return {set, add: (name) => set.add(name), remove: (name) => set.delete(name), contains: (name) => set.has(name)}
 }
 
-// A fake page: a plan with the item, and the stage of the item. The plan
-// can be up (top < 0) and out of the page. As with LiveView, an attribute
+// A fake page: a scene with the item, and the stage of the item. The item
+// can be up (top < 0) and out of the page, or not in the scene (a scene
+// that has no picture yet). As with LiveView, an attribute
 // that a command sets is on the element at once, and a patch keeps it. A
 // patch puts the other attributes back to those of the server. The title
 // takes the focus only when the panel shows. The page is narrow (the panel
@@ -276,26 +263,28 @@ const classes = () => {
 // A station has its touch screen (screen "tap"). The model has its frames
 // of the flight, and two turns (data-turn), each with its face. The model
 // has its keys (tools), or none.
-function page({reduce = false, plan = true, onPlan = true, start = "-5 -10 10 20", top = 0, rem = 16, screen = false, restored = false, tools = true} = {}) {
+function page({reduce = false, scene = true, start = "-5 -10 10 20", top = 0, rem = 16, screen = false, restored = false, tools = true} = {}) {
   const time = clock()
   const timers = []
   const listeners = new Map()
   const resize = new Map()
-  const head = []
+  const asked = []
   const focus = []
   const doc = {
     activeElement: null,
-    head: {append: (el) => head.push(el)},
+    // The scene writes the box of the item in the event.
+    dispatchEvent({type, detail}) {
+      asked.push([type, detail.id, detail.away])
+      if (scene) detail.rect = rect(100, 500 + top, 6, 12)
+    },
     defaultView: {
+      CustomEvent: class { constructor(type, {detail}) { Object.assign(this, {type, detail}) } },
       addEventListener: (type, f) => resize.set(type, f),
       removeEventListener: (type, f) => resize.get(type) === f && resize.delete(type),
     },
     addEventListener: (type, f) => listeners.set(type, f),
     removeEventListener: (type, f) => listeners.get(type) === f && listeners.delete(type),
-    createElement: (tag) => ({tag, textContent: "", remove() { head.splice(head.indexOf(this), 1) }}),
     getElementById(id) {
-      if (id === "plan-svg") return {getBoundingClientRect: () => rect(0, top, 390, onPlan ? 800 : 100)}
-      if (plan && id === "plan-item-i7") return {querySelectorAll: () => [polygon(rect(100, 500 + top, 6, 12))]}
       if (id === "param-watts-field") return field
       return null
     },
@@ -436,12 +425,12 @@ function page({reduce = false, plan = true, onPlan = true, start = "-5 -10 10 20
   const turned = () => turns.findIndex((f) => !f.hasAttribute("hidden")) + 1
   const scale = () => Number(model.style.transform.match(/scale\((.*)\)/)[1])
   return {
-    hook, time, timers, head, focus, frames, turns, model, panel, js, attrs, patch, listeners, resize, press, click, closeLink,
+    hook, time, timers, asked, focus, frames, turns, model, panel, js, attrs, patch, listeners, resize, press, click, closeLink,
     visible, turned, scale, el, spots, field, screen: hubScreen, events, pointer, wheel, tap, tool, captured, toolbar,
   }
 }
 
-test("the stage places the model and its tags, and flies the item out of the plan", () => {
+test("the stage places the model and its tags, and flies the item out of the scene", () => {
   const p = page()
   assert.deepEqual(p.js.states, ["placed"])
   // A narrow page: the model is over the panel, in an area of 358 by 314
@@ -454,14 +443,14 @@ test("the stage places the model and its tags, and flies the item out of the pla
   close(Number.parseFloat(p.spots[0].style.top), 25.42 + 50 * 2.9516)
   // The notch of the panel points at the middle of the model.
   assert.equal(p.panel.style["--notch"], "24px")
-  // The item on the plan does not show, with its id in a CSS string.
-  assert.equal(p.head[0].textContent, '[id="plan-item-i7"] { opacity: 0 }')
   // The flight starts at the next frame of the page.
   assert.equal(p.model.style.visibility, "hidden")
   p.time.tick(0)
   assert.equal(p.model.style.visibility, "")
+  // The scene does not show the item, and gives its box.
+  assert.deepEqual(p.asked, [["stage:item", "i7", true]])
   assert.equal(p.visible(), 0)
-  // The item on the plan is 6 px wide. The first frame is 10 units wide,
+  // The item in the scene is 6 px wide. The first frame is 10 units wide,
   // with 3 px for each unit: a box of 300 px for 100 units.
   close(p.scale(), 0.2)
   p.time.tick(OUT / 2)
@@ -529,7 +518,8 @@ test("a close flies the item back, and then closes the stage", () => {
 
   // The stage goes away: the item shows again, and the focus goes back.
   p.hook.destroyed()
-  assert.equal(p.head.length, 0)
+  // The scene shows the item again.
+  assert.deepEqual(p.asked.at(-1), ["stage:item", "i7", false])
   assert.equal(p.listeners.has("keydown"), false)
   assert.equal(p.resize.has("resize"), false)
   assert.equal(p.focus.at(-1), "before")
@@ -553,7 +543,7 @@ test("a close in the flight out goes back from where the model is", () => {
 })
 
 test("a close before the flight out starts, and a stage that goes away before or in a flight", () => {
-  for (const options of [{}, {plan: false}]) {
+  for (const options of [{}, {scene: false}]) {
     const p = page(options)
     p.press("Escape")
     p.time.tick(0)
@@ -671,7 +661,7 @@ test("an item that is not on the plan, or not in its view, comes from the middle
   // Three cases: no item on the plan, an item out of the view of the plan,
   // and a plan out of the page. In the last case, the page is down at the
   // list of the rooms.
-  for (const options of [{plan: false}, {onPlan: false}, {top: -1000}]) {
+  for (const options of [{scene: false}, {top: -1000}]) {
     const p = page(options)
     p.time.tick(0)
     assert.equal(p.scale(), 0.2)
