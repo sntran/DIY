@@ -220,7 +220,20 @@ defmodule DIYWeb.Inside do
         </div>
       </div>
 
-      <div id="house-plan" data-plan-root class="space-y-2">
+      <%!-- The height of the picture leaves space for the bar of the chosen
+        room. The scene keeps its children as they are (phx-update="ignore"):
+        so the height is a variable of the element round it. --%>
+      <div
+        id="house-plan"
+        data-plan-root
+        class={[
+          "space-y-2",
+          if(@chosen,
+            do: "[--scene-h:max(12rem,calc(100dvh-26rem))]",
+            else: "[--scene-h:max(12rem,calc(100dvh-19rem))]"
+          )
+        ]}
+      >
         <%!-- Under the picture: the bar of the chosen room, or the button to add a room. --%>
         <SceneView.scene
           id="house-scene"
@@ -228,12 +241,7 @@ defmodule DIYWeb.Inside do
           item={if match?({:ok, _}, Build.item(@build, @item)), do: @item}
           room={@chosen && @chosen.id}
           states={@item_states}
-          class={
-            if(@chosen,
-              do: "h-[max(12rem,calc(100dvh-26rem))]",
-              else: "h-[max(12rem,calc(100dvh-19rem))]"
-            )
-          }
+          class="h-(--scene-h)"
         />
         <div :if={!@chosen} class="flex justify-end">
           <.link

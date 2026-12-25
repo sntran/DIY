@@ -35,6 +35,19 @@ defmodule DIYWeb.PlanLiveTest do
   defp item(view, type), do: Enum.find(build(view).items, &(&1.type == type))
   defp item_id(view, id), do: elem(Build.item(build(view), id), 1)
 
+  # The class of the plan that sets the height of the scene.
+  defp scene_height(view) do
+    [class] =
+      view
+      |> element("#house-plan")
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.attribute("class")
+
+    [_all, height] = Regex.run(~r/\[--scene-h:(\S+)\]/, class)
+    height
+  end
+
   test "a tap chooses a room or opens an item; the bar of a room", %{conn: conn} do
     view = open(conn, ~p"/inside", house())
     kitchen = room(view, "Kitchen")
@@ -48,6 +61,7 @@ defmodule DIYWeb.PlanLiveTest do
     assert has_element?(view, "#house-scene button[data-names][aria-pressed=false]", "Names")
     assert has_element?(view, "#house-plan > div.flex > #add-room")
     refute has_element?(view, "#house-scene #add-room")
+    whole = scene_height(view)
 
     render_hook(view, "select_room", %{"id" => kitchen.id})
     assert_patch view, ~p"/inside?#{[room: kitchen.id]}"
@@ -55,6 +69,12 @@ defmodule DIYWeb.PlanLiveTest do
     # The scene has a frame round the chosen room: a drag on it moves it.
     assert has_element?(view, "#house-scene[data-room=#{kitchen.id}]")
     refute has_element?(view, "#add-room")
+
+    # The picture is less high, so the bar of the room is on a phone. The
+    # scene does not change its children (phx-update="ignore"): its height
+    # comes from an element round it.
+    assert has_element?(view, "#house-scene[phx-update=ignore] [data-canvas].h-\\(--scene-h\\)")
+    refute scene_height(view) == whole
 
     # The arrows of the bar go to the room before it and to the next room,
     # in the order of the list.
