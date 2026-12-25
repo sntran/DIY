@@ -258,6 +258,14 @@ export function roomAt(facts, {x, y}, level) {
   return room ? room.id : null
 }
 
+// From above, a room hides the items under it: an item of a level under the
+// shown level does not show at a point (inches) in a room of a level over
+// it. The items of a yard have no room over them, so they show.
+export function covered(facts, item, point, level) {
+  const ids = facts.levels.map((l) => l.id)
+  return ids.slice(ids.indexOf(item.level) + 1, ids.indexOf(level) + 1).some((over) => roomAt(facts, point, over) !== null)
+}
+
 // The extent of an item on the floor after its turn (inches).
 export const extent = (item) => (item.turn % 2 === 1 ? [item.d, item.w] : [item.w, item.d])
 
@@ -897,6 +905,12 @@ export function sceneHook(load) {
       return this.facts.levels.find((l) => l.id === this.level).floor
     },
 
+    // An item shows at a point of the plan (inches): its level shows, and
+    // from above no room is over it.
+    seen(g, point) {
+      return Boolean(g.visible && g.userData.id && !(this.view === "top" && covered(this.facts, g.userData.item, point, this.level)))
+    },
+
     // The point of the floor under the pointer (X, Z of the scene), and the
     // item under it.
     pick(e) {
@@ -905,10 +919,11 @@ export function sceneHook(load) {
       const ndc = new T.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)
       const ray = new T.Raycaster()
       ray.setFromCamera(ndc, this.camera())
-      const hit = ray.intersectObjects(group.children.filter((g) => g.visible && g.userData.id), true)[0]
       const plane = new T.Plane(new T.Vector3(0, 1, 0), -this.floorZ())
       const point = new T.Vector3()
       const floor = ray.ray.intersectPlane(plane, point)
+      const at = fromScene(this.facts.frame, point.x, point.z)
+      const hit = ray.intersectObjects(group.children.filter((g) => this.seen(g, at)), true)[0]
       let g = hit && hit.object
       while (g && !g.userData.id) g = g.parent
       return {item: g || null, floor: floor && {x: point.x, z: point.z}}
@@ -924,8 +939,8 @@ export function sceneHook(load) {
       let reach = NEAR
       for (const g of group.children) {
         const item = g.userData.item
-        if (!g.visible || !g.userData.id) continue
         const {x, y} = center(item, 0, 0)
+        if (!this.seen(g, {x, y})) continue
         const p = new T.Vector3(x * INCH - cx, item.base + (item.h * INCH) / 2, y * INCH - cy).project(this.camera())
         const far = Math.hypot(r.left + ((p.x + 1) / 2) * r.width - e.clientX, r.top + ((1 - p.y) / 2) * r.height - e.clientY)
         if (far <= reach) [best, reach] = [g, far]

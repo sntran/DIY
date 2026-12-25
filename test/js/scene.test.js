@@ -6,7 +6,7 @@ import assert from "node:assert/strict"
 import {
   INCH, SCRIPTS, COLORS, OTHER, FLOORS, WALL, GROUND, CAP, GLASS, PATTERNS, FOOT, BLUEPRINT,
   color, lift, bounds, triangles, placement, rotate, toScene, planMove, fromScene, shown, roomAt,
-  extent, center, snap, topView, arrows, arrow, reach, eyeAt, boxPoints, wallParts, wallHeight, pattern, shade,
+  covered, extent, center, snap, topView, arrows, arrow, reach, eyeAt, boxPoints, wallParts, wallHeight, pattern, shade,
   roofPoints, loader, sceneHook, gridLines,
 } from "../../assets/js/scene.js"
 
@@ -112,6 +112,15 @@ test("the levels that show, and the room under a point", () => {
   assert.equal(roomAt(facts, {x: 5, y: 5}, "ground"), "kitchen")
   assert.equal(roomAt(facts, {x: 5, y: 100}, "ground"), "yard")
   assert.equal(roomAt(facts, {x: 5, y: 100}, "roof"), null)
+})
+
+test("from above, a room hides the items of the levels under it", () => {
+  const [fridge, hub] = facts.items
+  // The roof is over the kitchen, and not over the yard.
+  assert.equal(covered(facts, fridge, {x: 20, y: 20}, "ground"), false)
+  assert.equal(covered(facts, fridge, {x: 20, y: 20}, "roof"), true)
+  assert.equal(covered(facts, fridge, {x: 20, y: 100}, "roof"), false)
+  assert.equal(covered(facts, hub, {x: 5, y: 5}, "roof"), false)
 })
 
 test("the extent and the center of an item that moves, and the grid of a room", () => {
@@ -832,6 +841,28 @@ test("a tap on an item opens it, a tap on a ghost adds its item, and a tap on a 
   pointer(t, "pointermove", 50, 10)
   pointer(t, "pointerup", 50, 10)
   assert.deepEqual(t.pushed, [])
+})
+
+test("from above, a tap on a floor does not take the item of the level under it", async () => {
+  const t = setup()
+  t.hook.mounted()
+  await t.hook.ready
+  const picked = () => t.three.log.picked.map((g) => g.userData.id)
+  const tap = (x, y) => { pointer(t, "pointerdown", x, y); pointer(t, "pointerup", x, y) }
+  // A tap in the kitchen, near the ghost. The room of the roof is over it.
+  t.three.setFloor({x: 25 * INCH - 2, z: 20 * INCH - 2})
+  tap(55, 103)
+  assert.deepEqual(picked(), ["i1", "d1"])
+  assert.deepEqual(t.pushed, [["ha_add_device", {id: "d1"}]])
+  t.pushed.length = 0
+  click(t, t.buttons.find((b) => b.dataset.level === "roof"))
+  tap(55, 103)
+  assert.deepEqual(picked(), ["i2"])
+  assert.deepEqual(t.pushed, [["select_room", {id: "top"}]])
+  // In the yard, no room is over the items of floor 1.
+  t.three.setFloor({x: 25 * INCH - 2, z: 100 * INCH - 2})
+  tap(95, 195)
+  assert.deepEqual(picked(), ["i1", "i2", "d1"])
 })
 
 test("in 3D a drag turns the house; a tap opens an item; a tap on a floor chooses nothing; a cancel puts an item back", async () => {
