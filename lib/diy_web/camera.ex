@@ -160,7 +160,7 @@ defmodule DIYWeb.Camera do
 
   @doc """
   The SVG units of 1 inch along x, along y and up, as three vectors of the
-  SVG: `{{ax, ay}, {bx, by}, {cx, cy}}`. The hook Plan uses them.
+  SVG: `{{ax, ay}, {bx, by}, {cx, cy}}`.
   """
   def axes(%__MODULE__{right: {rx, ry}, down: {dx, dy, dz}}) do
     inch = 0.0254

@@ -6,7 +6,7 @@ import assert from "node:assert/strict"
 import {
   INCH, SCRIPTS, COLORS, OTHER, FLOORS, WALL, GROUND, CAP, GLASS, PATTERNS, FOOT, BLUEPRINT,
   color, lift, bounds, triangles, placement, rotate, toScene, planMove, fromScene, shown, roomAt,
-  extent, center, snap, topView, arrows, arrow, reach, eyeAt, boxPoints, wallParts, wallHeight, pattern, shade,
+  covered, extent, center, snap, topView, arrows, arrow, reach, eyeAt, boxPoints, wallParts, wallHeight, pattern, shade,
   roofPoints, loader, sceneHook, gridLines,
 } from "../../assets/js/scene.js"
 
@@ -112,6 +112,20 @@ test("the levels that show, and the room under a point", () => {
   assert.equal(roomAt(facts, {x: 5, y: 5}, "ground"), "kitchen")
   assert.equal(roomAt(facts, {x: 5, y: 100}, "ground"), "yard")
   assert.equal(roomAt(facts, {x: 5, y: 100}, "roof"), null)
+})
+
+test("from above, a room hides the items of the levels under it", () => {
+  const [fridge, hub] = facts.items
+  // The roof is over the kitchen, and not over the yard.
+  assert.equal(covered(facts, fridge, {x: 20, y: 20}, "ground"), false)
+  assert.equal(covered(facts, fridge, {x: 20, y: 20}, "roof"), true)
+  assert.equal(covered(facts, fridge, {x: 20, y: 100}, "roof"), false)
+  assert.equal(covered(facts, hub, {x: 5, y: 5}, "roof"), false)
+  // A van with no model of World does not draw its roof: the roof hides
+  // nothing. The model draws it.
+  const zone = {...facts, rooms: facts.rooms.map((r) => (r.id === "top" ? {...r, roof: null} : r))}
+  assert.equal(covered(zone, fridge, {x: 20, y: 20}, "roof"), false)
+  assert.equal(covered({...zone, model: "/van.glb"}, fridge, {x: 20, y: 20}, "roof"), true)
 })
 
 test("the extent and the center of an item that moves, and the grid of a room", () => {
@@ -263,6 +277,7 @@ function fakeThree() {
   }
   let hit = null
   let floor = {x: 0, z: 0}
+  let behind = false
   const T = {
     sRGBEncoding: "srgb", DoubleSide: "double", PCFSoftShadowMap: "soft",
     WebGLRenderer: class {
@@ -292,7 +307,7 @@ function fakeThree() {
     OrbitControls: class { constructor() { this.target = vec(); this.listeners = {} } addEventListener(t, f) { this.listeners[t] = f } update() { log.updated = true } },
     Plane: class { constructor(n, c) { this.normal = n; this.constant = c } },
     Vector2: class { constructor(x, y) { Object.assign(this, {x, y}) } },
-    Vector3: class { constructor(x = 0, y = 0, z = 0) { Object.assign(this, {x, y, z}) } project() { return {x: this.x / 10, y: -this.z / 10} } },
+    Vector3: class { constructor(x = 0, y = 0, z = 0) { Object.assign(this, {x, y, z}) } project() { return {x: this.x / 10, y: -this.z / 10, z: behind ? 2 : 0} } },
     BoxHelper: class extends Obj { setFromObject(o) { this.on = o } },
     Raycaster: class {
       constructor() { this.ray = {intersectPlane: (plane, point) => (floor ? Object.assign(point, floor) : null)} }
@@ -301,7 +316,7 @@ function fakeThree() {
     },
     GLTFLoader: class { load(url, ok, progress, no) { log.loads.push({url, ok, no}) } },
   }
-  return {T, log, Obj, setHit: (o) => (hit = o), setFloor: (f) => (floor = f)}
+  return {T, log, Obj, setHit: (o) => (hit = o), setFloor: (f) => (floor = f), setBehind: (b) => (behind = b)}
 }
 
 // An element of the page: it keeps its children, its classes and its style.
@@ -320,7 +335,15 @@ function setup(sceneFacts = facts, {three = fakeThree(), root = true, storage = 
   const status = {textContent: ""}
   const picked = {textContent: ""}
   const canvasBox = {clientWidth: 360, clientHeight: 640, children: [], appendChild(el) { this.children.push(el) }}
-  const button = (key, v) => ({dataset: {[key]: v}, attrs: {}, setAttribute(k, x) { this.attrs[k] = x }, hasAttribute(k) { return k === "data-names" && "names" in this.dataset }})
+  // The group of the buttons of the levels: new buttons take the place of
+  // the old ones.
+  const levelGroup = {replaceChildren: (...list) => buttons.splice(2, buttons.length - 3, ...list)}
+  const button = (key, v) => ({
+    dataset: {[key]: v}, attrs: {}, parentNode: levelGroup,
+    setAttribute(k, x) { this.attrs[k] = x },
+    hasAttribute(k) { return k === "data-names" && "names" in this.dataset },
+    cloneNode: () => button(key, v),
+  })
   const buttons = ["top", "3d"].map((v) => button("view", v)).concat(sceneFacts.levels.map((l) => button("level", l.id)), [button("names", "")])
   let observed = null
   let watched = null
@@ -339,9 +362,14 @@ function setup(sceneFacts = facts, {three = fakeThree(), root = true, storage = 
   const attrs = {"data-scene": JSON.stringify(sceneFacts), "data-item": null, "data-room": null, "data-states": "{}"}
   if (readonly) attrs["data-readonly"] = ""
   const listeners = {}
+  const docListeners = {}
   const rootEl = {listeners: {}, addEventListener(t, f) { this.listeners[t] = f }, removeEventListener(t) { delete this.listeners[t] }}
   const el = {
-    ownerDocument: {defaultView: win},
+    ownerDocument: {
+      defaultView: win,
+      addEventListener: (t, f) => (docListeners[t] = f),
+      removeEventListener: (t) => delete docListeners[t],
+    },
     getAttribute: (k) => attrs[k],
     hasAttribute: (k) => k in attrs && attrs[k] !== null,
     // The hook changes the attributes of a scene that only shows: the page
@@ -358,7 +386,7 @@ function setup(sceneFacts = facts, {three = fakeThree(), root = true, storage = 
   const hook = Object.assign({el, pushEvent: (n, p, cb) => (pushed.push([n, p]), cb && cb())}, sceneHook(() => Promise.resolve()))
   const flush = () => { while (frames.length) frames.shift()() }
   const change = (k, v) => ((attrs[k] = v), watched())
-  return {hook, three, attrs, status, picked, canvasBox, buttons, listeners, rootEl, el, pushed, flush, frames, change, resize: () => observed(), win, storage}
+  return {hook, three, attrs, status, picked, canvasBox, buttons, listeners, docListeners, rootEl, el, pushed, flush, frames, change, resize: () => observed(), win, storage}
 }
 
 const click = (t, b) => t.listeners.click({target: {closest: () => b}})
@@ -419,7 +447,7 @@ test("the hook draws the house from above at the next frame: floors, walls, roof
   // The names are off at first: only the ghost has its name.
   assert.equal(t.buttons.at(-1).attrs["aria-pressed"], "false")
   assert.deepEqual(labels(t).map((l) => l.textContent), ["Lamp"])
-  assert.match(labels(t)[0].className, /bg-info/)
+  assert.match(labels(t)[0].className, /bg-blue-900/)
   // No model of World.
   assert.deepEqual(t.three.log.loads, [])
   assert.equal(t.rootEl.listeners.keydown !== undefined, true)
@@ -517,6 +545,46 @@ test("a hidden canvas does not draw; the end stops the scene", async () => {
   assert.equal(t.three.log.disposed, true)
   assert.equal(t.three.log.disconnected, true)
   assert.equal(t.rootEl.listeners.keydown, undefined)
+  assert.deepEqual(t.docListeners, {})
+})
+
+test("the stage of an item gets the box of the item, and the scene hides it", async () => {
+  const t = setup()
+  const ask = (id, away = true) => {
+    const detail = {id, away, rect: null}
+    t.docListeners["stage:item"]({detail})
+    return detail.rect
+  }
+  const shows = (id) => t.hook.three.group.children.find((g) => g.userData.id === id).visible
+  t.hook.mounted()
+  // A page that opens with the stage of an item: the picture is not there
+  // yet. Its first draw does not show the item.
+  assert.equal(ask("i1"), null)
+  await t.hook.ready
+  t.flush()
+  assert.equal(shows("i1"), false)
+  // The fridge: 30 by 20 in after its turn, with its corner at (10, 10) in.
+  // The fake camera puts a point at x / 10 and -z / 10 of a canvas of 100
+  // by 200 px.
+  const {cx, cy} = facts.frame
+  const box = ask("i1")
+  near(box.left, (((10 * INCH - cx) / 10 + 1) / 2) * 100)
+  near(box.top, ((1 + (10 * INCH - cy) / 10) / 2) * 200)
+  near(box.width, 30 * INCH * 5)
+  near(box.height, 20 * INCH * 10)
+  // The stage closes: the scene shows the item again.
+  ask("i1", false)
+  t.flush()
+  assert.equal(shows("i1"), true)
+  // No box: an item behind the camera, an item of a level that hides, an
+  // item that is not there, and an item out of the picture.
+  t.three.setBehind(true)
+  assert.equal(ask("i1"), null)
+  t.three.setBehind(false)
+  assert.equal(ask("i2"), null)
+  assert.equal(ask("i9"), null)
+  t.change("data-scene", JSON.stringify({...facts, frame: {cx: 100, cy: 2}}))
+  assert.equal(ask("i1"), null)
 })
 
 test("a new scene builds again; the chosen item or room has a frame", async () => {
@@ -551,10 +619,90 @@ test("a new scene builds again; the chosen item or room has a frame", async () =
   const room = labels(t).find((l) => /border-dashed/.test(l.className))
   assert.doesNotMatch(room.className, /rounded/)
   assert.equal(room.style.width, `${100 * INCH * 18}px`)
-  // A room of an other level has no frame.
-  t.change("data-room", "top")
+  // A chosen room of a level that does not show has no frame.
+  click(t, t.buttons.find((b) => b.dataset.level === "roof"))
   t.flush()
   assert.equal(labels(t).filter((l) => /border-dashed/.test(l.className)).length, 0)
+})
+
+test("a new choice shows its level: a room of the list, an item, and a page that opens with a choice", async () => {
+  const t = setup()
+  const levels = () => t.buttons.filter((b) => b.dataset.level).map((b) => b.attrs["aria-pressed"])
+  const frames = () => labels(t).filter((l) => /border-dashed/.test(l.className)).length
+  t.hook.mounted()
+  await t.hook.ready
+  // The room of the roof: the roof comes, with no cut, and the room has its
+  // frame.
+  t.change("data-room", "top")
+  t.flush()
+  assert.equal(t.hook.level, "roof")
+  assert.deepEqual(levels(), ["false", "true"])
+  assert.equal(t.hook.three.cut.constant, 1000)
+  assert.equal(frames(), 1)
+  // The person goes to floor 1: a change that is not a new choice keeps it.
+  click(t, t.buttons.find((b) => b.dataset.level === "ground"))
+  t.change("data-states", '{"i1":"on"}')
+  assert.equal(t.hook.level, "ground")
+  // An item on the roof, and its move to floor 1 from its panel. Then the
+  // item closes, and the level of the chosen room comes back.
+  t.change("data-item", "i2")
+  assert.equal(t.hook.level, "roof")
+  t.change("data-scene", JSON.stringify({...facts, items: facts.items.map((i) => (i.id === "i2" ? {...i, level: "ground"} : i))}))
+  assert.equal(t.hook.level, "ground")
+  t.change("data-item", null)
+  assert.equal(t.hook.level, "ground")
+  // The room of the roof is not a new choice. So the level that the person
+  // chose comes back when the item closes. The next one starts on the roof.
+  click(t, t.buttons.find((b) => b.dataset.level === "roof"))
+  t.change("data-item", "i1")
+  assert.equal(t.hook.level, "ground")
+  t.change("data-item", null)
+  assert.equal(t.hook.level, "roof")
+  // An item of a different room, with its room: the room keeps its level.
+  t.change("data-item", "i1")
+  t.change("data-room", "top")
+  // With no choice, the level stays.
+  t.change("data-item", null)
+  t.change("data-room", null)
+  assert.equal(t.hook.level, "roof")
+  // In 3D, the roof shows the levels under it: a room of floor 1 keeps it.
+  click(t, t.buttons.find((b) => b.dataset.view === "3d"))
+  t.change("data-room", "kitchen")
+  assert.equal(t.hook.level, "roof")
+  // An item of the roof opens and closes: then the room is the choice again.
+  t.change("data-item", "i1")
+  t.change("data-item", null)
+  assert.equal(t.hook.level, "roof")
+  // The view from above shows the level of the choice.
+  click(t, t.buttons.find((b) => b.dataset.view === "top"))
+  assert.equal(t.hook.level, "ground")
+  assert.deepEqual(levels(), ["true", "false"])
+  // A choice that goes away, or a level of the person, ends this.
+  const last = (step) => {
+    click(t, t.buttons.find((b) => b.dataset.level === "roof"))
+    click(t, t.buttons.find((b) => b.dataset.view === "3d"))
+    t.change("data-room", null)
+    t.change("data-room", "kitchen")
+    step()
+    click(t, t.buttons.find((b) => b.dataset.view === "top"))
+    return t.hook.level
+  }
+  assert.equal(last(() => {}), "ground")
+  assert.equal(last(() => t.change("data-room", null)), "roof")
+  assert.equal(last(() => click(t, t.buttons.find((b) => b.dataset.level === "roof"))), "roof")
+  // From floor 1 in 3D, a room of the roof brings the roof.
+  click(t, t.buttons.find((b) => b.dataset.view === "3d"))
+  click(t, t.buttons.find((b) => b.dataset.level === "ground"))
+  t.change("data-room", "top")
+  assert.equal(t.hook.level, "roof")
+
+  // A page that opens with a chosen room starts on its level.
+  const link = setup()
+  link.attrs["data-room"] = "top"
+  link.hook.mounted()
+  await link.hook.ready
+  assert.equal(link.hook.level, "roof")
+  assert.deepEqual(link.buttons.filter((b) => b.dataset.level).map((b) => b.attrs["aria-pressed"]), ["false", "true"])
 })
 
 test("the button Names: the names of the rooms and the items, kept on the device", async () => {
@@ -663,6 +811,41 @@ test("the arrow keys move an item or a room of the list, as the view from above"
 // tap, NEAR pixels at most. In the fake, the center of the fridge (25, 20
 // in, after its turn) is at 43, 85 on the screen, and the lamp of Home
 // Assistant (75, 45 in) at 49.5, 91.4.
+test("the buttons of the levels follow the house; a level that goes away shows floor 1", async () => {
+  const t = setup()
+  const names = () => t.buttons.filter((b) => b.dataset.level).map((b) => [b.dataset.level, b.attrs["aria-pressed"]])
+  t.hook.mounted()
+  await t.hook.ready
+  t.change("data-room", "top")
+  t.flush()
+  assert.deepEqual(names(), [["ground", "false"], ["roof", "true"]])
+  // The person removes the roof: the room is no choice now.
+  const ground = (list) => list.filter((one) => one.level === "ground")
+  const flat = {...facts, levels: facts.levels.slice(0, 1), rooms: ground(facts.rooms), items: ground(facts.items)}
+  t.change("data-scene", JSON.stringify(flat))
+  t.flush()
+  t.change("data-room", null)
+  assert.equal(t.hook.level, "ground")
+  assert.deepEqual(names(), [["ground", "true"]])
+  assert.equal(t.hook.three.cut.constant, 1.5)
+  // The house gets it again: the new button has its name, and it works.
+  t.change("data-scene", JSON.stringify(facts))
+  assert.deepEqual(names(), [["ground", "true"], ["roof", "false"]])
+  const roof = t.buttons.find((b) => b.dataset.level === "roof")
+  assert.equal(roof.textContent, "Roof")
+  click(t, roof)
+  assert.equal(t.hook.level, "roof")
+  // In 3D on the roof, a room of floor 1 is the choice. Then the levels
+  // change: the view from above has no old level to go to.
+  click(t, t.buttons.find((b) => b.dataset.view === "3d"))
+  t.change("data-room", null)
+  t.change("data-room", "kitchen")
+  const top = {...facts, level: "roof", levels: facts.levels.slice(1), rooms: facts.rooms.slice(2), items: [facts.items[1]]}
+  t.change("data-scene", JSON.stringify(top))
+  click(t, t.buttons.find((b) => b.dataset.view === "top"))
+  assert.equal(t.hook.level, "roof")
+})
+
 test("a tap near a small item takes the item", async () => {
   const t = setup()
   t.hook.mounted()
@@ -787,6 +970,41 @@ test("a tap on an item opens it, a tap on a ghost adds its item, and a tap on a 
   assert.deepEqual(t.pushed, [])
 })
 
+test("from above, a tap on a floor does not take the item of the level under it", async () => {
+  const t = setup()
+  t.hook.mounted()
+  await t.hook.ready
+  const picked = () => t.three.log.picked.map((g) => g.userData.id)
+  const tap = (x, y) => { pointer(t, "pointerdown", x, y); pointer(t, "pointerup", x, y) }
+  // A tap in the kitchen, near the ghost. The room of the roof is over it.
+  t.three.setFloor({x: 25 * INCH - 2, z: 20 * INCH - 2})
+  tap(55, 103)
+  assert.deepEqual(picked(), ["i1", "d1"])
+  assert.deepEqual(t.pushed, [["ha_add_device", {id: "d1"}]])
+  t.pushed.length = 0
+  click(t, t.buttons.find((b) => b.dataset.level === "roof"))
+  tap(55, 103)
+  assert.deepEqual(picked(), ["i2"])
+  assert.deepEqual(t.pushed, [["select_room", {id: "top"}]])
+  // In a room of the roof, a tap near an item of the yard does not take it.
+  const yard = {...facts.items[0], room: "yard", x: 10, y: 85, w: 10, d: 10}
+  t.change("data-scene", JSON.stringify({...facts, items: [yard]}))
+  t.pushed.length = 0
+  t.three.setFloor({x: 15 * INCH - 2, z: 78 * INCH - 2})
+  const near = [(((15 * INCH - 2) / 10 + 1) / 2) * 100, ((1 + (90 * INCH - 2) / 10) / 2) * 200]
+  tap(...near)
+  assert.deepEqual(t.pushed, [["select_room", {id: "top"}]])
+  t.three.setFloor({x: 15 * INCH - 2, z: 84 * INCH - 2})
+  t.pushed.length = 0
+  tap(...near)
+  assert.deepEqual(t.pushed, [["open_item", {id: "i1"}]])
+  t.change("data-scene", JSON.stringify(facts))
+  // In the yard, no room is over the items of floor 1.
+  t.three.setFloor({x: 25 * INCH - 2, z: 100 * INCH - 2})
+  tap(95, 195)
+  assert.deepEqual(picked(), ["i1", "i2", "d1"])
+})
+
 test("in 3D a drag turns the house; a tap opens an item; a tap on a floor chooses nothing; a cancel puts an item back", async () => {
   const t = setup()
   t.hook.mounted()
@@ -803,6 +1021,14 @@ test("in 3D a drag turns the house; a tap opens an item; a tap on a floor choose
   pointer(t, "pointerdown", 10, 10)
   pointer(t, "pointerup", 10, 10)
   assert.deepEqual(t.pushed, [["open_item", {id: "i1"}]])
+  // A drag that starts on an item turns the house too: the item stays.
+  t.pushed.length = 0
+  pointer(t, "pointerdown", 10, 10)
+  t.three.setFloor({x: 1, z: 1})
+  pointer(t, "pointermove", 60, 60)
+  assert.equal(t.hook.three.group.children[0].position.x, 0)
+  pointer(t, "pointerup", 60, 60)
+  assert.deepEqual(t.pushed, [])
   // From above, a cancel puts the item back.
   click(t, t.buttons[0])
   t.three.setFloor({x: 0, z: 0})
