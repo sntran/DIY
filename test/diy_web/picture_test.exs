@@ -473,7 +473,7 @@ defmodule DIYWeb.PictureTest do
     assert {:ok, _png} = DIY.Picture.NIF.render(svg, 4)
   end
 
-  describe "the controller" do
+  describe "the picture of a link" do
     test "a link gives its picture, with a cache of one year", %{conn: conn} do
       data = encode!(house(), summary())
       conn = get(conn, ~p"/s/#{data}/picture.png")

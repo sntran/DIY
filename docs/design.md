@@ -4180,7 +4180,8 @@ The token:
   `diy-makers`). A different tab gets the news (BroadcastChannel
   `diy.makers`).
 
-The relay (`DIYWeb.RelayController`, `/relay/pecron/…`):
+The relay (`DIYWeb.Relay`, `/relay/pecron/…`) is a handler of the library
+Web: it takes a `Request` and gives a `Response`, as a Worker does.
 
 - A page of the app cannot call the cloud of Pecron: its answers have no
   CORS headers. So the hook calls the relay of the app, and the relay
@@ -4195,8 +4196,8 @@ The relay (`DIYWeb.RelayController`, `/relay/pecron/…`):
   a control of the AC or DC outlets of one station. It follows no
   redirect, so the token goes to no other path. It gives back only the
   parts that the app reads, with no cache (`cache-control: no-store`).
-- Each call to the cloud has one deadline of 15 seconds, and 10 seconds
-  for each part of the answer. A body that is not JSON is `failed`.
+- Each call to the cloud has one deadline of 15 seconds. A body that is
+  not JSON is `failed`.
 - Its answers: the stations, or an error. `token`: Pecron refuses the
   token. `unreachable`: Pecron does not answer. `failed`: a different
   answer. `origin` (403): the request is not of a page of the app.

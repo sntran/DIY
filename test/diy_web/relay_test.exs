@@ -1,5 +1,5 @@
-defmodule DIYWeb.RelayControllerTest do
-  @moduledoc "The relay of the app to the cloud of Pecron (`DIYWeb.RelayController`)."
+defmodule DIYWeb.RelayTest do
+  @moduledoc "The relay of the app to the cloud of Pecron (`DIYWeb.Relay`)."
   use DIYWeb.ConnCase, async: true
 
   use Web, only: [Request, Response]
@@ -11,6 +11,14 @@ defmodule DIYWeb.RelayControllerTest do
     conn
     |> put_req_header("sec-fetch-site", "same-origin")
     |> put_req_header("authorization", "Bearer " <> token)
+  end
+
+  # A control of the outlets: JSON, as the page sends it.
+  defp command(conn, id, body, token \\ "phk_test") do
+    conn
+    |> page(token)
+    |> put_req_header("content-type", "application/json")
+    |> post("/relay/pecron/command/" <> id, JSON.encode!(body))
   end
 
   test "the stations of the account of the token, with no cache", %{conn: conn} do
@@ -46,16 +54,12 @@ defmodule DIYWeb.RelayControllerTest do
       Response.json(%{})
     end)
 
-    conn = conn |> page() |> post("/relay/pecron/command/dev_1", %{"part" => "dc", "on" => true})
+    conn = command(conn, "dev_1", %{"part" => "dc", "on" => true})
     assert json_response(conn, 200) == %{"ok" => true}
 
     Stubs.pecron(Network.status(401, "no"))
 
-    conn =
-      build_conn()
-      |> page()
-      |> post("/relay/pecron/command/dev_1", %{"part" => "ac", "on" => false})
-
+    conn = command(build_conn(), "dev_1", %{"part" => "ac", "on" => false})
     assert json_response(conn, 401) == %{"error" => "token"}
   end
 
@@ -67,11 +71,7 @@ defmodule DIYWeb.RelayControllerTest do
     assert %{"stations" => [%{"id" => "dev_1", "ac" => "on", "battery" => 82}]} =
              json_response(stations.("phk_walk"), 200)
 
-    conn =
-      conn
-      |> page("phk_walk")
-      |> post("/relay/pecron/command/dev_1", %{"part" => "ac", "on" => false})
-
+    conn = command(conn, "dev_1", %{"part" => "ac", "on" => false}, "phk_walk")
     assert json_response(conn, 200) == %{"ok" => true}
     assert %{"stations" => [%{"ac" => "off"}]} = json_response(stations.("phk_walk"), 200)
     assert json_response(stations.("phk_other"), 401) == %{"error" => "token"}
@@ -105,15 +105,25 @@ defmodule DIYWeb.RelayControllerTest do
       assert json_response(conn, 401) == %{"error" => "token"}
     end
 
+    # A body that is not JSON.
+    conn =
+      build_conn()
+      |> page()
+      |> put_req_header("content-type", "application/json")
+      |> post("/relay/pecron/command/dev_1", "part=ac&on=true")
+
+    assert json_response(conn, 400) == %{"error" => "request"}
+
     # A part that is not a switch, a value that is not true or false, and an
     # id that is not an id.
     for {id, body} <- [
           {"dev_1", %{"part" => "battery", "on" => true}},
           {"dev_1", %{"part" => "ac", "on" => "yes"}},
           {"dev_1", %{"part" => "ac"}},
+          {"dev_1", ["ac", true]},
           {"dev%2F1", %{"part" => "ac", "on" => true}}
         ] do
-      conn = build_conn() |> page() |> post("/relay/pecron/command/" <> id, body)
+      conn = command(build_conn(), id, body)
       assert json_response(conn, 400) == %{"error" => "request"}
     end
   end

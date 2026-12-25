@@ -3,7 +3,7 @@ defmodule DIY.Pecron do
   The cloud of Pecron, through the API that Pecron made for Home Assistant
   (`https://app.pecron.com/api/ha/`). The integration of Pecron for Home
   Assistant uses the same API. The relay of the app
-  (`DIYWeb.RelayController`) calls it for a person with no Home
+  (`DIYWeb.Relay`) calls it for a person with no Home
   Assistant. It uses the token of the person: a token of the portal of
   Pecron (`phk_…`). The module keeps no token, and writes no token to a
   log.

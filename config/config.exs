@@ -82,6 +82,10 @@ config :logger, :default_formatter,
 # Use Jason for JSON parsing in Phoenix
 config :phoenix, :json_library, Jason
 
+# The largest body that a request or an answer can have, when the app
+# reads all of it (DIY.Fetch, DIYWeb.Relay): the VM has 128 MB.
+config :web, max_body_size: 8_000_000
+
 # The emails of the accounts (DIY.Mailer). In development, the log shows
 # each email. The adapter of production is in config/runtime.exs. No
 # adapter of the app uses the HTTP client of Swoosh.

@@ -4,9 +4,9 @@ defmodule DIYWeb.MakerLink do
   power station, for a person with no Home Assistant. The hook `MakerLink`
   of the page (`assets/js/maker_link.js`) keeps the token of Pecron, or
   the keys of EcoFlow, on the device. It reads the stations of Pecron
-  through the relay of the app (`DIYWeb.RelayController`). It reads the
-  stations of EcoFlow directly from the page (`assets/js/ecoflow.js`). It
-  reads the stations of a home hub of the person (`assets/js/hub.js`):
+  through the relay of the app (`DIYWeb.Relay`). It reads the stations of
+  EcoFlow directly from the page (`assets/js/ecoflow.js`). It reads the
+  stations of a home hub of the person (`assets/js/hub.js`):
   the hub sends them sealed to the relay of the app (`relay.js`), and the
   page opens them with the pairing code of the hub. The LiveView never
   sees the token, the keys or the pairing code. The TLA+ model
