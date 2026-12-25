@@ -277,6 +277,7 @@ function fakeThree() {
   }
   let hit = null
   let floor = {x: 0, z: 0}
+  let behind = false
   const T = {
     sRGBEncoding: "srgb", DoubleSide: "double", PCFSoftShadowMap: "soft",
     WebGLRenderer: class {
@@ -306,7 +307,7 @@ function fakeThree() {
     OrbitControls: class { constructor() { this.target = vec(); this.listeners = {} } addEventListener(t, f) { this.listeners[t] = f } update() { log.updated = true } },
     Plane: class { constructor(n, c) { this.normal = n; this.constant = c } },
     Vector2: class { constructor(x, y) { Object.assign(this, {x, y}) } },
-    Vector3: class { constructor(x = 0, y = 0, z = 0) { Object.assign(this, {x, y, z}) } project() { return {x: this.x / 10, y: -this.z / 10} } },
+    Vector3: class { constructor(x = 0, y = 0, z = 0) { Object.assign(this, {x, y, z}) } project() { return {x: this.x / 10, y: -this.z / 10, z: behind ? 2 : 0} } },
     BoxHelper: class extends Obj { setFromObject(o) { this.on = o } },
     Raycaster: class {
       constructor() { this.ray = {intersectPlane: (plane, point) => (floor ? Object.assign(point, floor) : null)} }
@@ -315,7 +316,7 @@ function fakeThree() {
     },
     GLTFLoader: class { load(url, ok, progress, no) { log.loads.push({url, ok, no}) } },
   }
-  return {T, log, Obj, setHit: (o) => (hit = o), setFloor: (f) => (floor = f)}
+  return {T, log, Obj, setHit: (o) => (hit = o), setFloor: (f) => (floor = f), setBehind: (b) => (behind = b)}
 }
 
 // An element of the page: it keeps its children, its classes and its style.
@@ -575,8 +576,11 @@ test("the stage of an item gets the box of the item, and the scene hides it", as
   ask("i1", false)
   t.flush()
   assert.equal(shows("i1"), true)
-  // No box: an item of a level that hides, an item that is not there, and
-  // an item out of the picture.
+  // No box: an item behind the camera, an item of a level that hides, an
+  // item that is not there, and an item out of the picture.
+  t.three.setBehind(true)
+  assert.equal(ask("i1"), null)
+  t.three.setBehind(false)
   assert.equal(ask("i2"), null)
   assert.equal(ask("i9"), null)
   t.change("data-scene", JSON.stringify({...facts, frame: {cx: 100, cy: 2}}))

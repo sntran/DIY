@@ -557,7 +557,8 @@ export function sceneHook(load) {
     },
 
     // The box of an item on the page (pixels), round the 8 corners of its
-    // space. Null when the item does not show, or is out of the picture.
+    // space. Null when the item does not show, or is out of the picture. In
+    // 3D, a corner behind the camera (z > 1) has no place in the picture.
     rect(id) {
       const {T, renderer} = this.three
       const item = this.facts.items.find((i) => i.id === id)
@@ -569,6 +570,7 @@ export function sceneHook(load) {
         for (const y of [item.y, item.y + ed])
           for (const z of [item.base, item.base + item.h * INCH]) {
             const at = new T.Vector3(...toScene(this.facts.frame, [x * INCH, y * INCH, z])).project(this.camera())
+            if (at.z > 1) return null
             xs.push(canvas.left + ((at.x + 1) / 2) * canvas.width)
             ys.push(canvas.top + ((1 - at.y) / 2) * canvas.height)
           }
