@@ -13,7 +13,7 @@ defmodule DIYWeb.SceneFacts do
     |> LazyHTML.from_fragment()
     |> LazyHTML.attribute("data-scene")
     |> hd()
-    |> Jason.decode!()
+    |> JSON.decode!()
   end
 
   @doc "The states of the devices of Home Assistant on the scene, by item."
@@ -24,7 +24,7 @@ defmodule DIYWeb.SceneFacts do
     |> LazyHTML.from_fragment()
     |> LazyHTML.attribute("data-states")
     |> hd()
-    |> Jason.decode!()
+    |> JSON.decode!()
   end
 
   @doc "The item of the scene with an id, or nil."

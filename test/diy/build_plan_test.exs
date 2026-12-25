@@ -51,8 +51,8 @@ defmodule DIY.BuildPlanTest do
     # older version has no pair.
     {:ok, read} = Build.from_json(Build.to_json(open))
     assert read.open == [pair]
-    map = open |> Build.to_json() |> Jason.decode!()
-    load = &Build.from_json(Jason.encode!(&1))
+    map = open |> Build.to_json() |> JSON.decode!()
+    load = &Build.from_json(JSON.encode!(&1))
     stale = [[kitchen.id, "gone"], [living.id, kitchen.id], pair, [garage.id, bedroom.id]]
     assert {:ok, %{open: [^pair]}} = load.(%{map | "open" => stale})
     assert {:ok, %{open: [^pair]}} = load.(%{map | "open" => List.duplicate(pair, 300)})
@@ -138,8 +138,8 @@ defmodule DIY.BuildPlanTest do
     # version has no door.
     {:ok, read} = Build.from_json(Build.to_json(door))
     assert read.doorways == door.doorways
-    map = door |> Build.to_json() |> Jason.decode!()
-    load = &Build.from_json(Jason.encode!(&1))
+    map = door |> Build.to_json() |> JSON.decode!()
+    load = &Build.from_json(JSON.encode!(&1))
 
     stale = [
       [kitchen.id, "gone", 10],
@@ -470,7 +470,7 @@ defmodule DIY.BuildPlanTest do
 
   test "a stored plan that is not valid gets a new plan, and an old build gets a draft" do
     build = house()
-    map = Jason.decode!(Build.to_json(build))
+    map = JSON.decode!(Build.to_json(build))
 
     # A build of an older version: no plan, no place.
     old =
@@ -478,7 +478,7 @@ defmodule DIY.BuildPlanTest do
       |> Map.update!("rooms", &Enum.map(&1, fn room -> Map.delete(room, "plan") end))
       |> Map.update!("items", &Enum.map(&1, fn item -> Map.drop(item, ~w(at turn size)) end))
 
-    {:ok, read} = Build.from_json(Jason.encode!(old))
+    {:ok, read} = Build.from_json(JSON.encode!(old))
     assert read.rooms == build.rooms
     assert read.items == build.items
 
@@ -490,7 +490,7 @@ defmodule DIY.BuildPlanTest do
         [%{ac | "at" => %{"x" => 99_999, "y" => 0}, "turn" => 7, "size" => %{"w" => -1}} | items]
       end)
 
-    {:ok, read} = Build.from_json(Jason.encode!(bad))
+    {:ok, read} = Build.from_json(JSON.encode!(bad))
     [roof | _] = read.rooms
     [ac | _] = read.items
     assert Layout.valid_plan?(roof.plan)
@@ -673,7 +673,7 @@ defmodule DIY.BuildPlanTest do
             places <- list_of({integer(-900..900), integer(-900..900)}, length: 40),
             max_runs: 60
           ) do
-      map = Jason.decode!(Build.to_json(house(floors)))
+      map = JSON.decode!(Build.to_json(house(floors)))
 
       stored =
         map
@@ -691,7 +691,7 @@ defmodule DIY.BuildPlanTest do
           |> Enum.map(fn {item, {x, y}} -> Map.put(item, "at", %{"x" => x, "y" => y}) end)
         end)
 
-      {:ok, read} = Build.from_json(Jason.encode!(stored))
+      {:ok, read} = Build.from_json(JSON.encode!(stored))
       assert_rules(read)
     end
   end

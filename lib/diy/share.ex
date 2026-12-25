@@ -156,11 +156,11 @@ defmodule DIY.Share do
       build
       |> strip(opts)
       |> Build.to_json()
-      |> Jason.decode!()
+      |> JSON.decode!()
       |> Map.drop(Map.keys(@forced))
 
     json =
-      Jason.encode!(%{
+      JSON.encode!(%{
         "b" => map,
         "s" =>
           %{
@@ -229,7 +229,7 @@ defmodule DIY.Share do
   end
 
   defp decode_json(json) do
-    case Jason.decode(json) do
+    case JSON.decode(json) do
       {:ok, map} -> {:ok, map}
       {:error, _reason} -> {:error, :json}
     end
@@ -278,7 +278,7 @@ defmodule DIY.Share do
   defp read_build(map) do
     with true <- small?(map) || {:error, :too_large},
          {:ok, %Build{house: %{}} = build} <-
-           map |> Map.merge(@forced) |> Jason.encode!() |> Build.from_json(),
+           map |> Map.merge(@forced) |> JSON.encode!() |> Build.from_json(),
          true <- length(build.rooms) <= @max_rooms || {:error, :too_large} do
       {:ok, build}
     else

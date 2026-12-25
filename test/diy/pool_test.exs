@@ -29,8 +29,8 @@ defmodule DIY.PoolTest do
   # A file of a build of October 2026: the JSON of a build, with the rooms
   # changed by a function.
   defp old_file(build, change) do
-    map = build |> Build.to_json() |> Jason.decode!()
-    Jason.encode!(%{map | "rooms" => Enum.map(map["rooms"], change)})
+    map = build |> Build.to_json() |> JSON.decode!()
+    JSON.encode!(%{map | "rooms" => Enum.map(map["rooms"], change)})
   end
 
   describe "a pool" do

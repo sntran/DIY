@@ -91,30 +91,30 @@ defmodule DIY.BuildDevicesTest do
     {:ok, build, van} = Build.add_item(build, room_named(build, "Driveway").id, "camper_van")
     galley = Enum.find(Build.zones(build, van), &(&1.place == :galley))
     {:ok, build, c} = Build.add_item(build, galley.id, "van_fridge")
-    map = Jason.decode!(Build.to_json(build))
+    map = JSON.decode!(Build.to_json(build))
 
     # An older build has no links.
-    {:ok, read} = Build.from_json(Jason.encode!(Map.delete(map, "devices")))
+    {:ok, read} = Build.from_json(JSON.encode!(Map.delete(map, "devices")))
     assert read.devices == %{}
 
     # A second item for one device, an item of a van, and an item that is
     # not there. The first item of the house keeps the device.
     devices = %{a => "dev-a", b => "dev-a", c => "dev-c", "i999" => "dev-z"}
-    {:ok, read} = Build.from_json(Jason.encode!(%{map | "devices" => devices}))
+    {:ok, read} = Build.from_json(JSON.encode!(%{map | "devices" => devices}))
     assert read.devices == %{a => "dev-a"}
 
     for bad <- [[1], %{a => 5}, %{a => ""}, %{a => String.duplicate("x", 256)}, "x"] do
-      assert Build.from_json(Jason.encode!(%{map | "devices" => bad})) == {:error, :devices}
+      assert Build.from_json(JSON.encode!(%{map | "devices" => bad})) == {:error, :devices}
     end
   end
 
   property "the links of a text: each device has one item of the house at most" do
     build = preset()
     ids = Enum.map(build.items, & &1.id) ++ ["i999", "r1"]
-    map = Jason.decode!(Build.to_json(build))
+    map = JSON.decode!(Build.to_json(build))
 
     check all(links <- map_of(member_of(ids), member_of(~w(d1 d2 d3 d4)), max_length: 8)) do
-      {:ok, read} = Build.from_json(Jason.encode!(%{map | "devices" => links}))
+      {:ok, read} = Build.from_json(JSON.encode!(%{map | "devices" => links}))
       items = MapSet.new(read.items, & &1.id)
       assert Enum.all?(Map.keys(read.devices), &MapSet.member?(items, &1))
       assert read.devices |> Map.values() |> Enum.uniq() |> length() == map_size(read.devices)

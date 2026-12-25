@@ -79,8 +79,8 @@ config :logger, :default_formatter,
   format: "$time $metadata[$level] $message\n",
   metadata: [:request_id]
 
-# Use Jason for JSON parsing in Phoenix
-config :phoenix, :json_library, Jason
+# The JSON of Phoenix and LiveView: the module of Elixir.
+config :phoenix, :json_library, JSON
 
 # The largest body that a request or an answer can have, when the app
 # reads all of it (DIY.Fetch, DIYWeb.Relay): the VM has 128 MB.

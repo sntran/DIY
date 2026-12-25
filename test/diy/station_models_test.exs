@@ -194,13 +194,13 @@ defmodule DIY.StationModelsTest do
     json =
       build
       |> Build.to_json()
-      |> Jason.decode!()
+      |> JSON.decode!()
       |> update_in(["items"], fn items ->
         Enum.map(items, fn item ->
           if item["id"] == id, do: update_in(item["params"], &Map.delete(&1, "model")), else: item
         end)
       end)
-      |> Jason.encode!()
+      |> JSON.encode!()
 
     {:ok, old} = Build.from_json(json)
     assert item(old, id).params["model"] == "other"

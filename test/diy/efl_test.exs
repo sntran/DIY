@@ -7,7 +7,7 @@ defmodule DIY.EFLTest do
   # The lines of a test EFL, as the browser gives them
   # (test/fixtures/efl/NAME.json, from scripts/efl_lines.mjs).
   defp lines(name) do
-    "test/fixtures/efl/#{name}.json" |> File.read!() |> Jason.decode!()
+    "test/fixtures/efl/#{name}.json" |> File.read!() |> JSON.decode!()
   end
 
   defp read(name) do
@@ -286,7 +286,7 @@ defmodule DIY.EFLTest do
   # The lines of all the test EFLs.
   @texts "test/fixtures/efl/*.json"
          |> Path.wildcard()
-         |> Enum.flat_map(&(&1 |> File.read!() |> Jason.decode!()))
+         |> Enum.flat_map(&(&1 |> File.read!() |> JSON.decode!()))
          |> Enum.map(& &1["text"])
 
   # A line of an EFL with other numbers in it.

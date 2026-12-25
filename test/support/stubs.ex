@@ -18,8 +18,8 @@ defmodule DIY.Stubs do
 
   @fixtures Path.expand("../fixtures", __DIR__)
 
-  def power, do: @fixtures |> Path.join("power_plano.json") |> File.read!() |> Jason.decode!()
-  def ptc, do: @fixtures |> Path.join("ptc_75070.json") |> File.read!() |> Jason.decode!()
+  def power, do: @fixtures |> Path.join("power_plano.json") |> File.read!() |> JSON.decode!()
+  def ptc, do: @fixtures |> Path.join("ptc_75070.json") |> File.read!() |> JSON.decode!()
 
   @doc "The weather service answers with the weather of Plano."
   def weather(answer \\ :ok)

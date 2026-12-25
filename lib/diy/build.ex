@@ -1554,7 +1554,7 @@ defmodule DIY.Build do
   @doc "The build as a JSON text."
   @spec to_json(t()) :: String.t()
   def to_json(%__MODULE__{} = build) do
-    Jason.encode!(%{
+    JSON.encode!(%{
       "version" => build.version,
       "revision" => build.revision,
       "stamp" => build.stamp,
@@ -1588,7 +1588,7 @@ defmodule DIY.Build do
   """
   @spec from_json(term()) :: {:ok, t()} | {:error, term()}
   def from_json(text) when is_binary(text) do
-    case Jason.decode(text) do
+    case JSON.decode(text) do
       {:ok, map} when is_map(map) -> from_map(map)
       {:ok, _other} -> {:error, :not_a_build}
       {:error, _reason} -> {:error, :not_json}

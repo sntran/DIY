@@ -78,10 +78,10 @@ defmodule DIY.BuildUnitsTest do
     json =
       build
       |> Build.to_json()
-      |> Jason.decode!()
+      |> JSON.decode!()
       |> Map.put("units", %{ha => "pecron:dev_1", other => "pecron:dev_2"})
 
-    assert {:ok, loaded} = json |> Jason.encode!() |> Build.from_json()
+    assert {:ok, loaded} = json |> JSON.encode!() |> Build.from_json()
     assert loaded.units == %{other => "pecron:dev_2"}
   end
 
@@ -91,12 +91,12 @@ defmodule DIY.BuildUnitsTest do
     {:ok, loaded} = linked |> Build.to_json() |> Build.from_json()
     assert loaded.units == %{s1 => "pecron:dev_1"}
 
-    old = linked |> Build.to_json() |> Jason.decode!() |> Map.delete("units") |> Jason.encode!()
+    old = linked |> Build.to_json() |> JSON.decode!() |> Map.delete("units") |> JSON.encode!()
     assert {:ok, loaded} = Build.from_json(old)
     assert loaded.units == %{}
 
     bad =
-      linked |> Build.to_json() |> Jason.decode!() |> Map.put("units", "none") |> Jason.encode!()
+      linked |> Build.to_json() |> JSON.decode!() |> Map.put("units", "none") |> JSON.encode!()
 
     assert {:ok, loaded} = Build.from_json(bad)
     assert loaded.units == %{}
@@ -110,7 +110,7 @@ defmodule DIY.BuildUnitsTest do
 
     check all(links <- map(list_of(tuple({member_of(items), member_of(units)})), &Map.new/1)) do
       json =
-        build |> Build.to_json() |> Jason.decode!() |> Map.put("units", links) |> Jason.encode!()
+        build |> Build.to_json() |> JSON.decode!() |> Map.put("units", links) |> JSON.encode!()
 
       {:ok, loaded} = Build.from_json(json)
 

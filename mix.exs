@@ -76,7 +76,6 @@ defmodule DIY.MixProject do
        app: false,
        compile: false,
        depth: 1},
-      {:jason, "~> 1.2"},
       # The texts of the pages in English, Spanish and Vietnamese
       # (`DIY.Gettext`).
       {:gettext, "~> 1.0"},

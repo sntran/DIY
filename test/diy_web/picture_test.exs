@@ -343,7 +343,7 @@ defmodule DIYWeb.PictureTest do
     # Bold, the larger one (scripts/inter-widths.mjs).
     @widths "priv/picture/inter_widths.json"
             |> File.read!()
-            |> Jason.decode!()
+            |> JSON.decode!()
             |> Map.new(fn [c, w] -> {c, w} end)
 
     # The width of a text in resvg: each code point moves on by its width.

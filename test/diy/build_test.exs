@@ -259,12 +259,12 @@ defmodule DIY.BuildTest do
     assert imported.items == build.items
     assert imported.stamp not in ["", build.stamp]
     assert Build.import(other, "not a build") == {:error, :not_json}
-    assert Jason.decode!(Build.export(build))["stamp"] == ""
+    assert JSON.decode!(Build.export(build))["stamp"] == ""
   end
 
   test "from_json gives the reason for a text that is not a build" do
-    good = Jason.decode!(Build.to_json(preset()))
-    bad = fn changes -> Build.from_json(Jason.encode!(Map.merge(good, changes))) end
+    good = JSON.decode!(Build.to_json(preset()))
+    bad = fn changes -> Build.from_json(JSON.encode!(Map.merge(good, changes))) end
 
     assert Build.from_json(nil) == {:error, :not_json}
     assert Build.from_json("{") == {:error, :not_json}
@@ -307,7 +307,7 @@ defmodule DIY.BuildTest do
     # A build of an older version has no power, and its items have no
     # planned and no backup.
     old = %{good | "items" => Enum.map(good["items"], &Map.drop(&1, ["planned", "backup"]))}
-    assert {:ok, build} = Build.from_json(Jason.encode!(Map.delete(old, "power")))
+    assert {:ok, build} = Build.from_json(JSON.encode!(Map.delete(old, "power")))
     assert build.power == DIY.Power.settings()
     assert Enum.all?(build.items, &(&1.planned == false and &1.backup == false))
 
@@ -332,7 +332,7 @@ defmodule DIY.BuildTest do
     # A link of a room that is not there goes away. A build of an older
     # version has no links.
     assert {:ok, %{areas: %{}}} = bad.(%{"areas" => %{"r999" => "den"}})
-    assert {:ok, %{areas: %{}}} = Build.from_json(Jason.encode!(Map.delete(good, "areas")))
+    assert {:ok, %{areas: %{}}} = Build.from_json(JSON.encode!(Map.delete(good, "areas")))
     # An AC cannot be in a kitchen (inside).
     kitchen = Enum.find(good["rooms"], &(&1["name"] == "Kitchen"))
     ac = Enum.find(good["items"], &(&1["type"] == "ac"))
@@ -414,9 +414,9 @@ defmodule DIY.BuildTest do
             index <- integer(0..10_000),
             value <- bad_value()
           ) do
-      map = build |> Build.to_json() |> Jason.decode!()
+      map = build |> Build.to_json() |> JSON.decode!()
       all = paths(map, [])
-      text = map |> put_at(Enum.at(all, rem(index, length(all))), value) |> Jason.encode!()
+      text = map |> put_at(Enum.at(all, rem(index, length(all))), value) |> JSON.encode!()
       assert {status, _} = Build.from_json(text)
       assert status in [:ok, :error]
     end
@@ -443,7 +443,7 @@ defmodule DIY.BuildTest do
     build = preset()
     {:ok, build, _id} = Build.add_item(build, room_named(build, "Kitchen").id, "other")
     {:ok, build} = Build.link_area(build, room_named(build, "Kitchen").id, "kitchen")
-    map = build |> Build.to_json() |> Jason.decode!()
+    map = build |> Build.to_json() |> JSON.decode!()
 
     map = %{
       map
@@ -465,7 +465,7 @@ defmodule DIY.BuildTest do
         }
     }
 
-    assert {:ok, %{usage: %{months: [_, _]}}} = map |> Jason.encode!() |> Build.from_json()
+    assert {:ok, %{usage: %{months: [_, _]}}} = map |> JSON.encode!() |> Build.from_json()
 
     # A month with more days than the month has.
     february =
@@ -476,10 +476,10 @@ defmodule DIY.BuildTest do
         "days" => 29
       })
 
-    assert Build.from_json(Jason.encode!(february)) == {:error, :usage}
+    assert Build.from_json(JSON.encode!(february)) == {:error, :usage}
 
     for path <- paths(map, []), value <- @bad do
-      text = map |> put_at(path, value) |> Jason.encode!()
+      text = map |> put_at(path, value) |> JSON.encode!()
       assert {status, _} = Build.from_json(text), inspect({path, value})
       assert status in [:ok, :error]
     end
@@ -538,7 +538,7 @@ defmodule DIY.BuildTest do
     likely = member_of([1, "my_house", "planning", "75070"])
 
     gen all(pairs <- list_of({keys, one_of([value, likely])}, max_length: 8)) do
-      pairs |> Map.new() |> Jason.encode!()
+      pairs |> Map.new() |> JSON.encode!()
     end
   end
 end

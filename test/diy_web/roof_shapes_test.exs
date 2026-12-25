@@ -48,7 +48,7 @@ defmodule DIYWeb.RoofShapesTest do
 
     # A file with a shape that the app cannot read: the roof gets the first
     # shape. A room that is not a roof keeps no shape.
-    map = build |> Build.to_json() |> Jason.decode!()
+    map = build |> Build.to_json() |> JSON.decode!()
 
     rooms =
       for room <- map["rooms"] do
@@ -59,7 +59,7 @@ defmodule DIYWeb.RoofShapesTest do
         end
       end
 
-    {:ok, read} = %{map | "rooms" => rooms} |> Jason.encode!() |> Build.from_json()
+    {:ok, read} = %{map | "rooms" => rooms} |> JSON.encode!() |> Build.from_json()
     refute Map.has_key?(room(read, "Roof"), :roof)
     refute Map.has_key?(room(read, "Kitchen"), :roof)
   end
@@ -206,10 +206,10 @@ defmodule DIYWeb.RoofShapesTest do
 
     # A file with a base that the house does not have keeps the slope and
     # the pitch.
-    map = no_f2 |> Build.to_json() |> Jason.decode!()
+    map = no_f2 |> Build.to_json() |> JSON.decode!()
 
     {:ok, read} =
-      %{map | "house" => %{map["house"] | "floors" => 1}} |> Jason.encode!() |> Build.from_json()
+      %{map | "house" => %{map["house"] | "floors" => 1}} |> JSON.encode!() |> Build.from_json()
 
     assert room(read, "Roof").roof == %{slope: "front", pitch: 9, base: nil}
   end

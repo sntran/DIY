@@ -194,9 +194,9 @@ defmodule DIY.BuildWiresTest do
 
     # A stored build with no van: its zones and their items go when the
     # build loads, with their wires.
-    map = Jason.decode!(Build.to_json(home))
+    map = JSON.decode!(Build.to_json(home))
     items = Enum.reject(map["items"], &(&1["id"] == van))
-    assert {:ok, loaded} = Build.from_json(Jason.encode!(%{map | "items" => items}))
+    assert {:ok, loaded} = Build.from_json(JSON.encode!(%{map | "items" => items}))
     assert loaded.wires == []
   end
 
@@ -348,14 +348,14 @@ defmodule DIY.BuildWiresTest do
     assert {:ok, %{system: "24"}} = Build.wire(far, from_b)
 
     # A stored wire with a different system gets the system of its battery.
-    map = Jason.decode!(Build.to_json(changed))
+    map = JSON.decode!(Build.to_json(changed))
 
     wires =
       Enum.map(map["wires"], fn wire ->
         if wire["id"] == id, do: %{wire | "system" => "12"}, else: wire
       end)
 
-    assert {:ok, loaded} = Build.from_json(Jason.encode!(%{map | "wires" => wires}))
+    assert {:ok, loaded} = Build.from_json(JSON.encode!(%{map | "wires" => wires}))
     assert {:ok, %{system: "48"}} = Build.wire(loaded, id)
   end
 
@@ -366,11 +366,11 @@ defmodule DIY.BuildWiresTest do
     assert {:ok, read} = read(build)
     assert read.wires == build.wires
 
-    map = Jason.decode!(Build.to_json(build))
+    map = JSON.decode!(Build.to_json(build))
     [stored] = map["wires"]
 
     # A build of an older version has no wires.
-    {:ok, old} = Build.from_json(Jason.encode!(Map.delete(map, "wires")))
+    {:ok, old} = Build.from_json(JSON.encode!(Map.delete(map, "wires")))
     assert old.wires == []
 
     # A wire that the app cannot read goes away: the build loads.
@@ -386,19 +386,19 @@ defmodule DIY.BuildWiresTest do
           Map.delete(stored, "to"),
           "w1"
         ] do
-      assert {:ok, %{wires: []}} = Build.from_json(Jason.encode!(%{map | "wires" => [bad]}))
+      assert {:ok, %{wires: []}} = Build.from_json(JSON.encode!(%{map | "wires" => [bad]}))
     end
 
     # A wire with no numbers gets the typical numbers. A second wire with
     # the same id goes away.
     plain = Map.take(stored, ~w(id from to))
     twice = %{map | "wires" => [plain, %{stored | "amps" => 5}]}
-    assert {:ok, %{wires: [wire]}} = Build.from_json(Jason.encode!(twice))
+    assert {:ok, %{wires: [wire]}} = Build.from_json(JSON.encode!(twice))
     assert %{amps: 30.0, awg: nil, system: "12"} = wire
 
     # 100 wires at most, and the ids of the wires count for the next id.
     many = for n <- 1..105, do: %{stored | "id" => "w#{n + 200}"}
-    {:ok, loaded} = Build.from_json(Jason.encode!(%{map | "wires" => many}))
+    {:ok, loaded} = Build.from_json(JSON.encode!(%{map | "wires" => many}))
     assert length(loaded.wires) == 100
     assert List.last(loaded.wires).id == "w300"
     assert loaded.seq >= 300
@@ -406,17 +406,17 @@ defmodule DIY.BuildWiresTest do
     # The 100 wires are the first good wires: bad wires do not count.
     bad = for n <- 1..100, do: %{stored | "id" => "w#{n + 400}", "to" => "i0"}
     good = for n <- 1..5, do: %{stored | "id" => "w#{n + 600}"}
-    {:ok, loaded} = Build.from_json(Jason.encode!(%{map | "wires" => bad ++ good}))
+    {:ok, loaded} = Build.from_json(JSON.encode!(%{map | "wires" => bad ++ good}))
     assert Enum.map(loaded.wires, & &1.id) == ~w(w601 w602 w603 w604 w605)
 
     # A long id: the next id is longer, and the wires stay after a load.
     long = %{stored | "id" => "w" <> String.duplicate("9", 19)}
-    {:ok, loaded} = Build.from_json(Jason.encode!(%{map | "wires" => [long]}))
+    {:ok, loaded} = Build.from_json(JSON.encode!(%{map | "wires" => [long]}))
     {:ok, more, _id} = Build.add_wire(loaded, station, bus)
     assert {:ok, %{wires: [_one, _two]}} = read(more)
 
     # Wires that are not a list: the build is not valid.
-    assert Build.from_json(Jason.encode!(%{map | "wires" => %{}})) == {:error, :wires}
+    assert Build.from_json(JSON.encode!(%{map | "wires" => %{}})) == {:error, :wires}
   end
 
   property "a wire always has an item that takes wires at each end" do
