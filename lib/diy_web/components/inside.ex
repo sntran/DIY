@@ -916,7 +916,7 @@ defmodule DIYWeb.Inside do
           <button class="btn btn-sm">Set the size</button>
         </div>
         <p class="text-xs opacity-70">
-          The walls at the front move. On the plan, the handles on the walls move them too.
+          The walls at the front move.
         </p>
       </form>
 
