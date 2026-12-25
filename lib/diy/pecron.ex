@@ -101,9 +101,9 @@ defmodule DIY.Pecron do
   The stations of an answer of `/api/ha/devices`, or `nil`. Each station
   has its id, name, model, `online`, and its parts. A part is a number or
   `nil` for the battery and the power, and `"on"`, `"off"` or `nil` for a
-  switch. A
-  device that the app cannot read does not count. A battery is from 0 to
-  100 %, and a power from 0 to 1,000,000 W: else the number is `nil`.
+  switch. A device that the app cannot read does not count. A battery is
+  from 0 to 100 %, and a power from 0 to 1,000,000 W: else the number is
+  `nil`.
   """
   def read_stations(%{"devices" => devices}) when is_list(devices) do
     if length(devices) <= @max_devices,

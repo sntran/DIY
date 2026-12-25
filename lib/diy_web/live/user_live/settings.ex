@@ -179,7 +179,7 @@ defmodule DIYWeb.UserLive.Settings do
       # takes the language of the page for the email.
       locale = Gettext.get_locale(DIY.Gettext)
 
-      Task.start(fn ->
+      Task.Supervisor.start_child(DIY.Tasks, fn ->
         Gettext.put_locale(DIY.Gettext, locale)
         change_email(user, new)
       end)
@@ -240,7 +240,8 @@ defmodule DIYWeb.UserLive.Settings do
 
   defp kind(reason) when is_tuple(reason), do: inspect(elem(reason, 0))
   defp kind(%{__struct__: struct}), do: inspect(struct)
-  defp kind(reason), do: inspect(reason)
+  defp kind(reason) when is_atom(reason), do: inspect(reason)
+  defp kind(_reason), do: "other"
 
   defp kind(:error, reason) when is_exception(reason), do: inspect(reason.__struct__)
   defp kind(kind, _reason), do: inspect(kind)

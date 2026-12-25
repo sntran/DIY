@@ -54,10 +54,9 @@ app before the person tries it:
   - The app needs no account, and it asks for no street address.
   - An account is a choice. It keeps the email address and the saved
     houses, until the person deletes them or the account. It has no
-    password. The app sends an email only
-    for a link to sign in or to change the address. An account that
-    nobody confirms goes about 15 minutes after its last link, or when
-    the app starts again.
+    password. The app sends an email only for a link to sign in or to
+    change the address. An account that nobody confirms goes about 15
+    minutes after its last link, or when the app starts again.
   - Without an account, the house is saved only on the device. The
     server uses it while the page is open, but it does not save it.
   - A share link holds the house and the months of the meter. It holds
@@ -124,11 +123,12 @@ Phoenix 1.8 (`DIY.Accounts`, `DIYWeb.UserAuth`), with these changes:
   deletes them (each new account and each sign-in also run one). The
   sweep checks and deletes in one statement, and a link confirms only an
   account with no confirmation: an account that a link confirms at the
-  same time stays. The page of the account
-  also gives the same answer when a different account has the new
-  address, at once: the email goes in a task, so the time of the answer
-  does not tell either. Only a confirmed account keeps its address from
-  a change. The same address in other letters is the address of the
+  same time stays. The page of the account also gives the same answer
+  when a different account has the new address, at once: the email goes
+  in a task, so the time of the answer does not tell either. Thus the
+  page says that it sent a link also when the email service is down: only
+  the log tells the error, with no address. Only a confirmed account keeps
+  its address from a change. The same address in other letters is the address of the
   account. A link to change the address ends after 1 day: its row keeps
   the new address, which can be of a different person.
 - **The link does not sign in when it opens** (`/users/log-in/TOKEN`,

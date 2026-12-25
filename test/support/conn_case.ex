@@ -53,8 +53,8 @@ defmodule DIYWeb.ConnCase do
   @doc """
   Waits until the page has the answers of the weather, of the sky and of
   the market: no request is open. The page also has no message left to
-  handle. It waits for 10 seconds at most. A
-  fixed sleep fails when the computer is slow.
+  handle. It waits for 10 seconds at most. A fixed sleep fails when the
+  computer is slow.
   """
   def settle(view, tries \\ 500) do
     assigns = :sys.get_state(view.pid).socket.assigns
