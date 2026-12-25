@@ -502,6 +502,10 @@ defmodule DIYWeb.PictureTest do
       # The router accepts these paths, and they have no picture.
       for path <- ["/s/#{data}/picture.png/", "/s//#{data}/picture.png", "/s/%zz/picture.png"],
           do: assert(get(conn, path).status == 404)
+
+      # The form of a short link, with bytes that are not a text.
+      short = "2" <> String.duplicate("%FF", 16)
+      assert get(conn, "/s/#{short}/picture.png").status == 404
     end
   end
 end

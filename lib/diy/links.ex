@@ -151,7 +151,7 @@ defmodule DIY.Links do
   @doc "True for the text of a short link: `2` and 16 letters or digits."
   @spec id?(term()) :: boolean()
   def id?(@version <> rest) when byte_size(rest) == @length,
-    do: rest |> String.to_charlist() |> Enum.all?(&(&1 in @alphabet))
+    do: rest |> :binary.bin_to_list() |> Enum.all?(&(&1 in @alphabet))
 
   def id?(_text), do: false
 
