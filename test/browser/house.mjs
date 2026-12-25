@@ -740,6 +740,9 @@ async function build(context, name) {
   // The house as one scene. The browser draws it when three.js is there.
   await page.click("#go-in")
   await page.waitForSelector("#house-scene canvas")
+  // The first hint leaves the button under the picture on the screen.
+  const [add, menu] = [await page.locator("#add-room").boundingBox(), await page.locator("nav.dock").boundingBox()]
+  assert.ok(add.y + add.height <= menu.y, `${name}: the button to add a room is on the screen with the hint`)
   await page.click("#plan-hint button")
   await page.waitForSelector("#plan-hint", { state: "detached" })
   await check(page, `${name} rooms`)
@@ -868,8 +871,17 @@ async function build(context, name) {
   // goes away, as with a tap on the page.
   await page.evaluate(() => document.activeElement?.blur())
   const fridgeOnPlan = await itemOf(page, "Fridge")
+  // The model comes out of the picture at the place of the fridge.
+  const [near, far] = await onPage(page, { x: fridgeOnPlan.x, y: fridgeOnPlan.y },
+    { x: fridgeOnPlan.x + fridgeOnPlan.w, y: fridgeOnPlan.y + fridgeOnPlan.d })
+  await page.evaluate(() => document.addEventListener("stage:item", ({ detail }) => queueMicrotask(() => (window.stageItem = detail)), { once: true }))
   await tapOnPlan(page, center(fridgeOnPlan, 0, 0))
   await page.waitForSelector(`#item-stage-${fridgeOnPlan.id}`)
+  await page.waitForFunction(() => window.stageItem)
+  const { id: flying, rect: place } = await page.evaluate(() => window.stageItem)
+  assert.equal(flying, fridgeOnPlan.id, `${name}: the fridge goes to the stage`)
+  assert.ok(Math.abs(place.left - near.x) < 3 && Math.abs(place.left + place.width - far.x) < 3 &&
+    Math.abs(place.top - near.y) < 3, `${name}: the model starts at the fridge`)
   if (!(await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches))) {
     const shown = new Set()
     for (let i = 0; i < 15; i++) {
