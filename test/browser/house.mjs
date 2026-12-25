@@ -775,9 +775,13 @@ async function build(context, name) {
   await page.click("#house-scene button[data-view=top]")
   await page.waitForSelector("#house-scene button[data-view=top][aria-pressed=true]")
 
-  // A tap on the kitchen chooses it.
+  // A tap on the kitchen chooses it. The picture gets less high, so the bar of
+  // the room is over the navigation at the bottom of the screen.
   await tapOnPlan(page, middleOf(await roomOf(page, "Kitchen")))
   await page.waitForSelector("#room-bar:has-text('Kitchen')")
+  await page.evaluate(() => scrollTo(0, 0))
+  const [bar, dock] = [await page.locator("#room-bar").boundingBox(), await page.locator("nav.dock").boundingBox()]
+  assert.ok(bar.y + bar.height <= dock.y, `${name}: the bar of the room is on the screen`)
   await check(page, `${name} room`)
   // The arrows of the bar go to the next room and back. The frame of the
   // new room is on the picture, at the place of the room.
