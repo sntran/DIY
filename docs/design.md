@@ -652,8 +652,12 @@ near 10,400 kWh in one year with gas heat, 16,900 with a heat pump, and
   answer: they wait while the page waits for one (`settle/1`).
 - The browser test (`test/browser/house.mjs`): a person builds a house in
   Chromium, in the light and the dark mode, on a phone and on a desk.
-  Axe-core checks each screen. On the plan, a drag moves an item and a
-  wall of a room. In the list of the rooms, an arrow key moves an item.
+  Axe-core checks each screen. In the scene of the rooms, a drag moves an
+  item, and the chosen room with its items. In the list of the rooms, an
+  arrow key moves an item. The scene is a canvas, so the walk finds an item
+  with the facts of the scene (`data-scene`) and the projection of
+  `assets/js/scene.js`. Only the server changes the facts: so a new place
+  in the facts shows that the server has the move.
   The stage of an item keeps the focus and closes with the Escape key. A
   reload keeps the build, a second tab follows the first, and a reconnect
   restores the build. CI runs the same script against `wrangler dev` too.
@@ -1495,15 +1499,26 @@ the levels, the rooms (or the zones), the items and their looks.
   floors, the attic and the roof. A level shows the levels under it. Its
   walls stop 1.2 m over its floor, so the view from above shows their tops
   as the lines of a plan. The roof shows the whole house.
+- A new choice shows its level: a room or an item of the list, the next
+  room of the bar, or a link. Then the person can go to a different level,
+  and the choice stays. In 3D, the level stays when it shows the choice
+  already.
+- The picture is less high while a room is the choice, so the bar of the
+  room is on the screen of a phone.
 - From above, the back of the house (y = 0) is at the top of the screen,
   as the move buttons have it. A drag moves an item. A tap on a floor
   chooses the room, and a drag on the chosen room moves it, with its
-  items, on the grid of 6 in.
+  items, on the grid of 6 in. A room hides the items of the levels under
+  it, so a tap or a drag on its floor does not take them. No room is over
+  a yard: its items take a tap from each level.
 - The button Names shows the names of the rooms and of the items from
   above. It is off at first, so the names do not hide the plan: then only
   the chosen room has its name. The device keeps the choice. A name that
   would cover a name already there does not show, and the rooms go first.
   A ghost always has its name, and a device of Home Assistant its state.
+  The words of a ghost have a contrast of 8.8 with their pill. The names
+  are for the eyes only (`aria-hidden`), so axe does not check them: the
+  browser test measures this contrast.
 - From above is a blueprint: a grid with a line for each foot and a darker
   line for each 5 feet, in the house and in the van. The lines are at the
   feet of the plan, so they meet the walls. A drag puts the back corner of
@@ -2378,7 +2393,8 @@ its turn. A length is in inches.
   checks the same order for the parts of each kind at each turn. TLC
   checks `specs/Plan.tla`, with the turn and the size of the item. Three
   faults show that the rules matter. The browser test drags an item and
-  a wall, and moves an item with a key.
+  a room, gives a room its size in its sheet, and moves an item with a
+  key.
 
 ## The stage of an item
 
@@ -3326,9 +3342,9 @@ The hub is an item of a room, as the other items are:
   (`DIYWeb.Cutaway.hub_label/4`). The light shows the state of the link
   (`data-ha` on the page Rooms). It is gray with no link, amber while the
   link waits, and green when it is connected.
-- The pill is a part of the item for the hook Plan. A tap on it opens the
-  hub, and a drag moves it with the hub. Its rank is larger than the area
-  of each room, so it shows over the label of a room.
+- The pill is for the eyes, and a tap goes through it. A tap that hits no
+  item opens the nearest item within 24 pixels, so a finger can open the
+  hub. A drag must start on the hub itself.
 - Sometimes no hub is on the stage: for example, the person closed the
   hub during the sign-in. Then the page Rooms shows the error of the
   sign-in, or of a session that ended.
@@ -3699,13 +3715,13 @@ The tests:
   page cannot read.
 - `test/js/home_assistant.test.js`: the list of the devices, with a
   property test, the watch of the registries, and the commands.
-  `test/js/plan.test.js`: a tap on a ghost, and a drag on it.
+  `test/js/scene.test.js`: a tap on a ghost, and a drag on it.
 - The browser test: a fake Home Assistant has two devices in the living
   room and a fan on the patio. After the match, the walk adds the lights
-  with the keyboard, and the TV with a tap on the plan. It checks the
-  color and the dashes of the edge of a ghost, and that a pill on a
-  hidden layer takes no tap. Axe checks the page with the ghosts, and
-  the panel of the new item.
+  with the keyboard, and the TV with a tap on the picture. It checks the
+  name of each ghost and the contrast of its words. It also checks that a
+  tap on floor 2 does not take a ghost of floor 1. Axe checks the page
+  with the ghosts, and the panel of the new item.
 
 ### The states of the lights, the switches and the fans
 
