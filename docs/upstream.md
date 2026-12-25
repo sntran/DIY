@@ -32,5 +32,6 @@ and BEAM.com `dca31ba` (branch `main`).
 | B2 | The file `edge` of the releases changes at each merge, so its SHA-256 is not fixed. The kept builds have other choices of the packages than the default. | `scripts/beam-com.sh` uses a kept build with no `bcrypt_elixir`. | Keep the build with the default choices too. |
 | B3 | The tag `latest` of npm is `0.1.0-rc.3`, and `next` is `0.1.0-rc.8`: `npm install beam.com` gives an old one. | None. | Move `latest` at each release. |
 | B4 | The guides (`docs/LIBRARIES.md`, `docs/WORKERS.md`) do not name Web. It works with no change: `fetch`, the handlers, `SubtleCrypto` and the compression streams, also in a Worker. | None. | Add it to the list of the libraries. |
+| B5 | A browser that goes away without a close frame of its WebSocket gives one line "Uncaught Error: Network connection lost" in the log of `wrangler dev` (10 of 10 lost clients). No socket stays open: the runtime gets the event `close` with the code 1006. A listener for `error` in the runtime does not stop the line. | None: the line does no harm. | One line about it in `docs/WORKERS.md`, so that a person does not look for a fault. |
 
 No issue stops the app.
