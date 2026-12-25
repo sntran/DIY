@@ -57,9 +57,8 @@ defmodule DIY.MixProject do
       {:phoenix_html, "~> 4.1"},
       {:phoenix_live_reload, "~> 1.2", only: :dev},
       {:phoenix_live_view, "~> 1.2.0"},
-      # The tests of LiveView. beam.com has its NIF in WebAssembly, only for
-      # this version (docs/NIFS.md of BEAM.com).
-      {:lazy_html, "0.1.13", only: :test},
+      # The tests of LiveView.
+      {:lazy_html, "~> 0.1.17", only: :test},
       {:stream_data, "~> 1.4", only: [:dev, :test]},
       {:esbuild, "~> 0.10", runtime: Mix.env() == :dev},
       {:tailwind, "~> 0.5", runtime: Mix.env() == :dev},
@@ -86,14 +85,14 @@ defmodule DIY.MixProject do
       # castore: the VM trusts only :public_key.cacerts_get/0.
       {:req, "~> 0.5"},
       # The short links of shared houses (`DIY.Links`). On Cloudflare, the
-      # SQL goes to the SQLite storage of the Durable Object. beam.com
-      # always uses its own NIF of exqlite. Thus the version must be the
-      # version of that NIF ("Linked NIFs" in `beam.com --version`).
+      # SQL goes to the SQLite storage of the Durable Object. The version is
+      # the version of the NIF of exqlite in beam.com ("Linked NIFs" in
+      # `beam.com --version`).
       {:ecto_sql, "~> 3.13"},
       {:ecto_sqlite3, "~> 0.26"},
       # The forms of the changesets of the accounts.
       {:phoenix_ecto, "~> 4.6"},
-      {:exqlite, "0.41.0"},
+      {:exqlite, "0.43.0"},
       # The emails of the accounts (DIY.Mailer).
       {:swoosh, "~> 1.16"},
       {:bandit, "~> 1.14"}

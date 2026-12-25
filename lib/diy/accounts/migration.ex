@@ -1,15 +1,16 @@
 defmodule DIY.Accounts.Migration do
   @moduledoc """
   The tables of the accounts (`DIY.Accounts`): the users, their tokens,
-  their saved houses, and the counts of the emails of a day. Like `DIY.Links.Migration`, it is a module that
-  the boot runs (`DIY.Links.migrate/1`), and it makes only what is not
-  there: each statement commits alone in the storage of a Durable Object.
+  their saved houses, and the counts of the emails of a day. Like
+  `DIY.Links.Migration`, it is a module that the boot runs
+  (`DIY.Links.migrate/1`), and it makes only what is not there: each
+  statement commits alone in the storage of a Durable Object.
   """
   use Ecto.Migration
 
   def change do
     create_if_not_exists table(:users) do
-      add(:email, :string, null: false, collate: :nocase)
+      add(:email, :string, null: false, collation: :nocase)
       add(:confirmed_at, :utc_datetime)
 
       timestamps(type: :utc_datetime)

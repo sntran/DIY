@@ -31,8 +31,6 @@ concurrency:
 
 env:
   LANG: C.UTF-8
-  BEAM_COM_VERSION: 0.1.0-rc.6
-  BEAM_COM_SHA256: ac841b72180467773d95d0eec1c7a757b67e003e576a6ba34d8debb40fe6b903
   TLA2TOOLS_VERSION: 1.7.4
   TLA2TOOLS_SHA256: 936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
 
@@ -64,14 +62,7 @@ jobs:
         run: sudo sh -c 'echo ":APE:M::MZqFpD::/bin/sh:" > /proc/sys/fs/binfmt_misc/register' || true
 
       - name: Install beam.com
-        run: |
-          mkdir -p "$HOME/bin"
-          cd "$HOME/bin"
-          curl -fsSLO "https://github.com/sntran/BEAM.com/releases/download/v$BEAM_COM_VERSION/beam.com"
-          echo "$BEAM_COM_SHA256  beam.com" | sha256sum -c -
-          chmod +x beam.com
-          for tool in mix.com iex.com; do ln -s beam.com "$tool"; done
-          echo "$HOME/bin" >> "$GITHUB_PATH"
+        run: sh scripts/beam-com.sh >> "$GITHUB_PATH"
 
       - name: Install tla2tools.jar
         run: |
@@ -80,8 +71,8 @@ jobs:
             "https://github.com/tlaplus/tlaplus/releases/download/v$TLA2TOOLS_VERSION/tla2tools.jar"
           echo "$TLA2TOOLS_SHA256  $HOME/.tla/tla2tools.jar" | sha256sum -c -
 
-      # _build must come from beam.com only, so the key has the version of
-      # beam.com.
+      # _build must come from this beam.com only, so the key has the script
+      # that names it.
       - uses: actions/cache@v4
         with:
           path: |
@@ -89,8 +80,8 @@ jobs:
             _build
             ~/.mix
             ~/.hex
-          key: mix-${{ runner.os }}-beam.com-${{ env.BEAM_COM_VERSION }}-${{ hashFiles('mix.lock') }}
-          restore-keys: mix-${{ runner.os }}-beam.com-${{ env.BEAM_COM_VERSION }}-
+          key: mix-${{ runner.os }}-beam.com-${{ hashFiles('scripts/beam-com.sh') }}-${{ hashFiles('mix.lock') }}
+          restore-keys: mix-${{ runner.os }}-beam.com-${{ hashFiles('scripts/beam-com.sh') }}-
 
       - name: Install Hex, rebar3 and the deps
         run: |
@@ -156,9 +147,8 @@ jobs:
       - name: Run APE programs with /bin/sh
         run: sudo sh -c 'echo ":APE:M::MZqFpD::/bin/sh:" > /proc/sys/fs/binfmt_misc/register' || true
 
-      # The same steps as Workers Builds: npm ci, npm run build. npx
-      # beam.com downloads the beam.com of the version of package.json, and
-      # checks its SHA-256.
+      # The same steps as Workers Builds: npm ci, npm run build. The build
+      # gets the beam.com of scripts/beam-com.sh.
       - name: npm ci and npm run build
         run: |
           npm ci --no-audit --no-fund

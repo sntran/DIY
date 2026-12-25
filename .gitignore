@@ -44,6 +44,7 @@ npm-debug.log
 
 # The build for Cloudflare Workers (npm run build), and the tools of npm.
 /edge.com
+/runtime/
 /nifs.js
 /nifs/
 /node_modules/

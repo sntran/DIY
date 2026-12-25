@@ -2,23 +2,19 @@
 
 ## Build and test
 
-Use [`beam.com`](https://github.com/sntran/BEAM.com) 0.1.0-rc.6 for all
-the work: it is Erlang/OTP 29.1.1 and Elixir 1.20.4 in one file. Make the
-tools `mix.com` and `iex.com` from it:
+Use [`beam.com`](https://github.com/sntran/BEAM.com) for all the work: it
+is Erlang/OTP 29.2 and Elixir 1.20.5 in one file. `scripts/beam-com.sh`
+names its version (a build of `main`), downloads it, checks its SHA-256,
+and makes the tools `mix.com` and `iex.com`. In the directory of the
+project:
 
 ```sh
-mkdir -p ~/bin && cd ~/bin
-curl -fLO https://github.com/sntran/BEAM.com/releases/download/v0.1.0-rc.6/beam.com
-echo "ac841b72180467773d95d0eec1c7a757b67e003e576a6ba34d8debb40fe6b903  beam.com" | sha256sum -c -
-chmod +x beam.com
-ln -s beam.com mix.com
-ln -s beam.com iex.com
-export PATH=~/bin:$PATH LANG=C.UTF-8
+export PATH="$(sh scripts/beam-com.sh):$PATH" LANG=C.UTF-8
 mix.com local.hex --force
 mix.com local.rebar --force
 ```
 
-Then, in the directory of the project:
+Then:
 
 ```sh
 mix.com setup                   # the deps and the assets
@@ -30,9 +26,8 @@ scripts/tlc.sh                  # the TLA+ models of specs/, with TLC
 iex.com -S mix phx.server       # http://localhost:4000
 ```
 
-The tests of LiveView use the NIF of `lazy_html` 0.1.13 in WebAssembly,
-which `beam.com` has. A `_build` from a different Elixir installation has
-that NIF as a native library, which `beam.com` cannot load: delete
+A `_build` from a different Elixir installation, or from an older
+`beam.com`, can have files that this `beam.com` cannot load. Delete
 `_build` before the first `mix.com test`.
 
 The picture of a shared house uses a NIF of resvg in WebAssembly

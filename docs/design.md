@@ -19,10 +19,12 @@ the code.
 
 The app is a Phoenix LiveView app. `beam.com` makes one file of its
 release for the WebAssembly runtime (`npm run build`,
-`scripts/edge-com.sh`), and the npm package `beam.com` runs that file on
-Cloudflare Workers. One Durable Object runs one VM for all the requests,
-so that each page and its WebSocket go to the same VM. This is the setup
-of mkfifo.com, the first app on BEAM.com.
+`scripts/edge-com.sh`), and `worker.js` runs that file on Cloudflare
+Workers with the runtime of the same `beam.com`. `scripts/beam-com.sh`
+names the one version of `beam.com` for all the work. One Durable Object
+runs one VM for all the requests, so that each page and its WebSocket go
+to the same VM. This is the setup of mkfifo.com, the first app on
+BEAM.com.
 
 The app keeps no data of a user on the server, with two exceptions that
 the person asks for: the short links of shared houses ("A short link"),
