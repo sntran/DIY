@@ -220,7 +220,18 @@ defmodule DIYWeb.Inside do
         </div>
       </div>
 
-      <div id="house-plan" data-plan-root class="space-y-2">
+      <%!-- The height of the picture leaves space for the first hint and for
+        the bar of the chosen room. The scene keeps its children as they are (phx-update="ignore"):
+        so the height is a variable of the element round it. --%>
+      <div
+        id="house-plan"
+        data-plan-root
+        class={[
+          "space-y-2 [--scene-h:max(12rem,calc(100dvh-19rem-var(--scene-hint)-var(--scene-bar)))]",
+          if("plan" in @build.hints, do: "[--scene-hint:0rem]", else: "[--scene-hint:5rem]"),
+          if(@chosen, do: "[--scene-bar:7rem]", else: "[--scene-bar:0rem]")
+        ]}
+      >
         <%!-- Under the picture: the bar of the chosen room, or the button to add a room. --%>
         <SceneView.scene
           id="house-scene"
@@ -228,12 +239,7 @@ defmodule DIYWeb.Inside do
           item={if match?({:ok, _}, Build.item(@build, @item)), do: @item}
           room={@chosen && @chosen.id}
           states={@item_states}
-          class={
-            if(@chosen,
-              do: "h-[max(12rem,calc(100dvh-26rem))]",
-              else: "h-[max(12rem,calc(100dvh-19rem))]"
-            )
-          }
+          class="h-(--scene-h)"
         />
         <div :if={!@chosen} class="flex justify-end">
           <.link
@@ -442,7 +448,7 @@ defmodule DIYWeb.Inside do
 
   # The rooms and their items, as a list: for a screen reader, and for a
   # keyboard (it shows when it has the focus). The arrow keys move an item
-  # or a room (the hook Plan).
+  # or a room (the hook Scene).
   defp list(assigns) do
     assigns = assign(assigns, place_names: @place_names, gas: Prices.gas(assigns.build))
 
@@ -908,7 +914,7 @@ defmodule DIYWeb.Inside do
           <button class="btn btn-sm">Set the size</button>
         </div>
         <p class="text-xs opacity-70">
-          The walls at the front move. On the plan, the handles on the walls move them too.
+          The walls at the front move.
         </p>
       </form>
 

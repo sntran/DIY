@@ -17,6 +17,7 @@
 // house, or the inside or the roof of the van. The levels over it hide,
 // and the walls of the level are cut (the cut of the level), so the view
 // from above shows the rooms as a plan. A level with no cut shows all.
+// A new choice (of the picture, of the list or of a link) shows its level.
 //
 // From above, the button Names (data-names) shows the names of the rooms
 // and of the items. It is off at first: only the chosen room has its name.
@@ -43,6 +44,8 @@
 // (z), as the server keeps them. In the scene, a point of the plan goes
 // to X = x - cx and Z = y - cy (meters), with the center (cx, cy) of the
 // frame. Y is up.
+
+import {inside} from "./stage.js"
 
 export const INCH = 0.0254
 // The scripts of three.js 0.128 (priv/static/scene/three).
@@ -257,6 +260,17 @@ export function roomAt(facts, {x, y}, level) {
   return room ? room.id : null
 }
 
+// From above, a room hides the items under it: an item of a level under the
+// shown level does not show at a point (inches) in a room of a level over
+// it. The items of a yard have no room over them, so they show. A zone with
+// no floor and no roof hides nothing: the roof of a van that has no model
+// of World.
+export function covered(facts, item, point, level) {
+  const ids = facts.levels.map((l) => l.id)
+  const drawn = {...facts, rooms: facts.rooms.filter((r) => facts.model || r.floor !== null || r.roof)}
+  return ids.slice(ids.indexOf(item.level) + 1, ids.indexOf(level) + 1).some((over) => roomAt(drawn, point, over) !== null)
+}
+
 // The extent of an item on the floor after its turn (inches).
 export const extent = (item) => (item.turn % 2 === 1 ? [item.d, item.w] : [item.w, item.d])
 
@@ -452,28 +466,117 @@ export function sceneHook(load) {
       this.readonly = this.el.hasAttribute("data-readonly")
       this.names = this.store("get") === "on"
       this.pressNames()
+      this.follow()
+      this.press()
       this.watch = new this.win.MutationObserver(() => this.updated())
       this.watch.observe(this.el, {attributes: true, attributeFilter: ["data-scene", "data-item", "data-room", "data-states"]})
       this.el.addEventListener("click", (e) => this.button(e))
       this.root = this.el.closest("[data-plan-root]") || this.el
       this.onKey = (e) => this.key(e)
       this.root.addEventListener("keydown", this.onKey)
+      this.onStage = (e) => this.stage(e.detail)
+      this.el.ownerDocument.addEventListener("stage:item", this.onStage)
       this.ready = load().then(() => this.start(this.win.THREE), (error) => this.fail(error))
     },
 
     // The page changes the attributes of the scene (phx-update="ignore"
     // keeps its children): new facts build the scene again, and a new
-    // chosen item or room draws its frame.
+    // chosen item or room draws its frame, on its level.
     updated() {
       const text = this.el.getAttribute("data-scene")
-      if (text !== this.text) this.text = text, this.facts = JSON.parse(text), this.three && this.build()
-      if (this.three) this.draw()
+      const [fresh, level] = [text !== this.text, this.level]
+      if (fresh) this.text = text, this.facts = JSON.parse(text), this.buttons()
+      this.follow()
+      this.press()
+      if (this.three) fresh || this.level !== level ? this.build() : this.draw()
+    },
+
+    // The buttons of the levels, for new facts: a house can get an attic, or
+    // lose its roof. When the shown level goes away, the first one shows.
+    buttons() {
+      const {levels, level} = this.facts
+      const [first, ...rest] = this.el.querySelectorAll("button[data-level]")
+      if ([first, ...rest].map((b) => b.dataset.level).join() !== levels.map((l) => l.id).join()) {
+        first.parentNode.replaceChildren(...levels.map(({id, name}) => {
+          const b = first.cloneNode(false)
+          b.dataset.level = id
+          b.textContent = name
+          return b
+        }))
+      }
+      const there = (id) => levels.some((l) => l.id === id)
+      if (!there(this.level)) this.level = level
+      if (!there(this.home)) this.home = level
+      if (!there(this.later)) this.later = null
+    },
+
+    // Shows the level of the chosen item, else of the chosen room, when the
+    // choice is new or goes to a different level: for example, the next room
+    // of the bar is on floor 2. Then the person can go to a different level,
+    // and the choice stays. When the item closes, the level of the chosen
+    // room before it comes back (`home`).
+    follow() {
+      const find = (list, name) => list.find((one) => one.id && one.id === this.el.getAttribute(name))
+      const [item, room] = [find(this.facts.items, "data-item"), find(this.facts.rooms, "data-room")]
+      const key = (one) => (one ? `${one.id} ${one.level}` : "")
+      const was = this.choice || {item: "", room: ""}
+      this.choice = {item: key(item), room: key(room)}
+      const fresh = {item: item && this.choice.item !== was.item, room: room && this.choice.room !== was.room}
+      if (fresh.room) this.home = room.level
+      else if (fresh.item && !was.item) this.home = this.later || this.level
+      if (fresh.item) this.go(item.level)
+      else if (!item && room && (fresh.room || was.item)) this.go(this.home)
+      else if (!item && !room) this.later = null
+    },
+
+    // Goes to a level. In 3D, a level under the shown level shows already: it
+    // is the level of the next view from above (`later`).
+    go(level) {
+      const shows = this.view === "3d" && shown(this.facts, this.level).has(level)
+      this.later = shows ? level : null
+      if (!shows) this.level = level
     },
 
     destroyed() {
       this.watch.disconnect()
       this.root.removeEventListener("keydown", this.onKey)
+      this.el.ownerDocument.removeEventListener("stage:item", this.onStage)
       if (this.three) this.three.renderer.dispose(), this.three.observer.disconnect()
+    },
+
+    // The stage of an item (assets/js/stage.js) asks for the box of the item
+    // on the page. The item does not show in the scene while it is on the
+    // stage (`away`): it flies out of its place, and back to it.
+    stage(detail) {
+      const away = detail.away ? detail.id : null
+      const fresh = away !== this.away
+      this.away = away
+      if (!this.three) return
+      detail.rect = this.rect(detail.id)
+      if (fresh) this.show()
+    },
+
+    // The box of an item on the page (pixels), round the 8 corners of its
+    // space. Null when the item does not show, or is out of the picture. In
+    // 3D, a corner behind the camera (z > 1) has no place in the picture.
+    rect(id) {
+      const {T, renderer} = this.three
+      const item = this.facts.items.find((i) => i.id === id)
+      if (!item || !shown(this.facts, this.level).has(item.level)) return null
+      const canvas = renderer.domElement.getBoundingClientRect()
+      const [ew, ed] = extent(item)
+      const [xs, ys] = [[], []]
+      for (const x of [item.x, item.x + ew])
+        for (const y of [item.y, item.y + ed])
+          for (const z of [item.base, item.base + item.h * INCH]) {
+            const at = new T.Vector3(...toScene(this.facts.frame, [x * INCH, y * INCH, z])).project(this.camera())
+            if (at.z > 1) return null
+            xs.push(canvas.left + ((at.x + 1) / 2) * canvas.width)
+            ys.push(canvas.top + ((1 - at.y) / 2) * canvas.height)
+          }
+      const [left, top] = [Math.min(...xs), Math.min(...ys)]
+      const rect = {left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top}
+      return inside(rect, canvas) ? rect : null
     },
 
     fail(error) {
@@ -487,12 +590,19 @@ export function sceneHook(load) {
       const b = e.target.closest("button[data-view], button[data-level], button[data-names]")
       if (!b) return
       if (b.hasAttribute("data-names")) return this.toggleNames()
+      const level = this.level
       if (b.dataset.view) this.view = b.dataset.view
-      if (b.dataset.level) this.level = b.dataset.level
+      if (b.dataset.level) this.level = b.dataset.level, this.later = null
+      if (this.view === "top" && this.later) this.level = this.later, this.later = null
+      this.press()
+      // A new level cuts its walls at a new height.
+      if (this.three) this.level !== level ? this.build() : this.show()
+    },
+
+    // The buttons of the view and of the level that show are pressed.
+    press() {
       for (const x of this.el.querySelectorAll("button[data-view]")) x.setAttribute("aria-pressed", String(x.dataset.view === this.view))
       for (const x of this.el.querySelectorAll("button[data-level]")) x.setAttribute("aria-pressed", String(x.dataset.level === this.level))
-      // A new level cuts its walls at a new height.
-      if (this.three) b.dataset.level ? this.build() : this.show()
     },
 
     // The names of the rooms and of the items from above: off at first, so
@@ -707,7 +817,7 @@ export function sceneHook(load) {
         if (g.userData.grid) g.visible = this.view === "top"
         for (const m of g.children) if (m.userData.pattern) m.visible = this.view === "3d"
       }
-      for (const g of group.children) g.visible = levels.has(g.userData.item.level)
+      for (const g of group.children) g.visible = levels.has(g.userData.item.level) && !(this.away && g.userData.id === this.away)
       controls.enabled = this.view === "3d"
       // A scene that only shows lets a finger scroll the page from above:
       // there is nothing to drag. In 3D, a finger turns the house.
@@ -793,8 +903,10 @@ export function sceneHook(load) {
         el.dataset.ha = state
       }
       // A name is as wide as its room at most: a long name ends with "…".
+      // The words of a ghost have a contrast of 9.5 with their pill (WCAG AA:
+      // 4.5). The colors of the scene do not follow the theme of the page.
       const looks = {
-        ghost: "absolute -translate-x-1/2 -translate-y-full rounded-full bg-info px-2 text-xs text-info-content",
+        ghost: "absolute -translate-x-1/2 -translate-y-full rounded-full bg-blue-900 px-2 text-xs text-blue-50",
         room: "absolute -translate-x-1/2 -translate-y-1/2 truncate rounded bg-base-100/80 px-1 text-xs",
         item: "absolute -translate-x-1/2 -translate-y-1/2 truncate rounded bg-base-100/70 px-0.5 text-[10px] leading-tight",
       }
@@ -870,6 +982,12 @@ export function sceneHook(load) {
       return this.facts.levels.find((l) => l.id === this.level).floor
     },
 
+    // An item shows at a point of the plan (inches): its level shows, and
+    // from above no room is over it.
+    seen(g, point) {
+      return Boolean(g.visible && g.userData.id && !(this.view === "top" && covered(this.facts, g.userData.item, point, this.level)))
+    },
+
     // The point of the floor under the pointer (X, Z of the scene), and the
     // item under it.
     pick(e) {
@@ -878,27 +996,30 @@ export function sceneHook(load) {
       const ndc = new T.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)
       const ray = new T.Raycaster()
       ray.setFromCamera(ndc, this.camera())
-      const hit = ray.intersectObjects(group.children.filter((g) => g.visible && g.userData.id), true)[0]
       const plane = new T.Plane(new T.Vector3(0, 1, 0), -this.floorZ())
       const point = new T.Vector3()
       const floor = ray.ray.intersectPlane(plane, point)
+      const at = fromScene(this.facts.frame, point.x, point.z)
+      const hit = ray.intersectObjects(group.children.filter((g) => this.seen(g, at)), true)[0]
       let g = hit && hit.object
       while (g && !g.userData.id) g = g.parent
       return {item: g || null, floor: floor && {x: point.x, z: point.z}}
     },
 
     // The item nearest to a tap that hits no item: the center of each item
-    // that shows, on the screen, NEAR pixels from the tap at most.
-    near(e) {
+    // that shows, on the screen, NEAR pixels from the tap at most. A tap on
+    // the floor of a room does not take an item of a level under the room.
+    near(e, floor) {
       const {T, renderer, group} = this.three
       const r = renderer.domElement.getBoundingClientRect()
       const {cx, cy} = this.facts.frame
+      const at = floor && fromScene(this.facts.frame, floor.x, floor.z)
       let best = null
       let reach = NEAR
       for (const g of group.children) {
         const item = g.userData.item
-        if (!g.visible || !g.userData.id) continue
         const {x, y} = center(item, 0, 0)
+        if (!this.seen(g, {x, y}) || (at && !this.seen(g, at))) continue
         const p = new T.Vector3(x * INCH - cx, item.base + (item.h * INCH) / 2, y * INCH - cy).project(this.camera())
         const far = Math.hypot(r.left + ((p.x + 1) / 2) * r.width - e.clientX, r.top + ((1 - p.y) / 2) * r.height - e.clientY)
         if (far <= reach) [best, reach] = [g, far]
@@ -950,7 +1071,7 @@ export function sceneHook(load) {
       if (!drag) return
       if (drag.moved) return this.drop(drag.movers)
       if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > TAP) return
-      const hit = drag.item || this.near(e)
+      const hit = drag.item || this.near(e, drag.floor)
       const tapped = hit && hit.userData.item
       if (this.readonly) return this.choose(tapped, drag.floor)
       if (tapped && tapped.ghost) return this.pushEvent("ha_add_device", {id: tapped.ghost})

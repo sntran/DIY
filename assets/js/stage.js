@@ -58,27 +58,11 @@ export const easeIn = (t) => t ** 3
 // The frame for a part of the flight (0 to 1).
 export const frameAt = (part, count) => Math.min(count - 1, Math.max(0, Math.round(part * (count - 1))))
 
-// The box of the drawing of an item on the plan: all its polygons but its
-// shadow. The shadow of the crown of a cut tree (p-crown) is in the box: the
-// whole tree comes out of it. Null when it does not show.
-export function rectOf(group) {
-  if (!group) return null
-  const rects = [...group.querySelectorAll("polygon:not(.p-shadow), polygon.p-crown")]
-    .map((p) => p.getBoundingClientRect())
-    .filter((r) => r.width > 0 || r.height > 0)
-  if (rects.length === 0) return null
-  const left = Math.min(...rects.map((r) => r.left))
-  const top = Math.min(...rects.map((r) => r.top))
-  const right = Math.max(...rects.map((r) => r.right))
-  const bottom = Math.max(...rects.map((r) => r.bottom))
-  return {left, top, width: right - left, height: bottom - top}
-}
-
-// The pose of the model at the place of the item on the plan: a move and a
+// The pose of the model at the place of the item in the scene: a move and a
 // scale of the model element. The box is the place of the element on the
-// page, with no transform. The first frame has the drawing of the plan in
-// its box start (in units of the view). The center of that box goes to the center of the rect. With
-// no rect, the model starts small, at its own center.
+// page, with no transform. The first frame has the model in its box start
+// (in units of the view). The center of that box goes to the center of the
+// rect. With no rect, the model starts small, at its own center.
 export function restPose(box, view, start, rect) {
   const [vx, vy, vw, vh] = view
   const [sx, sy, sw, sh] = start
@@ -227,10 +211,6 @@ export const inside = (rect, box) => {
   return x >= box.left && x <= box.left + box.width && y >= box.top && y <= box.top + box.height
 }
 
-// A text in a CSS string ("..."): its quotes and its backslashes have an
-// escape, so an id cannot end the selector.
-export const cssString = (text) => JSON.stringify(String(text)).slice(1, -1)
-
 // The parts of the browser for the hook (for the tests, fakes).
 export const browserParts = (win) => ({
   now: () => win.performance.now(),
@@ -288,13 +268,8 @@ export function stageHook(parts = pageParts) {
       this.state("placed")
       this.place()
 
-      // The item on the plan does not show while it is on the stage.
-      this.away = doc.createElement("style")
-      this.away.textContent = `[id="${cssString(`plan-item-${this.el.dataset.item}`)}"] { opacity: 0 }`
-      doc.head.append(this.away)
-
-      // The hook Plan shows the layer of the item after this hook mounts: so
-      // the flight starts at the next frame of the page.
+      // The scene shows the level of the item after this hook mounts: so the
+      // flight starts at the next frame of the page.
       this.model.style.visibility = "hidden"
       this.parts.frame(() => this.start())
     },
@@ -312,11 +287,11 @@ export function stageHook(parts = pageParts) {
       this.show(this.index, this.pose)
     },
 
-    // The flight out, from the item on the plan to the stage.
+    // The flight out, from the item in the scene to the stage.
     start() {
       this.model.style.visibility = ""
       if (this.closing) return
-      this.rest = this.restPose(this.planRect())
+      this.rest = this.restPose(this.sceneRect())
       const id = ++this.flight
       // The panel shows when the model lands: then its title takes the
       // focus, so a screen reader reads the name of the item.
@@ -338,13 +313,21 @@ export function stageHook(parts = pageParts) {
       })
     },
 
-    // The box of the item on the plan. The item must show in the plan, and
-    // on the page. The stage is as large as the page.
-    planRect() {
+    // The event "stage:item" tells the scene of the page (assets/js/scene.js)
+    // that the item is on the stage (`away`): then the scene does not show
+    // it. The scene writes the box of the item on the page in the event.
+    ask(away) {
       const doc = this.el.ownerDocument
-      const rect = rectOf(doc.getElementById(`plan-item-${this.el.dataset.item}`))
-      const plan = doc.getElementById("plan-svg")?.getBoundingClientRect()
-      return rect && plan && inside(rect, plan) && inside(rect, this.el.getBoundingClientRect()) ? rect : null
+      const detail = {id: this.el.dataset.item, away, rect: null}
+      doc.dispatchEvent(new doc.defaultView.CustomEvent("stage:item", {detail}))
+      return detail.rect
+    },
+
+    // The box of the item in the scene, or null: the item must show in the
+    // scene, and on the page. The stage is as large as the page.
+    sceneRect() {
+      const rect = this.ask(true)
+      return rect && inside(rect, this.el.getBoundingClientRect()) ? rect : null
     },
 
     // The state of the stage (the CSS has a rule for each): "placed",
@@ -570,7 +553,7 @@ export function stageHook(parts = pageParts) {
       this.flight += 1
       doc.removeEventListener("keydown", this.onKey)
       doc.defaultView?.removeEventListener("resize", this.onResize)
-      this.away.remove()
+      this.ask(false)
       if (this.previous?.isConnected) this.previous.focus()
     },
 
@@ -652,8 +635,8 @@ export function stageHook(parts = pageParts) {
       const close = () => this.js().patch(href)
       this.state("closing")
       if (this.parts.reduce()) return close()
-      // The plan can have a different place now (a zoom, or a move).
-      const rect = this.planRect()
+      // The item can have a different place now (a scroll, or a move).
+      const rect = this.sceneRect()
       const rest = rect ? this.restPose(rect) : (this.rest ?? this.restPose(null))
       fly({
         from: this.pose, to: rest, first: this.index, last: 0, count: this.frames.length,

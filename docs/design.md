@@ -652,8 +652,12 @@ near 10,400 kWh in one year with gas heat, 16,900 with a heat pump, and
   answer: they wait while the page waits for one (`settle/1`).
 - The browser test (`test/browser/house.mjs`): a person builds a house in
   Chromium, in the light and the dark mode, on a phone and on a desk.
-  Axe-core checks each screen. On the plan, a drag moves an item and a
-  wall of a room. In the list of the rooms, an arrow key moves an item.
+  Axe-core checks each screen. In the scene of the rooms, a drag moves an
+  item, and the chosen room with its items. In the list of the rooms, an
+  arrow key moves an item. The scene is a canvas, so the walk finds an item
+  with the facts of the scene (`data-scene`) and the projection of
+  `assets/js/scene.js`. Only the server changes the facts: so a new place
+  in the facts shows that the server has the move.
   The stage of an item keeps the focus and closes with the Escape key. A
   reload keeps the build, a second tab follows the first, and a reconnect
   restores the build. CI runs the same script against `wrangler dev` too.
@@ -1495,15 +1499,31 @@ the levels, the rooms (or the zones), the items and their looks.
   floors, the attic and the roof. A level shows the levels under it. Its
   walls stop 1.2 m over its floor, so the view from above shows their tops
   as the lines of a plan. The roof shows the whole house.
+- A new choice shows its level: a room or an item of the list, the next
+  room of the bar, or a link. Then the person can go to a different level,
+  and the choice stays. When an item closes, the level that the person had
+  before it comes back with the chosen room. In 3D, the level stays when it
+  shows the choice already, and the next view from above shows the level of
+  the choice.
+- The buttons of the levels follow the house: a new attic gets its button,
+  and the button of a roof that goes away goes too. When the shown level
+  goes away, floor 1 shows.
+- The picture is less high while a room is the choice, so the bar of the
+  room is on the screen of a phone.
 - From above, the back of the house (y = 0) is at the top of the screen,
   as the move buttons have it. A drag moves an item. A tap on a floor
   chooses the room, and a drag on the chosen room moves it, with its
-  items, on the grid of 6 in.
+  items, on the grid of 6 in. A room hides the items of the levels under
+  it, so a tap or a drag on its floor does not take them. No room is over
+  a yard: its items take a tap from each level.
 - The button Names shows the names of the rooms and of the items from
   above. It is off at first, so the names do not hide the plan: then only
   the chosen room has its name. The device keeps the choice. A name that
   would cover a name already there does not show, and the rooms go first.
   A ghost always has its name, and a device of Home Assistant its state.
+  The words of a ghost have a contrast of 9.5 with their pill. The names
+  are for the eyes only (`aria-hidden`), so axe does not check them: the
+  browser test measures this contrast.
 - From above is a blueprint: a grid with a line for each foot and a darker
   line for each 5 feet, in the house and in the van. The lines are at the
   feet of the plan, so they meet the walls. A drag puts the back corner of
@@ -2063,8 +2083,9 @@ The rules:
 
 ## The plan at scale
 
-The page Rooms shows the house cut open, at scale (`DIYWeb.Cutaway`, with
-the rules in `DIY.Layout`). Each floor is a layer, with a gap between the
+The page Rooms shows the house at scale, as one scene ("The house in the
+same scene"), and the picture of a link shows it cut open
+(`DIYWeb.Cutaway`). The rules are in `DIY.Layout`. Each floor is a layer, with a gap between the
 layers. The layers are the ground (the lot, the rooms outside and floor
 1), floor 2, floor 3, the attic and the roof. Each room is at its place,
 with its size. Each item is at its place in its room, with its size and
@@ -2078,36 +2099,13 @@ its turn. A length is in inches.
   yard is in front of the house. The first items of a room stand along its back walls. A
   build of an older version gets the draft when it loads.
 - The person changes the plan. A drag moves an item, also to a different
-  room. A tap opens an item. A tap on a room, on one of its walls or on
-  the edge of its slab chooses the room. The chosen room has
-  an outline and a handle on each wall. Its bar (under the plan) has its
-  size and its buttons. A drag on the chosen room moves it with its
-  items, and a drag on a handle moves a wall. A drag on an empty place
-  moves the view, and the house stays on the screen. Two fingers, Ctrl
-  and the mouse wheel, or the buttons zoom.
-- The plan does not trap the page. The mouse wheel alone scrolls the
-  page: a note on the plan then tells how to zoom. When the plan shows
-  all the house (all its width and all its height), a finger that moves
-  up or down scrolls the page. When the finger lifts, the page keeps its
-  speed and slows down, as a page that the browser scrolls. A finger that
-  stops before it lifts gives no glide. After a zoom in, the finger moves
-  the view. The button to add a room is under the plan: so it does not hide
-  the name of a room.
-- The tabs of the layers. A tab fills the screen with its layer. In the
-  house, the other layers hide, and a tap goes through them. The chosen
-  room on a layer that hides is not chosen now. In the van, the other
-  layers are pale, and a tap on a zone of a different layer ends it. The
-  button "Show all the house" (or "Show all the van") ends it. The tab of
-  the layer that shows is pressed (`aria-pressed`): it has a gray fill and
-  a bar under it. A new plan always starts with its own first layer, or
-  with no layer: a patch from the rooms to the van can keep the SVG of the
-  house, and a layer of the house made all the van pale (a play test on a
-  phone found it).
+  room. A tap opens an item. A tap on a floor chooses the room. The chosen
+  room has a frame. Its bar (under the plan) has its size and its buttons.
+  A drag on the chosen room moves it with its items. The page draws the
+  plan from above and in 3D ("The house in the same scene").
 - A drop. The center of the space of the item on the floor moves with
-  the pointer. The item goes to the room that has this center. The script
-  tries its own room first, then the rooms of the layer under the pointer,
-  then the rooms of its own layer. The pointer does not choose the room:
-  it is on the body of the item, above its space.
+  the pointer. The item goes to the room of the level that has this
+  center. Out of the rooms, it stays in its own room.
 - With no drag. The part "Where it is" of the panel of an item has
   buttons that move it (6 inches for each tap). Other buttons turn it a
   quarter turn, and give it a size. An item against a wall stays against
@@ -2115,7 +2113,7 @@ its turn. A length is in inches.
   of the item in words. The bar of a room has buttons that move it (2
   feet for each tap): the plan over the bar shows the move. The sheet of a room
   gives its size in feet. So a person with one finger and no drag can do
-  each change (WCAG 2.2, 2.5.7). A handle is 24 pixels wide (2.5.8).
+  each change (WCAG 2.2, 2.5.7).
 - The rules (`DIY.Layout.fill/1`, after each change; `specs/Plan.tla`).
   No two rooms of a layer overlap, and each item is in its room. A room
   does not move over a different room: the page tells why. When a wall
@@ -2318,25 +2316,6 @@ its turn. A length is in inches.
   room goes through walls: it paints by its place only. A rug paints
   first. The parts of a model use the same order, so a turned item paints
   its back part first.
-- The script (the hook Plan, `assets/js/plan.js`) moves the parts of the
-  SVG while the pointer moves. It sends the change when the pointer
-  stops, and the server then draws the plan again. The script has the
-  math of the plan and of its inverse, on a floor and on the slopes of a
-  roof. It uses the axes of the camera of the SVG (`data-axes`). A
-  property test checks that a point goes to the screen and back. It uses
-  random cameras that look down more than a roof slopes.
-  The zoom is in the `viewBox`, which LiveView keeps
-  (`JS.ignore_attributes/1`). The tab keeps it in its session storage,
-  with the layer that shows. With no view in the session storage, the
-  house starts on floor 1 (`data-start`). The walls and the slabs of
-  floor 1 fill the screen, and the other layers hide. The tab of a layer,
-  or a tap on a room, also hides the other layers. A room that the person
-  chooses in the list, or that an arrow key moves, also shows its layer.
-  So does an item on the stage, also after its panel moves it to a room
-  of a different layer (`data-open`).
-  While one layer shows, the view stays in the box of that layer. So on a
-  phone, the floor is in the middle of the screen. The button "Show all
-  the house" shows all the layers.
 - The plan is for the eyes. A list of the rooms and of their items gives
   the same facts, with the usage of each item. It shows when it has the
   focus. In the list, the arrow keys move an item or a room (6 inches, or
@@ -2344,27 +2323,12 @@ its turn. A length is in inches.
   house, the Up key moves it to the back. A screen reader hears the new
   place, from the left wall and from the back wall. The move buttons of
   a sheet and of a bar point the same way (`DIYWeb.Camera.arrows/1`).
-- On a phone. A tap on a room chooses it, and the view zooms in to it:
-  its floor, its walls and its items fill the screen. The view shows a
-  third of the house at least, so the person sees where the room is.
-  Where the names of two rooms overlap, or are nearer than 4 pixels, the
-  name of the larger room shows. The other one hides until a zoom in. The
-  handles of a small room show only when they are 36 pixels apart at
-  least: else they would hide the room.
-- From room to room. In the house, the name of a room is on a pill, as in
-  the drawn picture. The pill is a round box, and the script gives it the
-  size of the text. The pill of the chosen room has the color of the
-  choice, and the name of the chosen room shows first. The bar of the
-  chosen room has its name between two arrows. They go to the room before
-  it and to the next room, in the order of the list. After the last room
-  comes the first room. The arrows do not add steps to the history of the
-  browser. A screen reader hears the name of the new room. The buttons of
-  the bar are in a second row, so the name has space on a phone.
-- The zoom to a room. A tap on a room zooms in to it. But a view that
-  shows the room in more detail stays: a tap does not zoom out. The
-  arrows, the list or a link show all of the room that they choose. When
-  a part of the room is out of the view, the view zooms in to the room. A
-  page that opens with a chosen room also zooms in to it.
+- From room to room. The bar of the chosen room has its name between two
+  arrows. They go to the room before it and to the next room, in the order
+  of the list. After the last room comes the first room. The arrows do not
+  add steps to the history of the browser. A screen reader hears the name
+  of the new room. The buttons of the bar are in a second row, so the name
+  has space on a phone.
 - The chosen room stays while the person opens an item (on the plan or in
   the list), adds an item, or deletes an item. The stage of the item
   closes back to the room. When the panel moved the item to a room on a
@@ -2378,7 +2342,8 @@ its turn. A length is in inches.
   checks the same order for the parts of each kind at each turn. TLC
   checks `specs/Plan.tla`, with the turn and the size of the item. Three
   faults show that the rules matter. The browser test drags an item and
-  a wall, and moves an item with a key.
+  a room, gives a room its size in its sheet, and moves an item with a
+  key.
 
 ## The stage of an item
 
@@ -2397,10 +2362,12 @@ learns it one time, and then knows each item.
   the model of the kind, at its own size and with no turn. So an item with
   a turn, or with a size of its own, changes a little at the start.
 - The flight. The hook starts at the next frame of the page, after the
-  plan shows the layer of the item. It puts the first frame on the item of
-  the plan, at the same size. In 0.9 seconds, the model moves to its place
-  on the stage and grows. On its way, the hook shows the frames one after
-  the other. The item of the plan does not show while it is on the stage.
+  scene shows the level of the item. The event `stage:item` asks the scene
+  (`assets/js/scene.js`) for the box of the item on the page. The hook puts
+  the first frame on that box, at the same size. In 0.9 seconds, the model
+  moves to its place on the stage and grows. On its way, the hook shows the
+  frames one after the other. The item does not show in the scene while it
+  is on the stage.
   A close does the same in the other direction in 0.65 seconds, from where
   the model is (also in the flight out). Then the stage closes. An item
   that is not in the view of the plan comes from the middle of the stage.
@@ -3326,9 +3293,9 @@ The hub is an item of a room, as the other items are:
   (`DIYWeb.Cutaway.hub_label/4`). The light shows the state of the link
   (`data-ha` on the page Rooms). It is gray with no link, amber while the
   link waits, and green when it is connected.
-- The pill is a part of the item for the hook Plan. A tap on it opens the
-  hub, and a drag moves it with the hub. Its rank is larger than the area
-  of each room, so it shows over the label of a room.
+- The pill is for the eyes, and a tap goes through it. A tap that hits no
+  item opens the nearest item within 24 pixels, so a finger can open the
+  hub. A drag must start on the hub itself.
 - Sometimes no hub is on the stage: for example, the person closed the
   hub during the sign-in. Then the page Rooms shows the error of the
   sign-in, or of a session that ended.
@@ -3699,13 +3666,13 @@ The tests:
   page cannot read.
 - `test/js/home_assistant.test.js`: the list of the devices, with a
   property test, the watch of the registries, and the commands.
-  `test/js/plan.test.js`: a tap on a ghost, and a drag on it.
+  `test/js/scene.test.js`: a tap on a ghost, and a drag on it.
 - The browser test: a fake Home Assistant has two devices in the living
   room and a fan on the patio. After the match, the walk adds the lights
-  with the keyboard, and the TV with a tap on the plan. It checks the
-  color and the dashes of the edge of a ghost, and that a pill on a
-  hidden layer takes no tap. Axe checks the page with the ghosts, and
-  the panel of the new item.
+  with the keyboard, and the TV with a tap on the picture. It checks the
+  name of each ghost and the contrast of its words. It also checks that a
+  tap on floor 2 does not take a ghost of floor 1. Axe checks the page
+  with the ghosts, and the panel of the new item.
 
 ### The states of the lights, the switches and the fans
 
@@ -5357,10 +5324,6 @@ The roof uses the shape in each view:
   a panel over the ridge has two parts. A panel on a slope that looks
   away from the camera does not show. An item on a roof stands on its
   slope. The name of a roof is on its slope.
-- The hook of the plan (`assets/js/plan.js`): `data-rise` and
-  `data-slope` give the planes of the roof. A drag on a roof follows its
-  slope. Where the eye sees two slopes at one point, the higher slope is
-  the slope in front.
 
 ### The places of an item
 
