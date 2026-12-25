@@ -5324,10 +5324,6 @@ The roof uses the shape in each view:
   a panel over the ridge has two parts. A panel on a slope that looks
   away from the camera does not show. An item on a roof stands on its
   slope. The name of a roof is on its slope.
-- The hook of the plan (`assets/js/plan.js`): `data-rise` and
-  `data-slope` give the planes of the roof. A drag on a roof follows its
-  slope. Where the eye sees two slopes at one point, the higher slope is
-  the slope in front.
 
 ### The places of an item
 
