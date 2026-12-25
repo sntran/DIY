@@ -24,7 +24,9 @@
   light orange have a contrast of 6.7, and the orange has a contrast of
   5.2 with the page. The red of an error has a contrast of 4.5 at least
   with the page and with its words: a dark red in the light theme (5.2 to
-  6.2), and a light red with dark words in the dark theme (6.6 to 8.9). */
+  6.2), and a light red with dark words in the dark theme (6.6 to 8.9).
+  White words on the blue of a note have a contrast of 5.2 at least, and
+  dark words on the amber of a warning have 5.6. */
 @plugin "daisyui/packages/bundle/daisyui-theme" {
   name: "dark";
   default: false;
@@ -42,12 +44,12 @@
   --color-accent-content: oklch(96% 0.016 293.756);
   --color-neutral: oklch(37% 0.044 257.287);
   --color-neutral-content: oklch(98% 0.003 247.858);
-  --color-info: oklch(58% 0.158 241.966);
+  --color-info: oklch(50% 0.158 241.966);
   --color-info-content: oklch(97% 0.013 236.62);
   --color-success: oklch(60% 0.118 184.704);
   --color-success-content: oklch(98% 0.014 180.72);
   --color-warning: oklch(66% 0.179 58.318);
-  --color-warning-content: oklch(98% 0.022 95.277);
+  --color-warning-content: oklch(20% 0.04 58);
   --color-error: oklch(78.95% 0.122 27.48);
   --color-error-content: oklch(25% 0.07 25);
   --radius-selector: 0.25rem;
@@ -77,12 +79,12 @@
   --color-accent-content: oklch(100% 0 0);
   --color-neutral: oklch(44% 0.017 285.786);
   --color-neutral-content: oklch(98% 0 0);
-  --color-info: oklch(62% 0.214 259.815);
+  --color-info: oklch(50% 0.214 259.815);
   --color-info-content: oklch(97% 0.014 254.604);
   --color-success: oklch(70% 0.14 182.503);
   --color-success-content: oklch(98% 0.014 180.72);
   --color-warning: oklch(66% 0.179 58.318);
-  --color-warning-content: oklch(98% 0.022 95.277);
+  --color-warning-content: oklch(20% 0.04 58);
   --color-error: oklch(50.03% 0.182 29.51);
   --color-error-content: oklch(96% 0.015 12.422);
   --radius-selector: 0.25rem;
