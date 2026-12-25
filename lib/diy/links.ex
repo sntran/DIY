@@ -26,7 +26,7 @@ defmodule DIY.Links do
   require Logger
 
   alias DIY.Links.{Guard, Link, Migration}
-  alias DIY.Repo
+  alias DIY.{Repo, Secret}
 
   @version "2"
   @length 16
@@ -35,6 +35,9 @@ defmodule DIY.Links do
   @max_links 100_000
   @per_day 1_000
   @per_address 20
+
+  # The text that the encryption of a `DATA` proves (`DIY.Secret.seal/3`).
+  @purpose "diy link"
 
   # When the migration of the start failed, a request tries it again. It
   # does so once a minute at most.
@@ -195,7 +198,7 @@ defmodule DIY.Links do
       if Repo.aggregate(Link, :count) < @max_links do
         id = new_id()
         {row, key} = keys(id)
-        Repo.insert!(%Link{key: row, box: seal(key, data), used_on: today})
+        Repo.insert!(%Link{key: row, box: Secret.seal(key, data, @purpose), used_on: today})
         {:ok, id}
       else
         {:error, :full}
@@ -221,7 +224,7 @@ defmodule DIY.Links do
   defp find(row, key, today) do
     with %Link{} = link <- Repo.get(Link, row),
          :ok <- alive(link, today),
-         {:ok, data} <- open(key, link.box) do
+         {:ok, data} <- Secret.open(key, link.box, @purpose) do
       if Date.compare(link.used_on, today) == :lt, do: visit(link, today)
       {:ok, data}
     else
@@ -293,7 +296,7 @@ defmodule DIY.Links do
   defp chars(0, acc), do: acc
 
   defp chars(n, acc) do
-    <<_::2, value::6>> = :crypto.strong_rand_bytes(1)
+    <<_::2, value::6>> = Secret.random(1)
 
     if value < 62,
       do: chars(n - 1, [Enum.at(@alphabet, value) | acc]),
@@ -301,23 +304,5 @@ defmodule DIY.Links do
   end
 
   # The key of the row, and the key of the encryption, from the id.
-  defp keys(id) do
-    {:crypto.hash(:sha256, "diy link row " <> id),
-     :crypto.mac(:hmac, :sha256, id, "diy link key")}
-  end
-
-  defp seal(key, data) do
-    iv = :crypto.strong_rand_bytes(12)
-    {text, tag} = :crypto.crypto_one_time_aead(:aes_256_gcm, key, iv, data, "diy link", true)
-    iv <> tag <> text
-  end
-
-  defp open(key, <<iv::binary-12, tag::binary-16, text::binary>>) do
-    case :crypto.crypto_one_time_aead(:aes_256_gcm, key, iv, text, "diy link", tag, false) do
-      data when is_binary(data) -> {:ok, data}
-      :error -> :error
-    end
-  end
-
-  defp open(_key, _box), do: :error
+  defp keys(id), do: {Secret.hash("diy link row " <> id), Secret.hmac(id, "diy link key")}
 end

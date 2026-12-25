@@ -359,7 +359,7 @@ defmodule DIY.Build do
   end
 
   # 96 random bits: two changes never get the same stamp.
-  defp new_stamp, do: Base.url_encode64(:crypto.strong_rand_bytes(12), padding: false)
+  defp new_stamp, do: Base.url_encode64(DIY.Secret.random(12), padding: false)
 
   @doc """
   Starts the build again from nothing. The revision goes on, so that the

@@ -17,8 +17,8 @@ defmodule DIY.Accounts.Limit do
     no new row.
   - Each count, and each sweep (`DIY.Accounts.Sweep`), deletes the rows
     of the days before (one statement).
-  - The key of an email address and of an IP address is an HMAC with a
-    key from the secret key base: the table keeps no address.
+  - The key of an email address and of an IP address is an HMAC
+    (`DIY.Secret.name/2`): the table keeps no address.
 
   These limits let one person stop the sign-in of a different address for
   a day (5 requests), and 25 networks of 64 bits stop all the new
@@ -54,7 +54,7 @@ defmodule DIY.Accounts.Limit do
     delete_old(today)
 
     take(
-      [{"email_all", "all"}, {"email_from", hash(address)}, {"email_to", hash(normal(email))}],
+      [{"email_all", "all"}, {"email_from", name(address)}, {"email_to", name(normal(email))}],
       day,
       []
     )
@@ -101,12 +101,5 @@ defmodule DIY.Accounts.Limit do
 
   defp normal(email), do: email |> String.trim() |> String.downcase()
 
-  defp hash(text) do
-    secret = Application.fetch_env!(:diy, DIYWeb.Endpoint)[:secret_key_base]
-    key = :crypto.mac(:hmac, :sha256, secret, "diy email limit")
-
-    :crypto.mac(:hmac, :sha256, key, text)
-    |> binary_part(0, 16)
-    |> Base.url_encode64(padding: false)
-  end
+  defp name(text), do: DIY.Secret.name(text, "diy email limit")
 end
