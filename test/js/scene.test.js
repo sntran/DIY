@@ -428,7 +428,7 @@ test("the hook draws the house from above at the next frame: floors, walls, roof
   // The names are off at first: only the ghost has its name.
   assert.equal(t.buttons.at(-1).attrs["aria-pressed"], "false")
   assert.deepEqual(labels(t).map((l) => l.textContent), ["Lamp"])
-  assert.match(labels(t)[0].className, /bg-info/)
+  assert.match(labels(t)[0].className, /bg-blue-900/)
   // No model of World.
   assert.deepEqual(t.three.log.loads, [])
   assert.equal(t.rootEl.listeners.keydown !== undefined, true)

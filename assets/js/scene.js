@@ -828,8 +828,10 @@ export function sceneHook(load) {
         el.dataset.ha = state
       }
       // A name is as wide as its room at most: a long name ends with "…".
+      // The words of a ghost have a contrast of 8.8 with their pill (WCAG AA:
+      // 4.5). The colors of the scene do not follow the theme of the page.
       const looks = {
-        ghost: "absolute -translate-x-1/2 -translate-y-full rounded-full bg-info px-2 text-xs text-info-content",
+        ghost: "absolute -translate-x-1/2 -translate-y-full rounded-full bg-blue-900 px-2 text-xs text-blue-50",
         room: "absolute -translate-x-1/2 -translate-y-1/2 truncate rounded bg-base-100/80 px-1 text-xs",
         item: "absolute -translate-x-1/2 -translate-y-1/2 truncate rounded bg-base-100/70 px-0.5 text-[10px] leading-tight",
       }
