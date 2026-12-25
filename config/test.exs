@@ -36,11 +36,9 @@ config :phoenix,
   sort_verified_routes_query_params: true
 
 # The HTTP of the weather, of Power to Choose and of Pecron goes to the
-# stubs of the tests (Req.Test).
-config :diy, DIY.Weather, req: [plug: {Req.Test, DIY.Weather}, retry: false]
-config :diy, DIY.Market, req: [plug: {Req.Test, DIY.Market}, retry: false]
-config :diy, DIY.Sky, req: [plug: {Req.Test, DIY.Sky}, retry: false]
-config :diy, DIY.Pecron, req: [plug: {Req.Test, DIY.Pecron}], call_wait: 2_000
+# stubs of the tests (test/support/network.ex), with no new try.
+config :diy, DIY.Fetch, fetch: &DIY.Network.fetch/2, waits: []
+config :diy, DIY.Pecron, call_wait: 2_000
 
 # The tests keep nothing in the cache of the weather and of the markets.
 # So a test gets the answer of its own stub, not a value of a different

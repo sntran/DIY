@@ -19,6 +19,8 @@ defmodule DIY.Pecron do
   the two switches (`command/4`).
   """
 
+  use Web, only: [AbortSignal, encode_uri_component: 1]
+
   @url "https://app.pecron.com"
 
   # The codes of the properties of a station, and the part of each.
@@ -35,9 +37,8 @@ defmodule DIY.Pecron do
   @max_devices 100
   @max_text 200
 
-  # The longest wait for a call: for each part of the answer, and for all
-  # of it. The hook of the page waits 20 seconds.
-  @part_wait 10_000
+  # The longest wait for all of a call, in milliseconds. The hook of the
+  # page waits 20 seconds.
   @call_wait 15_000
 
   defp config, do: Application.get_env(:diy, __MODULE__, [])
@@ -54,7 +55,7 @@ defmodule DIY.Pecron do
   """
   @spec stations(String.t()) :: {:ok, [station()]} | {:error, :token | :unreachable | :failed}
   def stations(token) do
-    with {:ok, body} <- request(:get, "/api/ha/devices", token, nil),
+    with {:ok, body} <- request("/api/ha/devices", token),
          list when is_list(list) <- read_stations(body) do
       {:ok, list}
     else
@@ -73,46 +74,28 @@ defmodule DIY.Pecron do
     {code, _part} = List.keyfind(@switches, part, 1)
     body = %{"properties" => [%{"code" => code, "value" => on}]}
 
-    case request(
-           :post,
-           "/api/ha/command/" <> URI.encode(id, &URI.char_unreserved?/1),
-           token,
-           body
-         ) do
-      {:ok, _body} -> :ok
-      error -> error
-    end
+    path = "/api/ha/command/" <> encode_uri_component(id)
+    headers = %{"content-type" => "application/json"}
+    init = [method: "POST", headers: headers, body: JSON.encode!(body)]
+    with {:ok, _body} <- request(path, token, init), do: :ok
   end
 
-  # One call to the cloud: no new try, no redirect, and one deadline for
+  # One call to the cloud: no new try, no redirect, and one time limit for
   # all the call. A redirect could send the token to a different path.
-  defp request(method, path, token, body) do
-    options =
-      [
-        method: method,
-        url: @url <> path,
-        headers: [{"authorization", "Bearer " <> token}],
-        receive_timeout: @part_wait,
-        retry: false,
-        redirect: false
-      ]
-      |> then(&if body, do: Keyword.put(&1, :json, body), else: &1)
-      |> Keyword.merge(config()[:req] || [])
+  defp request(path, token, init \\ [headers: %{}]) do
+    init =
+      init
+      |> Keyword.update!(:headers, &Map.put(&1, "authorization", "Bearer " <> token))
+      |> Keyword.put(:redirect, "manual")
+      |> Keyword.put(:signal, AbortSignal.timeout(config()[:call_wait] || @call_wait))
 
-    task = Task.async(fn -> Req.request(options) end)
-
-    case Task.yield(task, config()[:call_wait] || @call_wait) || Task.shutdown(task, :brutal_kill) do
-      {:ok, answer} -> read_answer(answer)
-      _no_answer -> {:error, :unreachable}
+    case DIY.Fetch.json(@url <> path, init) do
+      {:ok, status, body} when status in 200..299 -> {:ok, body}
+      {:ok, status, _body} when status in [401, 403] -> {:error, :token}
+      {:ok, _status, _body} -> {:error, :failed}
+      {:error, _error} -> {:error, :unreachable}
     end
   end
-
-  # A body that is not JSON is an answer that the app cannot read.
-  defp read_answer({:ok, %{status: status, body: body}}) when status in 200..299, do: {:ok, body}
-  defp read_answer({:ok, %{status: status}}) when status in [401, 403], do: {:error, :token}
-  defp read_answer({:ok, _response}), do: {:error, :failed}
-  defp read_answer({:error, %Jason.DecodeError{}}), do: {:error, :failed}
-  defp read_answer({:error, _error}), do: {:error, :unreachable}
 
   @doc """
   The stations of an answer of `/api/ha/devices`, or `nil`. Each station

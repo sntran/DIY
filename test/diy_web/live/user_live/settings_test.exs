@@ -8,7 +8,7 @@ defmodule DIYWeb.UserLive.SettingsTest do
 
   alias DIY.Accounts
   alias DIY.Accounts.{Scope, User}
-  alias DIY.Repo
+  alias DIY.{Network, Repo}
 
   @moduletag :db
 
@@ -188,13 +188,12 @@ defmodule DIYWeb.UserLive.SettingsTest do
       assert log =~ "The email of a change of address did not go (:not_configured)"
 
       # An error with more data tells only its kind: here the status.
-      Req.Test.stub(__MODULE__, &Plug.Conn.send_resp(&1, 502, "secret body"))
+      Network.stub("api.example.com", Network.status(502, "secret body"))
 
       Application.put_env(:diy, DIY.Mailer,
         adapter: DIY.Mailer.Cloudflare,
         url: "https://api.example.com/send",
-        token: "t",
-        req_options: [plug: {Req.Test, __MODULE__}, retry: false]
+        token: "t"
       )
 
       log =
@@ -208,8 +207,8 @@ defmodule DIYWeb.UserLive.SettingsTest do
 
       # A transport error tells its module, a raise its exception, and an
       # exit its kind: never the address.
-      Req.Test.stub(__MODULE__, &Req.Test.transport_error(&1, :econnrefused))
-      assert send_change(view, "d@example.com") =~ "did not go (Req.TransportError)"
+      Network.stub("api.example.com", Network.down())
+      assert send_change(view, "d@example.com") =~ "did not go (Web.TypeError)"
 
       Application.put_env(:diy, DIY.Mailer, adapter: __MODULE__.Raise)
       log = send_change(view, "e@example.com")

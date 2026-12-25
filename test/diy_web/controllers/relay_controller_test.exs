@@ -2,7 +2,9 @@ defmodule DIYWeb.RelayControllerTest do
   @moduledoc "The relay of the app to the cloud of Pecron (`DIYWeb.RelayController`)."
   use DIYWeb.ConnCase, async: true
 
-  alias DIY.Pecron
+  use Web, only: [Request, Response]
+
+  alias DIY.{Network, Stubs}
 
   # A request of a page of the app, with a token.
   defp page(conn, token \\ "phk_test") do
@@ -12,10 +14,10 @@ defmodule DIYWeb.RelayControllerTest do
   end
 
   test "the stations of the account of the token, with no cache", %{conn: conn} do
-    Req.Test.stub(Pecron, fn conn ->
-      assert Plug.Conn.get_req_header(conn, "authorization") == ["Bearer phk_test"]
+    Stubs.pecron(fn request ->
+      assert Network.header(request, "authorization") == "Bearer phk_test"
 
-      Req.Test.json(conn, %{
+      Response.json(%{
         "devices" => [%{"id" => "dev_1", "state" => %{"battery_percentage" => 50}}]
       })
     end)
@@ -28,26 +30,26 @@ defmodule DIYWeb.RelayControllerTest do
 
   test "the errors of the cloud", %{conn: conn} do
     for {answer, status, error} <- [
-          {&Plug.Conn.send_resp(&1, 401, "no"), 401, "token"},
-          {&Plug.Conn.send_resp(&1, 500, "no"), 502, "failed"},
-          {&Req.Test.transport_error(&1, :timeout), 502, "unreachable"}
+          {Network.status(401, "no"), 401, "token"},
+          {Network.status(500, "no"), 502, "failed"},
+          {Network.down(), 502, "unreachable"}
         ] do
-      Req.Test.stub(Pecron, answer)
+      Stubs.pecron(answer)
       conn = conn |> page() |> get("/relay/pecron/stations")
       assert json_response(conn, status) == %{"error" => error}
     end
   end
 
   test "a control of the outlets of a station", %{conn: conn} do
-    Req.Test.stub(Pecron, fn conn ->
-      assert conn.request_path == "/api/ha/command/dev_1"
-      Req.Test.json(conn, %{})
+    Stubs.pecron(fn request ->
+      assert Request.url(request) == "https://app.pecron.com/api/ha/command/dev_1"
+      Response.json(%{})
     end)
 
     conn = conn |> page() |> post("/relay/pecron/command/dev_1", %{"part" => "dc", "on" => true})
     assert json_response(conn, 200) == %{"ok" => true}
 
-    Req.Test.stub(Pecron, &Plug.Conn.send_resp(&1, 401, "no"))
+    Stubs.pecron(Network.status(401, "no"))
 
     conn =
       build_conn()
@@ -59,7 +61,7 @@ defmodule DIYWeb.RelayControllerTest do
 
   test "a whole round with the fake cloud of the walk: the stations, a control, the new state",
        %{conn: conn} do
-    DIY.Stubs.pecron()
+    Stubs.pecron()
     stations = fn token -> build_conn() |> page(token) |> get("/relay/pecron/stations") end
 
     assert %{"stations" => [%{"id" => "dev_1", "ac" => "on", "battery" => 82}]} =
@@ -77,7 +79,7 @@ defmodule DIYWeb.RelayControllerTest do
 
   test "the relay sends no request that is not a request of the app", %{conn: conn} do
     # No call goes to the cloud.
-    Req.Test.stub(Pecron, fn _conn -> flunk("a call to the cloud") end)
+    Stubs.pecron(fn _request -> flunk("a call to the cloud") end)
 
     # A request of a different site, or with no site.
     for site <- [["cross-site"], ["same-site"], []] do

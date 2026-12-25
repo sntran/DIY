@@ -23,7 +23,7 @@ defmodule DIY.Market do
   - `source`: `"ptc"` (Power to Choose) or `"user"` (the user changed it).
   """
 
-  alias DIY.Cache
+  alias DIY.{Cache, Fetch}
 
   @url "https://api.powertochoose.org/api/PowerToChoose/plans"
 
@@ -56,15 +56,8 @@ defmodule DIY.Market do
   end
 
   defp get(zip, today) do
-    options =
-      [url: @url, params: [zip_code: zip], receive_timeout: 20_000]
-      |> Keyword.merge(Application.get_env(:diy, __MODULE__, [])[:req] || [])
-
-    case Req.get(options) do
-      {:ok, %{status: 200, body: body}} -> parse(body, today)
-      {:ok, %{status: status}} -> {:error, "Power to Choose answered #{status}."}
-      {:error, error} -> {:error, "Power to Choose did not answer (#{Exception.message(error)})."}
-    end
+    with {:ok, body} <- Fetch.get(@url, [zip_code: zip], "Power to Choose"),
+         do: parse(body, today)
   end
 
   @doc false

@@ -1,12 +1,16 @@
 defmodule DIY.Mailer.CloudflareTest do
   use ExUnit.Case, async: true
 
+  use Web, only: [Request, Response, TypeError, await: 1]
+
   alias DIY.Mailer.Cloudflare
+  alias DIY.Network
+
+  @host "api.cloudflare.com"
 
   @config [
     url: "https://api.cloudflare.com/client/v4/accounts/acc/email/sending/send",
-    token: "tok",
-    req_options: [plug: {Req.Test, __MODULE__}, retry: false]
+    token: "tok"
   ]
 
   defp email do
@@ -21,18 +25,17 @@ defmodule DIY.Mailer.CloudflareTest do
   test "posts the email to the URL, with the token" do
     test = self()
 
-    Req.Test.stub(__MODULE__, fn conn ->
-      {:ok, body, conn} = Plug.Conn.read_body(conn)
-      send(test, {:request, conn.method, conn.request_path, conn.req_headers, JSON.decode!(body)})
-      Req.Test.json(conn, %{"success" => true, "result" => %{"delivered" => ["me@example.com"]}})
+    Network.stub(@host, fn request ->
+      send(test, {:request, request, await(Request.json(request))})
+      Response.json(%{"success" => true, "result" => %{"delivered" => ["me@example.com"]}})
     end)
 
     assert Cloudflare.deliver(email(), @config) == {:ok, %{"delivered" => ["me@example.com"]}}
 
-    assert_received {:request, "POST", "/client/v4/accounts/acc/email/sending/send", headers,
-                     body}
-
-    assert {"authorization", "Bearer tok"} in headers
+    assert_received {:request, %{method: "POST"} = request, body}
+    assert Request.url(request) == @config[:url]
+    assert Network.header(request, "authorization") == "Bearer tok"
+    assert Network.header(request, "content-type") == "application/json"
 
     assert body == %{
              "from" => %{"address" => "noreply@mkfifo.com", "name" => "mkfifo.com"},
@@ -43,24 +46,18 @@ defmodule DIY.Mailer.CloudflareTest do
   end
 
   test "gives the errors of Cloudflare" do
-    Req.Test.stub(__MODULE__, fn conn ->
-      conn
-      |> Plug.Conn.put_status(400)
-      |> Req.Test.json(%{
-        "success" => false,
-        "errors" => [%{"code" => 10_001, "message" => "bad"}]
-      })
+    Network.stub(@host, fn _request ->
+      errors = [%{"code" => 10_001, "message" => "bad"}]
+      Response.json(%{"success" => false, "errors" => errors}, status: 400)
     end)
 
     assert Cloudflare.deliver(email(), @config) == {:error, {400, ["bad"]}}
 
-    Req.Test.stub(__MODULE__, &Plug.Conn.send_resp(&1, 502, "down"))
+    Network.stub(@host, Network.status(502, "down"))
     assert Cloudflare.deliver(email(), @config) == {:error, {502, "down"}}
 
-    Req.Test.stub(__MODULE__, &Req.Test.transport_error(&1, :econnrefused))
-
-    assert {:error, %Req.TransportError{reason: :econnrefused}} =
-             Cloudflare.deliver(email(), @config)
+    Network.stub(@host, Network.down())
+    assert {:error, %TypeError{}} = Cloudflare.deliver(email(), @config)
   end
 
   test "sends nothing with no URL or no token" do
@@ -158,9 +155,10 @@ defmodule DIY.Mailer.CloudflareTest do
     end
 
     test "uses the URL where the port does not exist", %{tmp_dir: dir} do
-      Req.Test.stub(__MODULE__, fn conn ->
-        Req.Test.json(conn, %{"success" => true, "result" => %{"delivered" => ["me@example.com"]}})
-      end)
+      Network.stub(
+        @host,
+        Network.json(%{"success" => true, "result" => %{"delivered" => ["me@example.com"]}})
+      )
 
       for path <- [Path.join(dir, "none"), ""] do
         assert Cloudflare.deliver(email(), [port: path] ++ @config) ==

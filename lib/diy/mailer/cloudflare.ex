@@ -19,10 +19,9 @@ defmodule DIY.Mailer.Cloudflare do
     (natively, and with a runtime of BEAM.com before ports),
     `Port.open/2` raises, and the adapter uses the URL.
   - `:port_timeout`: the time limit of the port in milliseconds, 15000
-    by default.
+    by default. The API has the same time limit.
   - `:url`: the URL of the API.
   - `:token`: the token of the API.
-  - `:req_options`: more options of `Req`, for the tests.
 
   With no port, and no URL or no token, the email is not sent: the result
   is `{:error, :not_configured}`.
@@ -33,6 +32,10 @@ defmodule DIY.Mailer.Cloudflare do
   """
 
   use Swoosh.Adapter
+  use Web, only: [AbortSignal]
+
+  # The time limit of the port and of the API, in milliseconds.
+  @timeout 15_000
 
   # The header fields that Cloudflare accepts, other than X-...
   @allowed ~w(in-reply-to references thread-index thread-topic list-unsubscribe
@@ -44,7 +47,7 @@ defmodule DIY.Mailer.Cloudflare do
 
   @impl true
   def deliver(%Swoosh.Email{} = email, config) do
-    case port(config[:port], email, Keyword.get(config, :port_timeout, 15_000)) do
+    case port(config[:port], email, Keyword.get(config, :port_timeout, @timeout)) do
       :no_port -> http(email, config)
       result -> result
     end
@@ -102,21 +105,19 @@ defmodule DIY.Mailer.Cloudflare do
   defp http(email, config) do
     with url when is_binary(url) and url != "" <- config[:url],
          token when is_binary(token) and token != "" <- config[:token] do
-      [url: url, auth: {:bearer, token}, json: body(email)]
-      |> Keyword.merge(Keyword.get(config, :req_options, []))
-      |> Req.post()
+      headers = %{"authorization" => "Bearer " <> token, "content-type" => "application/json"}
+      init = [method: "POST", headers: headers, body: JSON.encode!(body(email))]
+
+      url
+      |> DIY.Fetch.json([signal: AbortSignal.timeout(@timeout)] ++ init)
       |> result()
     else
       _missing -> {:error, :not_configured}
     end
   end
 
-  defp result({:ok, %Req.Response{status: 200, body: %{"success" => true} = body}}),
-    do: {:ok, body["result"]}
-
-  defp result({:ok, %Req.Response{status: status, body: body}}),
-    do: {:error, {status, errors(body)}}
-
+  defp result({:ok, 200, %{"success" => true} = body}), do: {:ok, body["result"]}
+  defp result({:ok, status, body}), do: {:error, {status, errors(body)}}
   defp result({:error, exception}), do: {:error, exception}
 
   defp errors(%{"errors" => errors}) when is_list(errors),

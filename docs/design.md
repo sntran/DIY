@@ -433,12 +433,19 @@ focus in the sheet with the Tab key, and gives the focus back at the close.
 | Retail choice in Texas, the utility, the median price at 1,000 kWh | Power to Choose (PUCT), the API of its plans | `DIY.Market` |
 | The average price for homes of a state | EIA, Electric Power Monthly, table 5.6.B | `DIY.Prices` |
 
-The VM gets the weather and the plans with Req. On Cloudflare, the VM
-sends this HTTP through `fetch()` of the Worker. The cache of the VM
-(`DIY.Cache`) keeps the answers: they have no person in them. It keeps at
-most 200 answers: the weather of one place is near 28 KB, and the
-memory of a Durable Object is 128 MB. The sky of a place has one key,
-and its answer is good for 30 minutes: then the cache asks again.
+The VM gets the weather, the sky and the plans with the Fetch API of the
+library [Web](https://github.com/sntran/web) (`DIY.Fetch`). On
+Cloudflare, the VM sends this HTTP through `fetch()` of the Worker. A
+service that is busy gets a new try after 1, 2 and 4 seconds. The time
+limit of all the tries is 20 seconds. The cache of the VM (`DIY.Cache`)
+keeps the answers: they have no person in them. It keeps at most 200
+answers: the weather of one place is near 28 KB, and the memory of a
+Durable Object is 128 MB. The sky of a place has one key, and its answer
+is good for 30 minutes: then the cache asks again.
+
+The tests use no network. A test gives a handler to a host
+(`test/support/network.ex`): a function that takes a `Request` and gives
+a `Response`, as the handler `fetch` of a Worker does.
 
 The page asks Power to Choose when the build has a Texas ZIP code and no
 market. It does not ask again while it waits, or after an error for the

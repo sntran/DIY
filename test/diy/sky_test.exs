@@ -1,6 +1,7 @@
 defmodule DIY.SkyTest do
   use ExUnit.Case, async: true
   use ExUnitProperties
+  use Web, only: [Request, Response, URL, URLSearchParams]
 
   alias DIY.{Sky, Stubs}
 
@@ -10,7 +11,7 @@ defmodule DIY.SkyTest do
   defp answer(opts), do: Stubs.open_meteo(Keyword.put_new(opts, :at, @at))
 
   defp now(opts, at \\ @at) do
-    Req.Test.stub(DIY.Sky, &Req.Test.json(&1, answer(opts)))
+    Stubs.sky(answer(opts))
     Sky.now(33.25, -96.75, at)
   end
 
@@ -38,7 +39,7 @@ defmodule DIY.SkyTest do
           %{"sunrise" => ["2026-10-24T11:30"], "sunset" => ["2026-10-24T17:30"]}
         )
 
-      Req.Test.stub(DIY.Sky, &Req.Test.json(&1, body))
+      Stubs.sky(body)
       assert {:ok, %{time: "night", next: nil}} = Sky.now(33.25, -96.75, @at)
     end
 
@@ -51,18 +52,18 @@ defmodule DIY.SkyTest do
 
       assert {:ok, %{time: "night", dawn: false, next: nil}} = now(time: "polar")
       body = put_in(answer(time: "polar"), ["current", "is_day"], 1)
-      Req.Test.stub(DIY.Sky, &Req.Test.json(&1, body))
+      Stubs.sky(body)
       assert {:ok, %{time: "day", next: nil}} = Sky.now(33.25, -96.75, @at)
     end
 
     test "asks Open-Meteo for a point on the grid of 0.25°" do
-      Req.Test.stub(DIY.Sky, fn conn ->
-        conn = Plug.Conn.fetch_query_params(conn)
-        assert conn.query_params["latitude"] == "33.25"
-        assert conn.query_params["longitude"] == "-96.75"
-        assert conn.query_params["timezone"] == "auto"
-        assert conn.query_params["current"] =~ "is_day"
-        Req.Test.json(conn, answer(time: "day", code: 61))
+      Stubs.sky(fn request ->
+        params = request |> Request.url() |> URL.new() |> URL.search_params()
+        assert URLSearchParams.get(params, "latitude") == "33.25"
+        assert URLSearchParams.get(params, "longitude") == "-96.75"
+        assert URLSearchParams.get(params, "timezone") == "auto"
+        assert URLSearchParams.get(params, "current") =~ "is_day"
+        Response.json(answer(time: "day", code: 61))
       end)
 
       assert {:ok, %{time: "day", weather: "rain"}} = Sky.now(33.19, -96.70, @at)
