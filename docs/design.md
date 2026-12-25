@@ -26,6 +26,21 @@ runs one VM for all the requests, so that each page and its WebSocket go
 to the same VM. This is the setup of mkfifo.com, the first app on
 BEAM.com.
 
+The app uses the APIs of the Web Standards where a Worker or a page uses
+them, with the library [Web](https://github.com/sntran/web):
+
+| API | Where |
+|---|---|
+| `fetch`, `AbortSignal`, `URLSearchParams` | the requests to the other services (`DIY.Fetch`) |
+| the handler `fetch`, `Request`, `Response`, `URLPattern` | the relay (`DIYWeb.Relay`) and the pictures of the links (`DIYWeb.Pictures`) |
+| `Crypto`, `SubtleCrypto` | the random bytes, the hashes and the encryption (`DIY.Secret`) |
+| `CompressionStream`, `DecompressionStream` | the `DATA` of the links (`DIY.Pack`) |
+
+The cache of the services (`DIY.Cache`) is not a `Cache` of the
+Standard: it keeps the values that the app read, not the answers, and
+each value has a maximum age. `docs/upstream.md` has the issues that the
+app found in Web and in BEAM.com.
+
 The app keeps no data of a user on the server, with two exceptions that
 the person asks for: the short links of shared houses ("A short link"),
 and the accounts with their saved houses ("An account"). Their tables
