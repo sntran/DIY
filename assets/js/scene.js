@@ -17,6 +17,7 @@
 // house, or the inside or the roof of the van. The levels over it hide,
 // and the walls of the level are cut (the cut of the level), so the view
 // from above shows the rooms as a plan. A level with no cut shows all.
+// A new choice (of the picture, of the list or of a link) shows its level.
 //
 // From above, the button Names (data-names) shows the names of the rooms
 // and of the items. It is off at first: only the chosen room has its name.
@@ -452,6 +453,7 @@ export function sceneHook(load) {
       this.readonly = this.el.hasAttribute("data-readonly")
       this.names = this.store("get") === "on"
       this.pressNames()
+      this.follow()
       this.watch = new this.win.MutationObserver(() => this.updated())
       this.watch.observe(this.el, {attributes: true, attributeFilter: ["data-scene", "data-item", "data-room", "data-states"]})
       this.el.addEventListener("click", (e) => this.button(e))
@@ -463,11 +465,31 @@ export function sceneHook(load) {
 
     // The page changes the attributes of the scene (phx-update="ignore"
     // keeps its children): new facts build the scene again, and a new
-    // chosen item or room draws its frame.
+    // chosen item or room draws its frame, on its level.
     updated() {
       const text = this.el.getAttribute("data-scene")
-      if (text !== this.text) this.text = text, this.facts = JSON.parse(text), this.three && this.build()
-      if (this.three) this.draw()
+      const fresh = text !== this.text
+      if (fresh) this.text = text, this.facts = JSON.parse(text)
+      const moved = this.follow()
+      if (this.three) fresh || moved ? this.build() : this.draw()
+    },
+
+    // The level of the chosen item, else of the chosen room, when the choice
+    // is new or goes to a different level: for example, the next room of the
+    // bar is on floor 2. Then the person can go to a different level, and
+    // the choice stays. In 3D, a level under the shown level shows already.
+    // Gives true for a new level.
+    follow() {
+      const find = (list, name) => list.find((one) => one.id && one.id === this.el.getAttribute(name))
+      const chosen = find(this.facts.items, "data-item") || find(this.facts.rooms, "data-room")
+      const choice = chosen ? `${chosen.id} ${chosen.level}` : ""
+      if (choice === this.choice) return false
+      this.choice = choice
+      if (!chosen || chosen.level === this.level) return false
+      if (this.view === "3d" && shown(this.facts, this.level).has(chosen.level)) return false
+      this.level = chosen.level
+      this.press()
+      return true
     },
 
     destroyed() {
@@ -489,10 +511,15 @@ export function sceneHook(load) {
       if (b.hasAttribute("data-names")) return this.toggleNames()
       if (b.dataset.view) this.view = b.dataset.view
       if (b.dataset.level) this.level = b.dataset.level
-      for (const x of this.el.querySelectorAll("button[data-view]")) x.setAttribute("aria-pressed", String(x.dataset.view === this.view))
-      for (const x of this.el.querySelectorAll("button[data-level]")) x.setAttribute("aria-pressed", String(x.dataset.level === this.level))
+      this.press()
       // A new level cuts its walls at a new height.
       if (this.three) b.dataset.level ? this.build() : this.show()
+    },
+
+    // The buttons of the view and of the level that show are pressed.
+    press() {
+      for (const x of this.el.querySelectorAll("button[data-view]")) x.setAttribute("aria-pressed", String(x.dataset.view === this.view))
+      for (const x of this.el.querySelectorAll("button[data-level]")) x.setAttribute("aria-pressed", String(x.dataset.level === this.level))
     },
 
     // The names of the rooms and of the items from above: off at first, so

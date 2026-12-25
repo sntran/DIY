@@ -551,10 +551,57 @@ test("a new scene builds again; the chosen item or room has a frame", async () =
   const room = labels(t).find((l) => /border-dashed/.test(l.className))
   assert.doesNotMatch(room.className, /rounded/)
   assert.equal(room.style.width, `${100 * INCH * 18}px`)
-  // A room of an other level has no frame.
-  t.change("data-room", "top")
+  // A chosen room of a level that does not show has no frame.
+  click(t, t.buttons.find((b) => b.dataset.level === "roof"))
   t.flush()
   assert.equal(labels(t).filter((l) => /border-dashed/.test(l.className)).length, 0)
+})
+
+test("a new choice shows its level: a room of the list, an item, and a page that opens with a choice", async () => {
+  const t = setup()
+  const levels = () => t.buttons.filter((b) => b.dataset.level).map((b) => b.attrs["aria-pressed"])
+  const frames = () => labels(t).filter((l) => /border-dashed/.test(l.className)).length
+  t.hook.mounted()
+  await t.hook.ready
+  // The room of the roof: the roof comes, with no cut, and the room has its
+  // frame.
+  t.change("data-room", "top")
+  t.flush()
+  assert.equal(t.hook.level, "roof")
+  assert.deepEqual(levels(), ["false", "true"])
+  assert.equal(t.hook.three.cut.constant, 1000)
+  assert.equal(frames(), 1)
+  // The person goes to floor 1: a change that is not a new choice keeps it.
+  click(t, t.buttons.find((b) => b.dataset.level === "ground"))
+  t.change("data-states", '{"i1":"on"}')
+  assert.equal(t.hook.level, "ground")
+  // An item on the roof, and its move to floor 1 from its panel. Then the
+  // item closes, and the level of the chosen room comes back.
+  t.change("data-item", "i2")
+  assert.equal(t.hook.level, "roof")
+  t.change("data-scene", JSON.stringify({...facts, items: facts.items.map((i) => (i.id === "i2" ? {...i, level: "ground"} : i))}))
+  assert.equal(t.hook.level, "ground")
+  t.change("data-item", null)
+  assert.equal(t.hook.level, "roof")
+  // With no choice, the level stays.
+  t.change("data-room", null)
+  assert.equal(t.hook.level, "roof")
+  // In 3D, the roof shows the levels under it: a room of floor 1 keeps it.
+  click(t, t.buttons.find((b) => b.dataset.view === "3d"))
+  t.change("data-room", "kitchen")
+  assert.equal(t.hook.level, "roof")
+  // From floor 1 in 3D, a room of the roof brings the roof.
+  click(t, t.buttons.find((b) => b.dataset.level === "ground"))
+  t.change("data-room", "top")
+  assert.equal(t.hook.level, "roof")
+
+  // A page that opens with a chosen room starts on its level.
+  const link = setup()
+  link.attrs["data-room"] = "top"
+  link.hook.mounted()
+  await link.hook.ready
+  assert.equal(link.hook.level, "roof")
+  assert.deepEqual(link.buttons.filter((b) => b.dataset.level).map((b) => b.attrs["aria-pressed"]), ["false", "true"])
 })
 
 test("the button Names: the names of the rooms and the items, kept on the device", async () => {
