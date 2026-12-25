@@ -23,7 +23,7 @@ defmodule DIY.Weather do
   the ZIP codes near it.
   """
 
-  alias DIY.Cache
+  alias DIY.{Cache, Fetch}
 
   @url "https://power.larc.nasa.gov/api/temporal/monthly/point"
   @params "CDD18_3,HDD18_3,T2M,ALLSKY_SFC_SW_DWN,ALLSKY_SFC_SW_DNI,ALLSKY_SFC_SW_DIFF"
@@ -62,32 +62,18 @@ defmodule DIY.Weather do
   defp grid(value), do: Float.round(round(value * 4) / 4, 2)
 
   defp get(lat, lon, first, last) do
-    options =
-      [
-        url: @url,
-        params: [
-          parameters: @params,
-          community: "RE",
-          latitude: lat,
-          longitude: lon,
-          start: first,
-          end: last,
-          format: "JSON"
-        ],
-        receive_timeout: 20_000
-      ]
-      |> Keyword.merge(Application.get_env(:diy, __MODULE__, [])[:req] || [])
+    params = [
+      parameters: @params,
+      community: "RE",
+      latitude: lat,
+      longitude: lon,
+      start: first,
+      end: last,
+      format: "JSON"
+    ]
 
-    case Req.get(options) do
-      {:ok, %{status: 200, body: body}} ->
-        parse(body, lat, lon, first, last)
-
-      {:ok, %{status: status}} ->
-        {:error, "The weather service answered #{status}."}
-
-      {:error, error} ->
-        {:error, "The weather service did not answer (#{Exception.message(error)})."}
-    end
+    with {:ok, body} <- Fetch.get(@url, params, "The weather service"),
+         do: parse(body, lat, lon, first, last)
   end
 
   @doc false

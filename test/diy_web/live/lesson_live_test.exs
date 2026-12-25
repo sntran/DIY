@@ -42,7 +42,7 @@ defmodule DIYWeb.LessonLiveTest do
   defp assigns(view), do: :sys.get_state(view.pid).socket.assigns
   defp build(view), do: assigns(view).build
 
-  defp efl(name), do: "test/fixtures/efl/#{name}.json" |> File.read!() |> Jason.decode!()
+  defp efl(name), do: "test/fixtures/efl/#{name}.json" |> File.read!() |> JSON.decode!()
 
   # The answers of a user for the month with the most use: each part to
   # the cent, and the total from the parts.

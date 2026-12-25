@@ -2,6 +2,7 @@ defmodule DIYWeb.PlanLinkLiveTest do
   use DIYWeb.ConnCase, async: true
 
   import Phoenix.LiveViewTest
+  alias Web.Response
 
   alias DIY.{Build, House, Plan, PlanLink, Stubs}
 
@@ -236,9 +237,9 @@ defmodule DIYWeb.PlanLinkLiveTest do
 
     test "the page waits for the weather, and tells when it failed", %{conn: conn} do
       # A slow weather service: the page waits.
-      Req.Test.stub(DIY.Weather, fn conn ->
+      Stubs.weather(fn _request ->
         Process.sleep(300)
-        Req.Test.json(conn, DIY.Stubs.power())
+        Response.json(Stubs.power())
       end)
 
       {:ok, view, _html} = live(conn, ~p"/plans")

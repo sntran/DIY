@@ -7,7 +7,7 @@ defmodule DIYWeb.MarketAgainTest do
 
   import Phoenix.LiveViewTest
 
-  alias DIY.{Build, House, Stubs}
+  alias DIY.{Build, House, Network, Stubs}
 
   setup do
     Stubs.weather()
@@ -45,14 +45,14 @@ defmodule DIYWeb.MarketAgainTest do
   defp market(answer) do
     test = self()
 
-    Req.Test.stub(DIY.Market, fn conn ->
+    Stubs.market(fn request ->
       send(test, :asked)
-      answer.(conn)
+      answer.(request)
     end)
   end
 
   test "an old market comes again from Power to Choose, one time", %{conn: conn} do
-    market(&Req.Test.json(&1, Stubs.ptc()))
+    market(Network.json(Stubs.ptc()))
     view = open(conn, house(8))
     render_async(view)
     assert_received :asked
@@ -68,7 +68,7 @@ defmodule DIYWeb.MarketAgainTest do
   end
 
   test "a new market, and a market of the user, do not change", %{conn: conn} do
-    market(&Req.Test.json(&1, Stubs.ptc()))
+    market(Network.json(Stubs.ptc()))
 
     for build <- [house(6), house(30, "user")] do
       view = open(conn, build)
@@ -83,7 +83,7 @@ defmodule DIYWeb.MarketAgainTest do
   test "after an error, the build keeps its old market, with no error on the page", %{
     conn: conn
   } do
-    market(&Plug.Conn.send_resp(&1, 500, ""))
+    market(Network.status(500))
     old = house(8)
     view = open(conn, old)
     html = render_async(view)
@@ -99,7 +99,7 @@ defmodule DIYWeb.MarketAgainTest do
   end
 
   test "an empty answer does not take the place of a market with plans", %{conn: conn} do
-    market(&Req.Test.json(&1, %{"success" => true, "data" => []}))
+    market(Network.json(%{"success" => true, "data" => []}))
     old = house(8)
     view = open(conn, old)
     render_async(view)

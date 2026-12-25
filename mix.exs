@@ -5,7 +5,7 @@ defmodule DIY.MixProject do
     [
       app: :diy,
       version: "0.1.0",
-      elixir: "~> 1.17",
+      elixir: "~> 1.19",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
       aliases: aliases(),
@@ -76,14 +76,12 @@ defmodule DIY.MixProject do
        app: false,
        compile: false,
        depth: 1},
-      {:jason, "~> 1.2"},
       # The texts of the pages in English, Spanish and Vietnamese
       # (`DIY.Gettext`).
       {:gettext, "~> 1.0"},
-      # The HTTP client of the weather and of Power to Choose. On Cloudflare,
-      # the VM sends its HTTP through fetch() of the Worker. Do not add
-      # castore: the VM trusts only :public_key.cacerts_get/0.
-      {:req, "~> 0.5"},
+      # The APIs of the Web Standards: fetch, Request, Response, streams,
+      # and more (`DIY.Fetch`). The branch feat/web-standards-conformance.
+      {:web, github: "sntran/web", ref: "53af43f441fac61d2eabf99d3ce77256535cf3b8"},
       # The short links of shared houses (`DIY.Links`). On Cloudflare, the
       # SQL goes to the SQLite storage of the Durable Object. The version is
       # the version of the NIF of exqlite in beam.com ("Linked NIFs" in

@@ -19,13 +19,13 @@ defmodule DIYWeb.Picture do
 
   @styles_path Path.expand("../../priv/picture/styles.json", __DIR__)
   @external_resource @styles_path
-  @styles @styles_path |> File.read!() |> Jason.decode!()
+  @styles @styles_path |> File.read!() |> JSON.decode!()
 
   # The width of each letter of the fonts of the NIF, in parts of the size
   # of the font (`scripts/inter-widths.mjs`), and the widest.
   @widths_path Path.expand("../../priv/picture/inter_widths.json", __DIR__)
   @external_resource @widths_path
-  @widths @widths_path |> File.read!() |> Jason.decode!() |> Map.new(fn [c, w] -> {c, w} end)
+  @widths @widths_path |> File.read!() |> JSON.decode!() |> Map.new(fn [c, w] -> {c, w} end)
   @widest @widths |> Map.values() |> Enum.max()
 
   @width 1200

@@ -3,6 +3,7 @@ defmodule DIYWeb.SkyLiveTest do
   use DIYWeb.ConnCase, async: true
 
   import Phoenix.LiveViewTest
+  alias Web.Response
 
   alias DIY.{Build, House, Share, Stubs}
 
@@ -63,7 +64,7 @@ defmodule DIYWeb.SkyLiveTest do
 
     # Near the sunrise, the sky of now is a sunrise; the picture is the
     # same as at a sunset.
-    Req.Test.stub(DIY.Sky, &Req.Test.json(&1, Stubs.open_meteo(time: "dawn")))
+    Stubs.sky(Stubs.open_meteo(time: "dawn"))
     view = open(conn, ~p"/", house("75075"))
     assert scene(view) == {"sunset", "sun"}
     assert has_element?(view, "#sky-form option[value=now]", "Now (Sunrise)")
@@ -124,7 +125,7 @@ defmodule DIYWeb.SkyLiveTest do
   test "the page asks again at the next change of the time of day", %{conn: conn} do
     # The sunset is in 35 minutes: the time of day changes in 5 minutes.
     at = DateTime.add(DateTime.utc_now(), 25, :minute)
-    Req.Test.stub(DIY.Sky, &Req.Test.json(&1, Stubs.open_meteo(time: "sunset", at: at)))
+    Stubs.sky(Stubs.open_meteo(time: "sunset", at: at))
     view = open(conn, ~p"/", house())
     assert scene(view) == {"day", "sun"}
     assert Process.read_timer(sky(view).timer) in (4 * 60_000)..(5 * 60_000 + 2_000)
@@ -172,11 +173,11 @@ defmodule DIYWeb.SkyLiveTest do
     test = self()
 
     # The service answers when the test tells it to.
-    Req.Test.stub(DIY.Sky, fn conn ->
+    Stubs.sky(fn _request ->
       send(test, {:asked, self()})
 
       receive do
-        :answer -> Req.Test.json(conn, Stubs.open_meteo(time: "sunset", code: 3))
+        :answer -> Response.json(Stubs.open_meteo(time: "sunset", code: 3))
       end
     end)
 

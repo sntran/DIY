@@ -53,8 +53,8 @@ defmodule DIYWeb.ConnCase do
   @doc """
   Waits until the page has the answers of the weather, of the sky and of
   the market: no request is open. The page also has no message left to
-  handle. It waits for 10 seconds at most. A
-  fixed sleep fails when the computer is slow.
+  handle. It waits for 10 seconds at most. A fixed sleep fails when the
+  computer is slow.
   """
   def settle(view, tries \\ 500) do
     assigns = :sys.get_state(view.pid).socket.assigns
@@ -75,6 +75,24 @@ defmodule DIYWeb.ConnCase do
   # seconds.
   defp busy?(view),
     do: match?({:message_queue_len, n} when n > 0, Process.info(view.pid, :message_queue_len))
+
+  @doc """
+  Waits until the view has the element with the text, for 5 seconds at
+  most. It gives false when the element does not come.
+  """
+  def eventually(view, selector, text, tries \\ 250) do
+    cond do
+      Phoenix.LiveViewTest.has_element?(view, selector, text) ->
+        true
+
+      tries == 0 ->
+        false
+
+      true ->
+        Process.sleep(20)
+        eventually(view, selector, text, tries - 1)
+    end
+  end
 
   @doc """
   A setup that makes an account and signs it in: it puts the connection,

@@ -559,7 +559,7 @@ defmodule DIY.WireTest do
         end)
 
       assert Wire.read(text, wire(hd(Wire.systems()), 1, 1)) == {:ok, wire}
-      assert Wire.read(Jason.decode!(Jason.encode!(wire)), wire("12", 1, 1)) == {:ok, wire}
+      assert Wire.read(JSON.decode!(JSON.encode!(wire)), wire("12", 1, 1)) == {:ok, wire}
     end
   end
 end

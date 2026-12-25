@@ -3,7 +3,9 @@ defmodule DIY.PecronTest do
   use ExUnit.Case, async: true
   use ExUnitProperties
 
-  alias DIY.Pecron
+  use Web, only: [Request, Response, await: 1]
+
+  alias DIY.{Network, Pecron, Stubs}
 
   # An answer of /api/ha/devices: an E3800LFP with all its parts, and an
   # F5000LFP that is offline, with switches of 1 and 0.
@@ -36,11 +38,11 @@ defmodule DIY.PecronTest do
   }
 
   test "the stations of an account: the parts that the app reads" do
-    Req.Test.stub(Pecron, fn conn ->
-      assert conn.method == "GET"
-      assert conn.request_path == "/api/ha/devices"
-      assert Plug.Conn.get_req_header(conn, "authorization") == ["Bearer phk_test"]
-      Req.Test.json(conn, @devices)
+    Stubs.pecron(fn request ->
+      assert request.method == "GET"
+      assert Request.url(request) == "https://app.pecron.com/api/ha/devices"
+      assert Network.header(request, "authorization") == "Bearer phk_test"
+      Response.json(@devices)
     end)
 
     assert Pecron.stations("phk_test") ==
@@ -73,14 +75,14 @@ defmodule DIY.PecronTest do
 
   test "an answer that the app cannot read, a refused token, and no answer" do
     for {answer, result} <- [
-          {&Req.Test.json(&1, %{"devices" => "none"}), {:error, :failed}},
-          {&Req.Test.json(&1, %{"devices" => List.duplicate(%{}, 101)}), {:error, :failed}},
-          {&Plug.Conn.send_resp(&1, 401, "no"), {:error, :token}},
-          {&Plug.Conn.send_resp(&1, 403, "no"), {:error, :token}},
-          {&Plug.Conn.send_resp(&1, 500, "no"), {:error, :failed}},
-          {&Req.Test.transport_error(&1, :econnrefused), {:error, :unreachable}}
+          {Network.json(%{"devices" => "none"}), {:error, :failed}},
+          {Network.json(%{"devices" => List.duplicate(%{}, 101)}), {:error, :failed}},
+          {Network.status(401, "no"), {:error, :token}},
+          {Network.status(403, "no"), {:error, :token}},
+          {Network.status(500, "no"), {:error, :failed}},
+          {Network.down(), {:error, :unreachable}}
         ] do
-      Req.Test.stub(Pecron, answer)
+      Stubs.pecron(answer)
       assert Pecron.stations("phk_test") == result
     end
   end
@@ -88,13 +90,13 @@ defmodule DIY.PecronTest do
   test "a control of the AC or DC outlets of one station" do
     test = self()
 
-    Req.Test.stub(Pecron, fn conn ->
-      assert conn.method == "POST"
-      assert conn.request_path == "/api/ha/command/dev_1"
-      assert Plug.Conn.get_req_header(conn, "authorization") == ["Bearer phk_test"]
-      {:ok, body, conn} = Plug.Conn.read_body(conn)
-      send(test, {:body, Jason.decode!(body)})
-      Req.Test.json(conn, %{"ok" => true})
+    Stubs.pecron(fn request ->
+      assert request.method == "POST"
+      assert Request.url(request) == "https://app.pecron.com/api/ha/command/dev_1"
+      assert Network.header(request, "authorization") == "Bearer phk_test"
+      assert Network.header(request, "content-type") == "application/json"
+      send(test, {:body, await(Request.json(request))})
+      Response.json(%{"ok" => true})
     end)
 
     assert Pecron.command("phk_test", "dev_1", "ac", false) == :ok
@@ -102,59 +104,53 @@ defmodule DIY.PecronTest do
     assert Pecron.command("phk_test", "dev_1", "dc", true) == :ok
     assert_received {:body, %{"properties" => [%{"code" => "dc_switch_hm", "value" => true}]}}
 
-    Req.Test.stub(Pecron, &Plug.Conn.send_resp(&1, 401, "no"))
+    Stubs.pecron(Network.status(401, "no"))
     assert Pecron.command("phk_test", "dev_1", "ac", true) == {:error, :token}
     assert Pecron.switches() == ["ac", "dc"]
 
     # An id of the form productKey:deviceKey goes in one part of the path.
-    Req.Test.stub(Pecron, fn conn ->
-      send(test, {:path, conn.request_path})
-      Req.Test.json(conn, %{"ok" => true})
+    Stubs.pecron(fn request ->
+      send(test, {:url, Request.url(request)})
+      Response.json(%{"ok" => true})
     end)
 
     assert Pecron.command("phk_test", "pk1:dev_1", "ac", true) == :ok
-    assert_received {:path, "/api/ha/command/pk1%3Adev_1"}
+    assert_received {:url, "https://app.pecron.com/api/ha/command/pk1%3Adev_1"}
   end
 
   test "one call: no new try, no redirect, a body that is not JSON, and one deadline" do
     test = self()
 
     # An error of the server: one call, with no new try.
-    Req.Test.stub(Pecron, fn conn ->
+    Stubs.pecron(fn _request ->
       send(test, :call)
-      Plug.Conn.send_resp(conn, 500, "no")
+      Response.new("no", status: 500)
     end)
 
     assert Pecron.stations("phk_test") == {:error, :failed}
     assert_received :call
     refute_received :call
 
-    # A redirect: the token does not go to a different path.
-    Req.Test.stub(Pecron, fn conn ->
-      send(test, {:call, conn.request_path})
-
-      conn
-      |> Plug.Conn.put_resp_header("location", "https://app.pecron.com/api/other")
-      |> Plug.Conn.send_resp(302, "")
+    # A redirect: the token does not go to a different path
+    # (test/diy/fetch_test.exs has the same with a server).
+    Stubs.pecron(fn request ->
+      assert request.redirect == "manual"
+      Response.redirect("https://app.pecron.com/api/other")
     end)
 
     assert Pecron.stations("phk_test") == {:error, :failed}
-    assert_received {:call, "/api/ha/devices"}
-    refute_received {:call, _path}
 
     # A body that is not JSON, with the type of JSON.
-    Req.Test.stub(Pecron, fn conn ->
-      conn
-      |> Plug.Conn.put_resp_content_type("application/json")
-      |> Plug.Conn.send_resp(200, "<html>")
+    Stubs.pecron(fn _request ->
+      Response.new("<html>", headers: %{"content-type" => "application/json"})
     end)
 
     assert Pecron.stations("phk_test") == {:error, :failed}
 
     # No answer before the deadline of the call.
-    Req.Test.stub(Pecron, fn conn ->
+    Stubs.pecron(fn _request ->
       Process.sleep(5_000)
-      Req.Test.json(conn, %{"devices" => []})
+      Response.json(%{"devices" => []})
     end)
 
     assert Pecron.stations("phk_test") == {:error, :unreachable}

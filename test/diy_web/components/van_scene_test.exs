@@ -38,7 +38,7 @@ defmodule DIYWeb.VanSceneTest do
     assert %{level: "roof", movable: false} = Enum.find(scene.rooms, &(&1.place == "van_roof"))
     assert scene.items == []
     # The scene goes to the page as JSON.
-    assert {:ok, _text} = Jason.encode(scene)
+    assert JSON.encode!(scene) =~ "rooms"
   end
 
   test "a van with no model of World has a simple shell, with no id" do
@@ -76,7 +76,7 @@ defmodule DIYWeb.VanSceneTest do
     # The model of a look is JSON: lists and texts.
     assert [["prism" | _] | _] = Enum.drop(scene.looks["van_seat:3"], 1)
     assert hd(scene.looks["van_seat:3"]) |> hd() == "box"
-    assert {:ok, _text} = Jason.encode(scene)
+    assert JSON.encode!(scene) =~ "rooms"
   end
 
   test "a model as JSON: lists, texts, and the maps of a hull" do

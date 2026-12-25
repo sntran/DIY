@@ -17,8 +17,8 @@ defmodule DIY.Accounts.UserToken do
   use Ecto.Schema
   import Ecto.Query
   alias DIY.Accounts.UserToken
+  alias DIY.Secret
 
-  @hash_algorithm :sha256
   @rand_size 32
 
   # A person who can read the email can sign in with its link. So the
@@ -52,7 +52,7 @@ defmodule DIY.Accounts.UserToken do
   a sign-out ends it, and a delete of the account ends all of them.
   """
   def build_session_token(user) do
-    token = :crypto.strong_rand_bytes(@rand_size)
+    token = Secret.random(@rand_size)
     dt = user.authenticated_at || DateTime.utc_now(:second)
     {token, %UserToken{token: token, context: "session", user_id: user.id, authenticated_at: dt}}
   end
@@ -82,8 +82,8 @@ defmodule DIY.Accounts.UserToken do
   end
 
   defp build_hashed_token(user, context, sent_to) do
-    token = :crypto.strong_rand_bytes(@rand_size)
-    hashed_token = :crypto.hash(@hash_algorithm, token)
+    token = Secret.random(@rand_size)
+    hashed_token = Secret.hash(token)
 
     {Base.url_encode64(token, padding: false),
      %UserToken{
@@ -103,7 +103,7 @@ defmodule DIY.Accounts.UserToken do
   def verify_magic_link_token_query(token) do
     case Base.url_decode64(token, padding: false) do
       {:ok, decoded_token} ->
-        hashed_token = :crypto.hash(@hash_algorithm, decoded_token)
+        hashed_token = Secret.hash(decoded_token)
 
         query =
           from(token in by_token_and_context_query(hashed_token, "login"),
@@ -122,13 +122,13 @@ defmodule DIY.Accounts.UserToken do
 
   @doc """
   The query of the row of the link of an email to change the address of
-  the account `user_id`. The token must be at most 1 day old. A token that is not base64 gives
-  `:error`.
+  the account `user_id`. The token must be at most 1 day old. A token that
+  is not base64 gives `:error`.
   """
   def verify_change_email_token_query(token, user_id, "change:" <> _ = context) do
     case Base.url_decode64(token, padding: false) do
       {:ok, decoded_token} ->
-        hashed_token = :crypto.hash(@hash_algorithm, decoded_token)
+        hashed_token = Secret.hash(decoded_token)
 
         query =
           from(token in by_token_and_context_query(hashed_token, context),

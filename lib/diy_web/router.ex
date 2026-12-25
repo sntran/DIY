@@ -15,29 +15,17 @@ defmodule DIYWeb.Router do
     plug :fetch_current_scope_for_user
   end
 
-  # The relay to the cloud of the maker of a power station
-  # (DIYWeb.RelayController): no session, no cookie.
-  pipeline :relay do
-    plug :accepts, ["json"]
-  end
+  # The handlers of the library Web: each one takes a Web.Request and gives
+  # a Web.Response. They have no session and no cookie.
+  scope "/" do
+    # The relay to the cloud of the maker of a power station.
+    get "/relay/pecron/stations", Web, DIYWeb.Relay
+    post "/relay/pecron/command/:id", Web, DIYWeb.Relay
 
-  scope "/relay", DIYWeb do
-    pipe_through :relay
-
-    get "/pecron/stations", RelayController, :pecron_stations
-    post "/pecron/command/:id", RelayController, :pecron_command
-  end
-
-  # The picture of a shared house, for the preview of its link
-  # (DIYWeb.PictureController): no session, no cookie. A site that reads
-  # the picture can send any Accept field, so the scope has no pipeline.
-  scope "/s", DIYWeb do
-    get "/:data/picture.png", PictureController, :show
-  end
-
-  # The picture of a link of plans (DIY.PlanLink), in the same way.
-  scope "/p", DIYWeb do
-    get "/:data/picture.png", PictureController, :plans
+    # The pictures of a shared house (DIY.Share) and of a link of plans
+    # (DIY.PlanLink), for the previews of the links.
+    get "/s/:data/picture.png", Web, DIYWeb.Pictures
+    get "/p/:data/picture.png", Web, DIYWeb.Pictures
   end
 
   scope "/", DIYWeb do

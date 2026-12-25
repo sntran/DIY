@@ -1,38 +1,43 @@
 defmodule DIY.Stubs do
   @moduledoc """
-  The answers of the public services for the tests (`Req.Test`). NASA
+  The answers of the services for the tests (`DIY.Network`). NASA
   POWER gives a real answer for Plano, Texas (2016 to 2025). Power to
   Choose gives a real answer for the ZIP code 75070 (October 2026).
   Open-Meteo gives the sky of a point near Plano (`open_meteo/1`). The
-  cloud of Pecron is a fake with one station (`pecron/0`).
+  cloud of Pecron is a fake with one station (`pecron/0`). Each function
+  also takes a status, a body, `:down` (no answer) or a handler.
   """
+
+  use Web, only: [Request, Response, await: 1]
+  alias DIY.Network
+
+  @weather "power.larc.nasa.gov"
+  @market "api.powertochoose.org"
+  @sky "api.open-meteo.com"
+  @pecron "app.pecron.com"
 
   @fixtures Path.expand("../fixtures", __DIR__)
 
-  def power, do: @fixtures |> Path.join("power_plano.json") |> File.read!() |> Jason.decode!()
-  def ptc, do: @fixtures |> Path.join("ptc_75070.json") |> File.read!() |> Jason.decode!()
+  def power, do: @fixtures |> Path.join("power_plano.json") |> File.read!() |> JSON.decode!()
+  def ptc, do: @fixtures |> Path.join("ptc_75070.json") |> File.read!() |> JSON.decode!()
 
   @doc "The weather service answers with the weather of Plano."
   def weather(answer \\ :ok)
 
-  def weather(:ok), do: Req.Test.stub(DIY.Weather, &Req.Test.json(&1, power()))
-
-  def weather(status) when is_integer(status),
-    do: Req.Test.stub(DIY.Weather, &Plug.Conn.send_resp(&1, status, ""))
-
-  def weather(:down), do: Req.Test.stub(DIY.Weather, &Req.Test.transport_error(&1, :econnrefused))
-  def weather(body), do: Req.Test.stub(DIY.Weather, &Req.Test.json(&1, body))
+  def weather(:ok), do: weather(power())
+  def weather(:down), do: weather(Network.down())
+  def weather(status) when is_integer(status), do: weather(Network.status(status))
+  def weather(handler) when is_function(handler), do: Network.stub(@weather, handler)
+  def weather(body), do: weather(Network.json(body))
 
   @doc "Power to Choose answers with the plans of 75070."
   def market(answer \\ :ok)
 
-  def market(:ok), do: Req.Test.stub(DIY.Market, &Req.Test.json(&1, ptc()))
-
-  def market(status) when is_integer(status),
-    do: Req.Test.stub(DIY.Market, &Plug.Conn.send_resp(&1, status, ""))
-
-  def market(:down), do: Req.Test.stub(DIY.Market, &Req.Test.transport_error(&1, :econnrefused))
-  def market(body), do: Req.Test.stub(DIY.Market, &Req.Test.json(&1, body))
+  def market(:ok), do: market(ptc())
+  def market(:down), do: market(Network.down())
+  def market(status) when is_integer(status), do: market(Network.status(status))
+  def market(handler) when is_function(handler), do: Network.stub(@market, handler)
+  def market(body), do: market(Network.json(body))
 
   @doc """
   An answer of Open-Meteo for a point near Plano, Texas (UTC − 5 hours).
@@ -92,13 +97,11 @@ defmodule DIY.Stubs do
   @doc "Open-Meteo answers with the sky of Plano: a clear day."
   def sky(answer \\ :ok)
 
-  def sky(:ok), do: Req.Test.stub(DIY.Sky, &Req.Test.json(&1, open_meteo()))
-
-  def sky(status) when is_integer(status),
-    do: Req.Test.stub(DIY.Sky, &Plug.Conn.send_resp(&1, status, ""))
-
-  def sky(:down), do: Req.Test.stub(DIY.Sky, &Req.Test.transport_error(&1, :econnrefused))
-  def sky(body), do: Req.Test.stub(DIY.Sky, &Req.Test.json(&1, body))
+  def sky(:ok), do: sky(open_meteo())
+  def sky(:down), do: sky(Network.down())
+  def sky(status) when is_integer(status), do: sky(Network.status(status))
+  def sky(handler) when is_function(handler), do: Network.stub(@sky, handler)
+  def sky(body), do: sky(Network.json(body))
 
   @doc """
   The cloud of Pecron: an E3800LFP in the account of the token
@@ -108,9 +111,9 @@ defmodule DIY.Stubs do
     {:ok, outlets} =
       Agent.start_link(fn -> %{"ac_switch_hm" => true, "dc_switch_hm" => false} end)
 
-    Req.Test.stub(DIY.Pecron, fn conn ->
-      case {conn.method, Plug.Conn.get_req_header(conn, "authorization")} do
-        {"GET", ["Bearer phk_walk"]} ->
+    pecron(fn request ->
+      case {request.method, Network.header(request, "authorization")} do
+        {"GET", "Bearer phk_walk"} ->
           state =
             Map.merge(Agent.get(outlets, & &1), %{
               "battery_percentage" => 82,
@@ -126,17 +129,19 @@ defmodule DIY.Stubs do
             "state" => state
           }
 
-          Req.Test.json(conn, %{"devices" => [station]})
+          Response.json(%{"devices" => [station]})
 
-        {"POST", ["Bearer phk_walk"]} ->
-          {:ok, body, conn} = Plug.Conn.read_body(conn)
-          %{"properties" => [%{"code" => code, "value" => value}]} = Jason.decode!(body)
+        {"POST", "Bearer phk_walk"} ->
+          %{"properties" => [%{"code" => code, "value" => value}]} = await(Request.json(request))
           Agent.update(outlets, &Map.put(&1, code, value))
-          Req.Test.json(conn, %{"ok" => true})
+          Response.json(%{"ok" => true})
 
         _request ->
-          Plug.Conn.send_resp(conn, 401, "")
+          Response.new("", status: 401)
       end
     end)
   end
+
+  @doc "The cloud of Pecron, with a handler."
+  def pecron(handler), do: Network.stub(@pecron, handler)
 end

@@ -52,10 +52,8 @@ defmodule DIYWeb.Endpoint do
   # house: the path has the house (docs/design.md, "The link").
   plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint], log: {__MODULE__, :log_level, []}
 
-  plug Plug.Parsers,
-    parsers: [:urlencoded, :multipart, :json],
-    pass: ["*/*"],
-    json_decoder: Phoenix.json_library()
+  # The forms of the accounts. DIYWeb.Relay reads its own JSON.
+  plug Plug.Parsers, parsers: [:urlencoded, :multipart], pass: ["*/*"]
 
   plug Plug.MethodOverride
   plug Plug.Head

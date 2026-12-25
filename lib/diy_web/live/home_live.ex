@@ -168,7 +168,7 @@ defmodule DIYWeb.HomeLive do
 
   # The scheme, the host and the port of the page, for the full links of
   # a shared house.
-  defp origin(uri), do: URI.to_string(%{URI.parse(uri) | path: nil, query: nil, fragment: nil})
+  defp origin(uri), do: uri |> Web.URL.new() |> Web.URL.origin()
 
   # The page of the link of a shared house (DIY.Share): the house, its
   # title, and the tags of the preview. The title and the preview are in

@@ -131,10 +131,10 @@ defmodule DIY.VanTest do
       # place, and the other zones keep their plans.
       bed = Build.zone(build, id, :bed)
       {:ok, build} = Build.size_room(build, bed.id, %{bed.plan | d: bed.plan.d - 12})
-      map = build |> Build.to_json() |> Jason.decode!()
+      map = build |> Build.to_json() |> JSON.decode!()
       rooms = Enum.reject(map["rooms"], &(&1["id"] == engine.id))
       items = Enum.reject(map["items"], &(&1["room"] == engine.id))
-      {:ok, old} = Build.from_json(Jason.encode!(%{map | "rooms" => rooms, "items" => items}))
+      {:ok, old} = Build.from_json(JSON.encode!(%{map | "rooms" => rooms, "items" => items}))
       assert Build.zone(old, id, :engine).plan == engine.plan
       assert Build.zone(old, id, :bed).plan == %{bed.plan | d: bed.plan.d - 12}
     end
@@ -246,8 +246,8 @@ defmodule DIY.VanTest do
 
     test "a van part that is not right does not stop the build from loading" do
       {build, id, station} = stored()
-      map = build |> Build.to_json() |> Jason.decode!()
-      load = &Build.from_json(Jason.encode!(&1))
+      map = build |> Build.to_json() |> JSON.decode!()
+      load = &Build.from_json(JSON.encode!(&1))
       zones = for r <- map["rooms"], String.starts_with?(r["level"], "van:"), do: r
       bay = Build.zone(build, id, :bay).id
 
@@ -352,14 +352,14 @@ defmodule DIY.VanTest do
 
     test "the items of a van that is not there go away, also with a room of the house with no id" do
       {build, id, station} = stored()
-      map = build |> Build.to_json() |> Jason.decode!()
+      map = build |> Build.to_json() |> JSON.decode!()
       driveway = room(build, "Driveway")
       rooms = Enum.map(map["rooms"], &if(&1["id"] == driveway, do: %{&1 | "id" => ""}, else: &1))
       items = Enum.reject(map["items"], &(&1["id"] == id))
 
       # The station goes home. The items with no home go away, and the
       # build loads again the same.
-      {:ok, loaded} = Build.from_json(Jason.encode!(%{map | "rooms" => rooms, "items" => items}))
+      {:ok, loaded} = Build.from_json(JSON.encode!(%{map | "rooms" => rooms, "items" => items}))
       assert van(loaded, station).room == room(build, "Laundry")
       refute Enum.any?(loaded.items, &(&1.type in ["van_fridge", "van_battery"]))
       assert Build.from_json(Build.to_json(loaded)) == {:ok, loaded}
@@ -434,7 +434,7 @@ defmodule DIY.VanTest do
 
     property "a change of the van part gives a build that loads, with the same house" do
       {build, id, station} = stored()
-      map = build |> Build.to_json() |> Jason.decode!()
+      map = build |> Build.to_json() |> JSON.decode!()
       zones = for r <- map["rooms"], String.starts_with?(r["level"], "van:"), do: r
       # The van (the first), and the items in its zones. The type of the van
       # is a part of the house: it does not change.
@@ -476,7 +476,7 @@ defmodule DIY.VanTest do
 
       check all(steps <- steps) do
         changed = Enum.reduce(steps, map, &change(&2, &1, zones, items))
-        assert {:ok, loaded} = Build.from_json(Jason.encode!(changed))
+        assert {:ok, loaded} = Build.from_json(JSON.encode!(changed))
 
         # The house is the same, and the station of the house is there.
         assert Build.house_view(loaded).rooms == house.rooms
@@ -524,7 +524,7 @@ defmodule DIY.VanTest do
 
   property "from_json never raises, for each change of a stored build" do
     {build, _id, _station} = stored()
-    map = build |> Build.to_json() |> Jason.decode!()
+    map = build |> Build.to_json() |> JSON.decode!()
     keys = ~w(id type room level place name typical planned backup home params)
     how = one_of([constant(:delete), tuple({constant(:set), json_term()})])
 
@@ -568,7 +568,7 @@ defmodule DIY.VanTest do
             Map.update(map, key, [], &change_at(&1, i, fn _ -> value end))
         end)
 
-      case Build.from_json(Jason.encode!(changed)) do
+      case Build.from_json(JSON.encode!(changed)) do
         {:ok, %Build{} = loaded} -> assert Build.from_json(Build.to_json(loaded)) == {:ok, loaded}
         {:error, _reason} -> :ok
       end

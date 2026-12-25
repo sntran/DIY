@@ -357,7 +357,7 @@ defmodule DIYWeb.HubRules do
       true ->
         rule = %{
           draft
-          | id: draft.id || "r" <> Base.encode16(:crypto.strong_rand_bytes(6), case: :lower)
+          | id: draft.id || "r" <> Base.encode16(DIY.Secret.random(6), case: :lower)
         }
 
         rules = rules(link)

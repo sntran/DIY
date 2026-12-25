@@ -37,7 +37,7 @@ defmodule DIY.PlanLink do
   @spec encode([Plan.t()]) :: {:ok, String.t()} | {:error, :plans | :too_large}
   def encode([_ | _] = plans) when length(plans) <= @max_plans do
     maps = for p <- plans, do: p |> Plan.to_map() |> Map.drop(["id", "averages"])
-    json = Jason.encode!(%{"p" => maps})
+    json = JSON.encode!(%{"p" => maps})
     data = DIY.Pack.encode(json)
 
     if byte_size(json) <= @max_json and byte_size(data) < @max_data,
@@ -56,11 +56,12 @@ defmodule DIY.PlanLink do
   @spec decode(term()) :: {:ok, [Plan.t()]} | {:error, atom()}
   def decode(@version <> data) when byte_size(data) < @max_data do
     with {:ok, json} <- DIY.Pack.decode(data, @max_json),
-         {:ok, %{"p" => [_ | _] = maps}} when length(maps) <= @max_plans <- Jason.decode(json) do
+         {:ok, %{"p" => [_ | _] = maps}} when length(maps) <= @max_plans <- JSON.decode(json) do
       read(maps)
     else
       {:ok, _other} -> {:error, :not_plans}
-      {:error, %Jason.DecodeError{}} -> {:error, :json}
+      # JSON.decode/1 gives a tuple, and DIY.Pack.decode/2 an atom.
+      {:error, reason} when is_tuple(reason) -> {:error, :json}
       {:error, reason} -> {:error, reason}
     end
   end

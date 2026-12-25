@@ -2,6 +2,7 @@ defmodule DIYWeb.HomeLiveTest do
   use DIYWeb.ConnCase, async: true
 
   import Phoenix.LiveViewTest
+  alias Web.Response
 
   alias DIY.{Build, House, Stubs}
   alias DIYWeb.Format
@@ -1102,7 +1103,7 @@ defmodule DIYWeb.HomeLiveTest do
   end
 
   test "a weather service that stops gives an error", %{conn: conn} do
-    Req.Test.stub(DIY.Weather, fn _conn -> exit(:boom) end)
+    Stubs.weather(fn _request -> exit(:boom) end)
     view = open(conn, ~p"/", house("04101"))
     assert settle(view) =~ "The weather service did not answer."
   end
@@ -1116,7 +1117,7 @@ defmodule DIYWeb.HomeLiveTest do
     assert html =~ "Power to Choose answered 500."
     assert html =~ "Texas, January to July 2026"
 
-    Req.Test.stub(DIY.Market, fn _conn -> exit(:boom) end)
+    Stubs.market(fn _request -> exit(:boom) end)
     view |> element("#market button", "Try again") |> render_click()
     assert settle(view) =~ "Power to Choose did not answer."
   end
@@ -1133,9 +1134,9 @@ defmodule DIYWeb.HomeLiveTest do
   end
 
   test "a market for an old ZIP code does not go into the build", %{conn: conn} do
-    Req.Test.stub(DIY.Market, fn conn ->
+    Stubs.market(fn _request ->
       Process.sleep(150)
-      Req.Test.json(conn, Stubs.ptc())
+      Response.json(Stubs.ptc())
     end)
 
     view = open(conn, ~p"/settings", house("75009"))
@@ -1188,10 +1189,10 @@ defmodule DIYWeb.HomeLiveTest do
   test "the page asks one time, while it waits and after an error", %{conn: conn} do
     test = self()
 
-    Req.Test.stub(DIY.Market, fn conn ->
+    Stubs.market(fn _request ->
       send(test, :asked)
       Process.sleep(100)
-      Plug.Conn.send_resp(conn, 500, "")
+      Response.new("", status: 500)
     end)
 
     # A change of the build while the page waits, and a change after the
@@ -1206,9 +1207,9 @@ defmodule DIYWeb.HomeLiveTest do
   end
 
   test "the answer for a ZIP code that the build left is thrown away", %{conn: conn} do
-    Req.Test.stub(DIY.Market, fn conn ->
+    Stubs.market(fn _request ->
       Process.sleep(100)
-      Req.Test.json(conn, Stubs.ptc())
+      Response.json(Stubs.ptc())
     end)
 
     view = open(conn, ~p"/settings", house("75023"))

@@ -491,7 +491,7 @@ defmodule DIYWeb.ShareLiveTest do
   end
 
   # The JSON of an attribute of the HTML.
-  defp decode_attr(text), do: text |> html_unescape() |> Jason.decode!()
+  defp decode_attr(text), do: text |> html_unescape() |> JSON.decode!()
 
   defp html_unescape(text),
     do:

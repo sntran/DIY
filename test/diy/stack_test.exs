@@ -257,9 +257,9 @@ defmodule DIY.StackTest do
     {:ok, build} = Build.place_item(build, pump, galley, item(build, tank).at, true)
     refute Map.has_key?(item(build, pump), :on)
 
-    map = Jason.decode!(Build.to_json(build))
+    map = JSON.decode!(Build.to_json(build))
     items = Enum.map(map["items"], &if(&1["id"] == pump, do: Map.put(&1, "on", tank), else: &1))
-    {:ok, read} = Build.from_json(Jason.encode!(%{map | "items" => items}))
+    {:ok, read} = Build.from_json(JSON.encode!(%{map | "items" => items}))
     refute Map.has_key?(item(read, pump), :on)
   end
 
@@ -289,7 +289,7 @@ defmodule DIY.StackTest do
     {:ok, read} = Build.from_json(Build.to_json(build))
     assert item(read, dryer).on == washer.id
 
-    map = Jason.decode!(Build.to_json(build))
+    map = JSON.decode!(Build.to_json(build))
 
     # A bad item under the dryer goes away. The dryer is over the washer,
     # so it goes on it again. Far from the washer, it is on the floor. The
@@ -302,7 +302,7 @@ defmodule DIY.StackTest do
             else: item
         end)
 
-      {:ok, read} = Build.from_json(Jason.encode!(%{map | "items" => items}))
+      {:ok, read} = Build.from_json(JSON.encode!(%{map | "items" => items}))
 
       assert Map.get(item(read, dryer), :on) ==
                if(at == washer.at and is_binary(bad), do: washer.id)

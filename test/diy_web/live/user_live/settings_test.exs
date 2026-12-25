@@ -8,7 +8,7 @@ defmodule DIYWeb.UserLive.SettingsTest do
 
   alias DIY.Accounts
   alias DIY.Accounts.{Scope, User}
-  alias DIY.Repo
+  alias DIY.{Network, Repo}
 
   @moduletag :db
 
@@ -30,12 +30,36 @@ defmodule DIYWeb.UserLive.SettingsTest do
     def deliver(_email, _config), do: exit(:boom)
   end
 
-  # Sends a change of address, waits for the task, and gives the log.
+  defmodule Other do
+    use Swoosh.Adapter
+    def deliver(_email, _config), do: {:error, "the address g@example.com"}
+  end
+
+  # A test adapter that tells the test, and waits for its message.
+  defmodule Slow do
+    use Swoosh.Adapter
+
+    def deliver(_email, config) do
+      send(config[:test], {:email, self()})
+      receive do: (:go -> {:ok, %{}})
+    end
+  end
+
+  # Sends a change of address, waits for its email, and gives the log.
   defp send_change(view, email) do
     capture_log(fn ->
-      view |> form("#email-form", user: %{email: email}) |> render_submit()
-      Process.sleep(300)
+      html = view |> form("#email-form", user: %{email: email}) |> render_submit()
+      assert html =~ "We sent a link to the new address."
+      wait_for_emails()
     end)
+  end
+
+  # Waits until the emails in the background are done.
+  defp wait_for_emails do
+    for pid <- Task.Supervisor.children(DIY.Tasks) do
+      ref = Process.monitor(pid)
+      assert_receive {:DOWN, ^ref, :process, ^pid, _reason}, 5_000
+    end
   end
 
   defp old(conn, user) do
@@ -178,38 +202,26 @@ defmodule DIYWeb.UserLive.SettingsTest do
       Application.put_env(:diy, DIY.Mailer, adapter: DIY.Mailer.Cloudflare)
       on_exit(fn -> Application.put_env(:diy, DIY.Mailer, adapter: Swoosh.Adapters.Test) end)
 
-      log =
-        capture_log(fn ->
-          html = view |> form("#email-form", user: %{email: "b@example.com"}) |> render_submit()
-          assert html =~ "We sent a link to the new address."
-          Process.sleep(300)
-        end)
-
-      assert log =~ "The email of a change of address did not go (:not_configured)"
+      assert send_change(view, "b@example.com") =~
+               "The email of a change of address did not go (:not_configured)"
 
       # An error with more data tells only its kind: here the status.
-      Req.Test.stub(__MODULE__, &Plug.Conn.send_resp(&1, 502, "secret body"))
+      Network.stub("api.example.com", Network.status(502, "secret body"))
 
       Application.put_env(:diy, DIY.Mailer,
         adapter: DIY.Mailer.Cloudflare,
         url: "https://api.example.com/send",
-        token: "t",
-        req_options: [plug: {Req.Test, __MODULE__}, retry: false]
+        token: "t"
       )
 
-      log =
-        capture_log(fn ->
-          view |> form("#email-form", user: %{email: "c@example.com"}) |> render_submit()
-          Process.sleep(300)
-        end)
-
+      log = send_change(view, "c@example.com")
       assert log =~ "did not go (502)"
       refute log =~ "secret body"
 
       # A transport error tells its module, a raise its exception, and an
       # exit its kind: never the address.
-      Req.Test.stub(__MODULE__, &Req.Test.transport_error(&1, :econnrefused))
-      assert send_change(view, "d@example.com") =~ "did not go (Req.TransportError)"
+      Network.stub("api.example.com", Network.down())
+      assert send_change(view, "d@example.com") =~ "did not go (Web.TypeError)"
 
       Application.put_env(:diy, DIY.Mailer, adapter: __MODULE__.Raise)
       log = send_change(view, "e@example.com")
@@ -218,6 +230,24 @@ defmodule DIYWeb.UserLive.SettingsTest do
 
       Application.put_env(:diy, DIY.Mailer, adapter: __MODULE__.Exit)
       assert send_change(view, "f@example.com") =~ "did not go (:exit)"
+
+      Application.put_env(:diy, DIY.Mailer, adapter: __MODULE__.Other)
+      log = send_change(view, "g@example.com")
+      assert log =~ "did not go (other)"
+      refute log =~ "g@example.com"
+    end
+
+    test "the answer comes before the email goes", %{conn: conn} do
+      Application.put_env(:diy, DIY.Mailer, adapter: __MODULE__.Slow, test: self())
+      on_exit(fn -> Application.put_env(:diy, DIY.Mailer, adapter: Swoosh.Adapters.Test) end)
+      {:ok, view, _html} = live(conn, ~p"/users/settings")
+      html = view |> form("#email-form", user: %{email: "slow@example.com"}) |> render_submit()
+      assert html =~ "We sent a link to the new address."
+
+      # The adapter still waits.
+      assert_receive {:email, pid}, 5_000
+      send(pid, :go)
+      wait_for_emails()
     end
   end
 

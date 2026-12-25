@@ -26,6 +26,21 @@ runs one VM for all the requests, so that each page and its WebSocket go
 to the same VM. This is the setup of mkfifo.com, the first app on
 BEAM.com.
 
+The app uses the APIs of the Web Standards where a Worker or a page uses
+them, with the library [Web](https://github.com/sntran/web):
+
+| API | Where |
+|---|---|
+| `fetch`, `AbortSignal`, `URLSearchParams` | the requests to the other services (`DIY.Fetch`) |
+| the handler `fetch`, `Request`, `Response`, `URLPattern` | the relay (`DIYWeb.Relay`) and the pictures of the links (`DIYWeb.Pictures`) |
+| `Crypto`, `SubtleCrypto` | the random bytes, the hashes and the encryption (`DIY.Secret`) |
+| `CompressionStream`, `DecompressionStream` | the `DATA` of the links (`DIY.Pack`) |
+
+The cache of the services (`DIY.Cache`) is not a `Cache` of the
+Standard: it keeps the values that the app read, not the answers, and
+each value has a maximum age. `docs/upstream.md` has the issues that the
+app found in Web and in BEAM.com.
+
 The app keeps no data of a user on the server, with two exceptions that
 the person asks for: the short links of shared houses ("A short link"),
 and the accounts with their saved houses ("An account"). Their tables
@@ -54,10 +69,9 @@ app before the person tries it:
   - The app needs no account, and it asks for no street address.
   - An account is a choice. It keeps the email address and the saved
     houses, until the person deletes them or the account. It has no
-    password. The app sends an email only
-    for a link to sign in or to change the address. An account that
-    nobody confirms goes about 15 minutes after its last link, or when
-    the app starts again.
+    password. The app sends an email only for a link to sign in or to
+    change the address. An account that nobody confirms goes about 15
+    minutes after its last link, or when the app starts again.
   - Without an account, the house is saved only on the device. The
     server uses it while the page is open, but it does not save it.
   - A share link holds the house and the months of the meter. It holds
@@ -124,11 +138,12 @@ Phoenix 1.8 (`DIY.Accounts`, `DIYWeb.UserAuth`), with these changes:
   deletes them (each new account and each sign-in also run one). The
   sweep checks and deletes in one statement, and a link confirms only an
   account with no confirmation: an account that a link confirms at the
-  same time stays. The page of the account
-  also gives the same answer when a different account has the new
-  address, at once: the email goes in a task, so the time of the answer
-  does not tell either. Only a confirmed account keeps its address from
-  a change. The same address in other letters is the address of the
+  same time stays. The page of the account also gives the same answer
+  when a different account has the new address, at once: the email goes
+  in a task, so the time of the answer does not tell either. Thus the
+  page says that it sent a link also when the email service is down: only
+  the log tells the error, with no address. Only a confirmed account keeps
+  its address from a change. The same address in other letters is the address of the
   account. A link to change the address ends after 1 day: its row keeps
   the new address, which can be of a different person.
 - **The link does not sign in when it opens** (`/users/log-in/TOKEN`,
@@ -433,12 +448,19 @@ focus in the sheet with the Tab key, and gives the focus back at the close.
 | Retail choice in Texas, the utility, the median price at 1,000 kWh | Power to Choose (PUCT), the API of its plans | `DIY.Market` |
 | The average price for homes of a state | EIA, Electric Power Monthly, table 5.6.B | `DIY.Prices` |
 
-The VM gets the weather and the plans with Req. On Cloudflare, the VM
-sends this HTTP through `fetch()` of the Worker. The cache of the VM
-(`DIY.Cache`) keeps the answers: they have no person in them. It keeps at
-most 200 answers: the weather of one place is near 28 KB, and the
-memory of a Durable Object is 128 MB. The sky of a place has one key,
-and its answer is good for 30 minutes: then the cache asks again.
+The VM gets the weather, the sky and the plans with the Fetch API of the
+library [Web](https://github.com/sntran/web) (`DIY.Fetch`). On
+Cloudflare, the VM sends this HTTP through `fetch()` of the Worker. A
+service that is busy gets a new try after 1, 2 and 4 seconds. The time
+limit of all the tries is 20 seconds. The cache of the VM (`DIY.Cache`)
+keeps the answers: they have no person in them. It keeps at most 200
+answers: the weather of one place is near 28 KB, and the memory of a
+Durable Object is 128 MB. The sky of a place has one key, and its answer
+is good for 30 minutes: then the cache asks again.
+
+The tests use no network. A test gives a handler to a host
+(`test/support/network.ex`): a function that takes a `Request` and gives
+a `Response`, as the handler `fetch` of a Worker does.
 
 The page asks Power to Choose when the build has a Texas ZIP code and no
 market. It does not ask again while it waits, or after an error for the
@@ -4140,7 +4162,8 @@ The token:
   `diy-makers`). A different tab gets the news (BroadcastChannel
   `diy.makers`).
 
-The relay (`DIYWeb.RelayController`, `/relay/pecron/…`):
+The relay (`DIYWeb.Relay`, `/relay/pecron/…`) is a handler of the library
+Web: it takes a `Request` and gives a `Response`, as a Worker does.
 
 - A page of the app cannot call the cloud of Pecron: its answers have no
   CORS headers. So the hook calls the relay of the app, and the relay
@@ -4155,8 +4178,8 @@ The relay (`DIYWeb.RelayController`, `/relay/pecron/…`):
   a control of the AC or DC outlets of one station. It follows no
   redirect, so the token goes to no other path. It gives back only the
   parts that the app reads, with no cache (`cache-control: no-store`).
-- Each call to the cloud has one deadline of 15 seconds, and 10 seconds
-  for each part of the answer. A body that is not JSON is `failed`.
+- Each call to the cloud has one deadline of 15 seconds. A body that is
+  not JSON is `failed`.
 - Its answers: the stations, or an error. `token`: Pecron refuses the
   token. `unreachable`: Pecron does not answer. `failed`: a different
   answer. `origin` (403): the request is not of a page of the app.
@@ -4340,7 +4363,7 @@ The limits:
 The tests:
 
 - `test/diy/pecron_test.exs` and
-  `test/diy_web/controllers/relay_controller_test.exs`: the calls of the
+  `test/diy_web/relay_test.exs`: the calls of the
   cloud, the parts, the errors, and each request that the relay refuses.
   Property tests check the parts of any answer of the cloud.
 - `test/js/maker_link.test.js`: the token, the polls, the generation, the

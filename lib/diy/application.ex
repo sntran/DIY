@@ -17,6 +17,9 @@ defmodule DIY.Application do
       # their own (config/test.exs).
       sweep(),
       {Phoenix.PubSub, name: DIY.PubSub},
+      # The work in the background: the emails to change an address
+      # (DIYWeb.UserLive.Settings).
+      {Task.Supervisor, name: DIY.Tasks},
       # The data of the public services: the weather and the utility areas.
       DIY.Cache,
       # Start to serve requests, typically the last entry

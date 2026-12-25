@@ -2,9 +2,9 @@
 // person with no Home Assistant. The design tells it ("The direct link to
 // a maker"). The token or the keys of the person stay on the device
 // (IndexedDB). A page cannot call the cloud of Pecron: each call goes
-// through the relay of the app (DIYWeb.RelayController), and the relay
-// keeps no token. The page calls the cloud of EcoFlow directly
-// (ecoflow.js): the keys never go to the server of the app.
+// through the relay of the app (DIYWeb.Relay), and the relay keeps no
+// token. The page calls the cloud of EcoFlow directly (ecoflow.js): the
+// keys never go to the server of the app.
 //
 // The hook reads the stations of the account (a poll) at the start, and
 // then each POLL_WAIT while the page shows. A switch of the page sends a

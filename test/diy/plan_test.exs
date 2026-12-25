@@ -225,15 +225,15 @@ defmodule DIY.PlanTest do
           ) do
       energy = cents |> Enum.with_index() |> Enum.map(fn {c, i} -> {i * 500, c} end)
       plan = stored(%{base: base, energy: energy, night: if(night, do: stored().night)})
-      json = plan |> Plan.to_map() |> Jason.encode!() |> Jason.decode!()
+      json = plan |> Plan.to_map() |> JSON.encode!() |> JSON.decode!()
       assert Plan.read(json) == {:ok, plan}
     end
   end
 
   test "read refuses a plan that it cannot read in full" do
-    good = stored() |> Plan.to_map() |> Jason.encode!() |> Jason.decode!()
+    good = stored() |> Plan.to_map() |> JSON.encode!() |> JSON.decode!()
     plain = stored(%{night: nil, min_fee: nil, averages: nil, tdu_base: nil, tdu_cents: nil})
-    assert {:ok, _} = Plan.read(plain |> Plan.to_map() |> Jason.encode!() |> Jason.decode!())
+    assert {:ok, _} = Plan.read(plain |> Plan.to_map() |> JSON.encode!() |> JSON.decode!())
 
     for {key, value} <- [
           {"id", 5},

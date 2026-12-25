@@ -3,9 +3,9 @@ defmodule DIY.Cache do
   A cache in the memory of the VM for the data of the public services. It
   keeps the weather of a place (`DIY.Weather`) and the sky of now at a
   place (`DIY.Sky`, for 30 minutes). It also keeps the utility area of a
-  ZIP code (`DIY.Market`). The data has no person in it. The cache goes away when
-  the VM stops, and that is not a problem: the next request gets the data
-  again.
+  ZIP code (`DIY.Market`). The data has no person in it. The cache goes
+  away when the VM stops, and that is not a problem: the next request gets
+  the data again.
 
   The cache keeps at most 200 values. The weather of one place is near 28
   KB, and the memory of a Durable Object is 128 MB. When it is full, it

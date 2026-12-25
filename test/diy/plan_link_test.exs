@@ -85,15 +85,15 @@ defmodule DIY.PlanLinkTest do
     assert PlanLink.decode(data("[1]")) == {:error, :not_plans}
     assert PlanLink.decode(data(~s({"p":[]}))) == {:error, :not_plans}
 
-    assert PlanLink.decode(data(Jason.encode!(%{"p" => List.duplicate(plan, 7)}))) ==
+    assert PlanLink.decode(data(JSON.encode!(%{"p" => List.duplicate(plan, 7)}))) ==
              {:error, :not_plans}
 
     assert PlanLink.decode(data(~s({"p":[1]}))) == {:error, :plan}
 
-    assert PlanLink.decode(data(Jason.encode!(%{"p" => [plan, %{plan | "name" => ""}]}))) ==
+    assert PlanLink.decode(data(JSON.encode!(%{"p" => [plan, %{plan | "name" => ""}]}))) ==
              {:error, :plan}
 
-    assert PlanLink.decode(data(Jason.encode!(%{"p" => [%{plan | "base" => -1}]}))) ==
+    assert PlanLink.decode(data(JSON.encode!(%{"p" => [%{plan | "base" => -1}]}))) ==
              {:error, :plan}
   end
 

@@ -3,7 +3,7 @@ defmodule DIY.Pecron do
   The cloud of Pecron, through the API that Pecron made for Home Assistant
   (`https://app.pecron.com/api/ha/`). The integration of Pecron for Home
   Assistant uses the same API. The relay of the app
-  (`DIYWeb.RelayController`) calls it for a person with no Home
+  (`DIYWeb.Relay`) calls it for a person with no Home
   Assistant. It uses the token of the person: a token of the portal of
   Pecron (`phk_…`). The module keeps no token, and writes no token to a
   log.
@@ -18,6 +18,8 @@ defmodule DIY.Pecron do
   in and out (W), and the switches of the AC and DC outlets. It writes only
   the two switches (`command/4`).
   """
+
+  use Web, only: [AbortSignal, encode_uri_component: 1]
 
   @url "https://app.pecron.com"
 
@@ -35,9 +37,8 @@ defmodule DIY.Pecron do
   @max_devices 100
   @max_text 200
 
-  # The longest wait for a call: for each part of the answer, and for all
-  # of it. The hook of the page waits 20 seconds.
-  @part_wait 10_000
+  # The longest wait for all of a call, in milliseconds. The hook of the
+  # page waits 20 seconds.
   @call_wait 15_000
 
   defp config, do: Application.get_env(:diy, __MODULE__, [])
@@ -54,7 +55,7 @@ defmodule DIY.Pecron do
   """
   @spec stations(String.t()) :: {:ok, [station()]} | {:error, :token | :unreachable | :failed}
   def stations(token) do
-    with {:ok, body} <- request(:get, "/api/ha/devices", token, nil),
+    with {:ok, body} <- request("/api/ha/devices", token),
          list when is_list(list) <- read_stations(body) do
       {:ok, list}
     else
@@ -73,54 +74,36 @@ defmodule DIY.Pecron do
     {code, _part} = List.keyfind(@switches, part, 1)
     body = %{"properties" => [%{"code" => code, "value" => on}]}
 
-    case request(
-           :post,
-           "/api/ha/command/" <> URI.encode(id, &URI.char_unreserved?/1),
-           token,
-           body
-         ) do
-      {:ok, _body} -> :ok
-      error -> error
-    end
+    path = "/api/ha/command/" <> encode_uri_component(id)
+    headers = %{"content-type" => "application/json"}
+    init = [method: "POST", headers: headers, body: JSON.encode!(body)]
+    with {:ok, _body} <- request(path, token, init), do: :ok
   end
 
-  # One call to the cloud: no new try, no redirect, and one deadline for
+  # One call to the cloud: no new try, no redirect, and one time limit for
   # all the call. A redirect could send the token to a different path.
-  defp request(method, path, token, body) do
-    options =
-      [
-        method: method,
-        url: @url <> path,
-        headers: [{"authorization", "Bearer " <> token}],
-        receive_timeout: @part_wait,
-        retry: false,
-        redirect: false
-      ]
-      |> then(&if body, do: Keyword.put(&1, :json, body), else: &1)
-      |> Keyword.merge(config()[:req] || [])
+  defp request(path, token, init \\ [headers: %{}]) do
+    init =
+      init
+      |> Keyword.update!(:headers, &Map.put(&1, "authorization", "Bearer " <> token))
+      |> Keyword.put(:redirect, "manual")
+      |> Keyword.put(:signal, AbortSignal.timeout(config()[:call_wait] || @call_wait))
 
-    task = Task.async(fn -> Req.request(options) end)
-
-    case Task.yield(task, config()[:call_wait] || @call_wait) || Task.shutdown(task, :brutal_kill) do
-      {:ok, answer} -> read_answer(answer)
-      _no_answer -> {:error, :unreachable}
+    case DIY.Fetch.json(@url <> path, init) do
+      {:ok, status, body} when status in 200..299 -> {:ok, body}
+      {:ok, status, _body} when status in [401, 403] -> {:error, :token}
+      {:ok, _status, _body} -> {:error, :failed}
+      {:error, _error} -> {:error, :unreachable}
     end
   end
-
-  # A body that is not JSON is an answer that the app cannot read.
-  defp read_answer({:ok, %{status: status, body: body}}) when status in 200..299, do: {:ok, body}
-  defp read_answer({:ok, %{status: status}}) when status in [401, 403], do: {:error, :token}
-  defp read_answer({:ok, _response}), do: {:error, :failed}
-  defp read_answer({:error, %Jason.DecodeError{}}), do: {:error, :failed}
-  defp read_answer({:error, _error}), do: {:error, :unreachable}
 
   @doc """
   The stations of an answer of `/api/ha/devices`, or `nil`. Each station
   has its id, name, model, `online`, and its parts. A part is a number or
   `nil` for the battery and the power, and `"on"`, `"off"` or `nil` for a
-  switch. A
-  device that the app cannot read does not count. A battery is from 0 to
-  100 %, and a power from 0 to 1,000,000 W: else the number is `nil`.
+  switch. A device that the app cannot read does not count. A battery is
+  from 0 to 100 %, and a power from 0 to 1,000,000 W: else the number is
+  `nil`.
   """
   def read_stations(%{"devices" => devices}) when is_list(devices) do
     if length(devices) <= @max_devices,

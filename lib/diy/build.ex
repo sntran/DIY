@@ -359,7 +359,7 @@ defmodule DIY.Build do
   end
 
   # 96 random bits: two changes never get the same stamp.
-  defp new_stamp, do: Base.url_encode64(:crypto.strong_rand_bytes(12), padding: false)
+  defp new_stamp, do: Base.url_encode64(DIY.Secret.random(12), padding: false)
 
   @doc """
   Starts the build again from nothing. The revision goes on, so that the
@@ -1554,7 +1554,7 @@ defmodule DIY.Build do
   @doc "The build as a JSON text."
   @spec to_json(t()) :: String.t()
   def to_json(%__MODULE__{} = build) do
-    Jason.encode!(%{
+    JSON.encode!(%{
       "version" => build.version,
       "revision" => build.revision,
       "stamp" => build.stamp,
@@ -1588,7 +1588,7 @@ defmodule DIY.Build do
   """
   @spec from_json(term()) :: {:ok, t()} | {:error, term()}
   def from_json(text) when is_binary(text) do
-    case Jason.decode(text) do
+    case JSON.decode(text) do
       {:ok, map} when is_map(map) -> from_map(map)
       {:ok, _other} -> {:error, :not_a_build}
       {:error, _reason} -> {:error, :not_json}

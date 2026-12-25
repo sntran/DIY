@@ -731,7 +731,8 @@ defmodule DIYWeb.Icon.Shapes do
   # it starts (u = 0), and r at its end (u = r). At the end, r * r and
   # r ** 2 can differ by one step of a float: the root takes 0 or more.
   defp round_in(r, u) when r <= 0 or u <= 0, do: 0.0
-  defp round_in(r, u), do: r - :math.sqrt(max(r * r - min(u, r) ** 2, 0.0))
+  defp round_in(r, u) when u >= r, do: r
+  defp round_in(r, u), do: r - :math.sqrt((r - u) * (r + u))
 
   @doc "A box of a material."
   def box(corner, size, material), do: [{:box, corner, size, material}]

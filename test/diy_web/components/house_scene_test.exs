@@ -36,7 +36,7 @@ defmodule DIYWeb.HouseSceneTest do
     assert scene.box.x0 < scene.box.x1 and scene.box.y0 < scene.box.y1
     assert [x, y, z] = scene.eye.position
     assert x > 0 and y > 0 and z > 0 and scene.eye.fit > 0
-    assert {:ok, _text} = Jason.encode(scene)
+    assert JSON.encode!(scene) =~ "rooms"
   end
 
   test "a room: its floor, its slab, its walls, and a yard with no walls" do

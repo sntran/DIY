@@ -1,7 +1,7 @@
 ----------------------------- MODULE MakerLink -----------------------------
 (***************************************************************************)
 (* The direct link to the cloud of the maker of a power station, with no   *)
-(* Home Assistant (assets/js/maker_link.js, DIYWeb.RelayController and     *)
+(* Home Assistant (assets/js/maker_link.js, DIYWeb.Relay and               *)
 (* DIY.Pecron).                                                            *)
 (*                                                                         *)
 (* The hook keeps the token of the person on the device. It reads the      *)

@@ -35,10 +35,10 @@ defmodule DIYWeb.SceneView do
       id={@id}
       phx-hook="Scene"
       phx-update="ignore"
-      data-scene={Jason.encode!(@facts)}
+      data-scene={JSON.encode!(@facts)}
       data-item={@item}
       data-room={@room}
-      data-states={Jason.encode!(@states)}
+      data-states={JSON.encode!(@states)}
       data-readonly={@readonly}
       class="space-y-2"
     >

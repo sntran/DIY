@@ -20,13 +20,11 @@ defmodule DIYWeb.BrowserTest do
   @moduletag timeout: 1_800_000
 
   setup do
-    Req.Test.set_req_test_to_shared()
+    DIY.Network.share()
     DIY.Stubs.weather()
     DIY.Stubs.sky()
     DIY.Stubs.market()
     DIY.Stubs.pecron()
-    on_exit(&Req.Test.set_req_test_to_private/0)
-    :ok
   end
 
   test "a person builds a house in a browser" do

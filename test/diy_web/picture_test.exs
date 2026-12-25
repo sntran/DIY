@@ -343,7 +343,7 @@ defmodule DIYWeb.PictureTest do
     # Bold, the larger one (scripts/inter-widths.mjs).
     @widths "priv/picture/inter_widths.json"
             |> File.read!()
-            |> Jason.decode!()
+            |> JSON.decode!()
             |> Map.new(fn [c, w] -> {c, w} end)
 
     # The width of a text in resvg: each code point moves on by its width.
@@ -473,7 +473,7 @@ defmodule DIYWeb.PictureTest do
     assert {:ok, _png} = DIY.Picture.NIF.render(svg, 4)
   end
 
-  describe "the controller" do
+  describe "the picture of a link" do
     test "a link gives its picture, with a cache of one year", %{conn: conn} do
       data = encode!(house(), summary())
       conn = get(conn, ~p"/s/#{data}/picture.png")
@@ -492,6 +492,20 @@ defmodule DIYWeb.PictureTest do
 
     test "a bad link gives no picture", %{conn: conn} do
       assert get(conn, ~p"/s/1abc/picture.png").status == 404
+    end
+
+    test "a path with signs that a program encoded", %{conn: conn} do
+      data = encode!(house(), summary())
+      encoded = for <<byte <- data>>, into: "", do: "%" <> Base.encode16(<<byte>>)
+      assert get(conn, "/s/#{encoded}/picture.png").status == 200
+
+      # The router accepts these paths, and they have no picture.
+      for path <- ["/s/#{data}/picture.png/", "/s//#{data}/picture.png", "/s/%zz/picture.png"],
+          do: assert(get(conn, path).status == 404)
+
+      # The form of a short link, with bytes that are not a text.
+      short = "2" <> String.duplicate("%FF", 16)
+      assert get(conn, "/s/#{short}/picture.png").status == 404
     end
   end
 end

@@ -71,7 +71,7 @@ defmodule DIYWeb.CarLookTest do
     build = house()
     garage = Enum.find(build.rooms, &(&1.name == "Garage")).id
     {:ok, build, _id} = Build.add_item(build, garage, "ev")
-    map = build |> Build.to_json() |> Jason.decode!()
+    map = build |> Build.to_json() |> JSON.decode!()
 
     items =
       for item <- map["items"],
@@ -81,7 +81,7 @@ defmodule DIYWeb.CarLookTest do
               else: item
             )
 
-    {:ok, read} = Build.from_json(Jason.encode!(%{map | "items" => items}))
+    {:ok, read} = Build.from_json(JSON.encode!(%{map | "items" => items}))
     assert [car] = Enum.filter(read.items, &(&1.type == "ev"))
     assert %{"body" => "crossover", "color" => "red"} = car.params
     assert Shapes.look(car) == {"ev", "crossover", "red"}

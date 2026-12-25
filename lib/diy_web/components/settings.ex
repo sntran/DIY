@@ -248,7 +248,7 @@ defmodule DIYWeb.Settings do
         </p>
         <a
           id="export"
-          href={"data:application/json;charset=utf-8," <> URI.encode(Build.export(@build), &URI.char_unreserved?/1)}
+          href={"data:application/json;charset=utf-8," <> Web.encode_uri_component(Build.export(@build))}
           download="small-steps-home.json"
           class="btn btn-sm"
         >

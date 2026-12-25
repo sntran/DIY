@@ -38,21 +38,6 @@ defmodule DIYWeb.StageLiveTest do
     {build, item}
   end
 
-  # Waits until the view has the element with the text: 1 second at most.
-  defp eventually(view, selector, text, tries \\ 50) do
-    cond do
-      has_element?(view, selector, text) ->
-        true
-
-      tries == 0 ->
-        false
-
-      true ->
-        Process.sleep(20)
-        eventually(view, selector, text, tries - 1)
-    end
-  end
-
   # The place of each part in the page: the parts are in this order.
   defp order(html, ids), do: Enum.map(ids, &(:binary.match(html, ~s(id="#{&1}")) |> elem(0)))
 

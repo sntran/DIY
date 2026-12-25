@@ -21,7 +21,7 @@ defmodule DIY.Sky do
   for 30 minutes.
   """
 
-  alias DIY.Cache
+  alias DIY.{Cache, Fetch}
 
   @url "https://api.open-meteo.com/v1/forecast"
   @times ~w(day sunset night)
@@ -66,32 +66,17 @@ defmodule DIY.Sky do
   defp grid(value), do: Float.round(round(value * 4) / 4, 2)
 
   defp get(lat, lon) do
-    options =
-      [
-        url: @url,
-        params: [
-          latitude: lat,
-          longitude: lon,
-          current: "weather_code,temperature_2m,is_day",
-          daily: "sunrise,sunset",
-          timezone: "auto",
-          forecast_days: 1,
-          temperature_unit: "fahrenheit"
-        ],
-        receive_timeout: 15_000
-      ]
-      |> Keyword.merge(Application.get_env(:diy, __MODULE__, [])[:req] || [])
+    params = [
+      latitude: lat,
+      longitude: lon,
+      current: "weather_code,temperature_2m,is_day",
+      daily: "sunrise,sunset",
+      timezone: "auto",
+      forecast_days: 1,
+      temperature_unit: "fahrenheit"
+    ]
 
-    case Req.get(options) do
-      {:ok, %{status: 200, body: body}} ->
-        parse(body)
-
-      {:ok, %{status: status}} ->
-        {:error, "The service of the sky answered #{status}."}
-
-      {:error, error} ->
-        {:error, "The service of the sky did not answer (#{Exception.message(error)})."}
-    end
+    with {:ok, body} <- Fetch.get(@url, params, "The service of the sky"), do: parse(body)
   end
 
   @doc false

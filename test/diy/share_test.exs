@@ -50,8 +50,8 @@ defmodule DIY.ShareTest do
   end
 
   defp json(build, s) do
-    Jason.encode!(%{
-      "b" => build |> Build.to_json() |> Jason.decode!(),
+    JSON.encode!(%{
+      "b" => build |> Build.to_json() |> JSON.decode!(),
       "s" => s
     })
   end
@@ -124,7 +124,7 @@ defmodule DIY.ShareTest do
     test "a link with vans that get too many zones at the read is refused" do
       build = house()
       kitchen = Enum.find(build.rooms, &(&1.name == "Kitchen")).id
-      map = build |> Build.to_json() |> Jason.decode!()
+      map = build |> Build.to_json() |> JSON.decode!()
       [item | _] = map["items"]
 
       vans =
@@ -137,7 +137,7 @@ defmodule DIY.ShareTest do
                 "params" => %{}
             }
 
-      json = Jason.encode!(%{"b" => %{map | "items" => map["items"] ++ vans}, "s" => @s})
+      json = JSON.encode!(%{"b" => %{map | "items" => map["items"] ++ vans}, "s" => @s})
       assert Share.decode(data(json)) == {:error, :too_large}
     end
 
@@ -368,7 +368,7 @@ defmodule DIY.ShareTest do
       assert Share.decode(data(json(house(), %{@s | "c" => 10_000_001}))) == {:error, :summary}
       assert Share.decode(data(json(house(), %{@s | "l" => "fr"}))) == {:error, :summary}
 
-      assert Share.decode(data(~s({"b": {"version": 1}, "s": #{Jason.encode!(@s)}}))) ==
+      assert Share.decode(data(~s({"b": {"version": 1}, "s": #{JSON.encode!(@s)}}))) ==
                {:error, :build}
 
       assert Share.decode(data(json(Build.new(), @s))) == {:error, :no_house}
