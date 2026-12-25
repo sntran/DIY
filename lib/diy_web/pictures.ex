@@ -26,16 +26,16 @@ defmodule DIYWeb.Pictures do
 
   @impl Web
   def fetch(request, _event) do
-    %{"kind" => kind, "data" => data} =
-      URLPattern.exec(@path, Request.url(request)).pathname.groups
-
-    case png(kind, data) do
-      {:ok, png} ->
-        cache = if Links.id?(data), do: @day, else: @forever
-        Response.new(png, headers: %{"content-type" => "image/png", "cache-control" => cache})
-
-      {:error, _reason} ->
-        Response.new(nil, status: 404)
+    # The router accepts some paths that the pattern refuses, for example
+    # with a "/" at the end: they have no picture.
+    with %{pathname: %{groups: %{"kind" => kind, "data" => data}}} <-
+           URLPattern.exec(@path, Request.url(request)),
+         data = URI.decode(data),
+         {:ok, png} <- png(kind, data) do
+      cache = if Links.id?(data), do: @day, else: @forever
+      Response.new(png, headers: %{"content-type" => "image/png", "cache-control" => cache})
+    else
+      _none -> Response.new(nil, status: 404)
     end
   end
 

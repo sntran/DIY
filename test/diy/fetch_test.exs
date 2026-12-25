@@ -88,9 +88,10 @@ defmodule DIY.FetchTest do
       fn -> agent |> Agent.get(& &1) |> length() end
     end
 
-    defp waits(waits) do
+    defp waits(waits, options \\ []) do
       before = Application.get_env(:diy, Fetch)
-      Application.put_env(:diy, Fetch, Keyword.put(before, :waits, waits))
+      options = [waits: waits] ++ options
+      Application.put_env(:diy, Fetch, Keyword.merge(before, options))
       on_exit(fn -> Application.put_env(:diy, Fetch, before) end)
     end
 
@@ -119,6 +120,25 @@ defmodule DIY.FetchTest do
       waits([1])
       late = fn _request -> raise DOMException.timeout_error() end
       left = answers([late, Network.json(1)])
+      assert {:error, "The test did not answer (" <> _} = Fetch.get(@url, [], "The test")
+      assert left.() == 1
+    end
+
+    test "one time limit is for all the tries" do
+      waits([80, 80, 80, 80, 80], limit: 200)
+      left = answers(List.duplicate(Network.status(503), 6))
+
+      assert {:error, "The test did not answer (signal timed out)."} =
+               Fetch.get(@url, [], "The test")
+
+      # The last tries did not start.
+      assert left.() >= 2
+    end
+
+    test "an answer that is too large gets no new try" do
+      waits([1])
+      large = Network.json(String.duplicate("a", 9_000_000))
+      left = answers([large, Network.json(1)])
       assert {:error, "The test did not answer (" <> _} = Fetch.get(@url, [], "The test")
       assert left.() == 1
     end

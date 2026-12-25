@@ -4396,7 +4396,7 @@ The limits:
 The tests:
 
 - `test/diy/pecron_test.exs` and
-  `test/diy_web/controllers/relay_controller_test.exs`: the calls of the
+  `test/diy_web/relay_test.exs`: the calls of the
   cloud, the parts, the errors, and each request that the relay refuses.
   Property tests check the parts of any answer of the cloud.
 - `test/js/maker_link.test.js`: the token, the polls, the generation, the

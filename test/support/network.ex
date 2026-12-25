@@ -35,14 +35,24 @@ defmodule DIY.Network do
   def fetch(input, init) do
     request = Request.new(input, init)
     handler = handler(URL.hostname(URL.new(Request.url(request))))
+
+    if AbortSignal.aborted?(request.signal),
+      do: Promise.reject(AbortSignal.reason(request.signal)),
+      else: Promise.race([answer(handler, request), aborted(request.signal)])
+  end
+
+  # The handler runs in its own process: it can wait.
+  defp answer(handler, request), do: request |> Promise.resolve() |> Promise.then(handler)
+
+  # A promise that rejects at the abort of the signal.
+  defp aborted(signal) do
     {aborted, _resolve, reject} = Promise.with_resolvers()
 
-    EventTarget.add_event_listener(request.signal, "abort", fn _event ->
-      reject.(AbortSignal.reason(request.signal))
+    EventTarget.add_event_listener(signal, "abort", fn _event ->
+      reject.(AbortSignal.reason(signal))
     end)
 
-    response = request |> Promise.resolve() |> Promise.then(handler)
-    Promise.race([response, aborted])
+    aborted
   end
 
   defp handler(host) do

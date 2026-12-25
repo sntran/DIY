@@ -63,6 +63,19 @@ defmodule DIYWeb.RelayTest do
     assert json_response(conn, 401) == %{"error" => "token"}
   end
 
+  # The page encodes the id of the station (assets/js/maker_link.js).
+  test "a control of a station with the id productKey:deviceKey", %{conn: conn} do
+    Stubs.pecron(fn request ->
+      assert Request.url(request) == "https://app.pecron.com/api/ha/command/pk1%3Adev_1"
+      Response.json(%{})
+    end)
+
+    for id <- ["pk1%3Adev_1", "pk1:dev_1"] do
+      conn = command(conn, id, %{"part" => "dc", "on" => true})
+      assert json_response(conn, 200) == %{"ok" => true}
+    end
+  end
+
   test "a whole round with the fake cloud of the walk: the stations, a control, the new state",
        %{conn: conn} do
     Stubs.pecron()
@@ -121,7 +134,12 @@ defmodule DIYWeb.RelayTest do
           {"dev_1", %{"part" => "ac", "on" => "yes"}},
           {"dev_1", %{"part" => "ac"}},
           {"dev_1", ["ac", true]},
-          {"dev%2F1", %{"part" => "ac", "on" => true}}
+          {"dev%2F1", %{"part" => "ac", "on" => true}},
+          {"dev%zz", %{"part" => "ac", "on" => true}},
+          {"dev%FF", %{"part" => "ac", "on" => true}},
+          {"dev_1/", %{"part" => "ac", "on" => true}},
+          # A body of more than 8 MB (config/config.exs).
+          {"dev_1", %{"part" => "ac", "on" => true, "more" => String.duplicate("a", 8_000_000)}}
         ] do
       conn = command(build_conn(), id, body)
       assert json_response(conn, 400) == %{"error" => "request"}

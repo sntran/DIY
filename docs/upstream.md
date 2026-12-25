@@ -22,6 +22,7 @@ and BEAM.com `dca31ba` (branch `main`).
 | W6 | There is no public function that waits for a promise and gives its result with no exit (`Web.Promise.wait/1` is private). | `Promise.then(&{:ok, &1}, &{:error, &1})`, then `await/1`. | Make `wait/1` public, with a different name if necessary. |
 | W7 | The listener of a signal is `EventTarget.add_event_listener(signal, …)`, but `EventSource` and `Performance` have a function of their own. `AbortSignal.add_event_listener/3` does not exist. | `EventTarget`. | The same function in each module that is an event target. |
 | W8 | In a scope of the router with an alias (`scope "/", DIYWeb`), `get "/x", Web, Handler` is `DIYWeb.Web`. | A scope with no alias. | One line in the guide "Handlers". |
+| W9 | The groups of `URLPattern` stay percent-encoded, as the Standard says, and the router of Phoenix gives decoded parameters. `Web.decode_uri_component/1` raises for a bad text such as `%zz`. The router also accepts `/x//y` and `/x/y/`, which the pattern refuses: then `exec` gives `nil`. | `URI.decode/1`, and a 404 or a 400 for `nil`. | Tell it in the guide "Handlers", with an example that decodes a group. |
 
 ## BEAM.com
 

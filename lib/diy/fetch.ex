@@ -13,6 +13,7 @@ defmodule DIY.Fetch do
 
   - `:fetch`: a function with the arguments of `Web.fetch/2`.
   - `:waits`: the times in milliseconds before each new try of `get/3`.
+  - `:limit`: the time limit in milliseconds of all the tries of `get/3`.
   """
 
   use Web,
@@ -36,7 +37,9 @@ defmodule DIY.Fetch do
     query = params |> URLSearchParams.new() |> URLSearchParams.to_string()
     url = url |> URL.new() |> URL.search(query)
 
-    case try_get(url, [signal: AbortSignal.timeout(@limit)], config()[:waits] || @waits) do
+    init = [signal: AbortSignal.timeout(config()[:limit] || @limit)]
+
+    case try_get(url, init, config()[:waits] || @waits) do
       {:ok, 200, body} -> {:ok, body}
       {:ok, status, _body} -> {:error, "#{name} answered #{status}."}
       {:error, error} -> {:error, "#{name} did not answer (#{Exception.message(error)})."}
@@ -57,8 +60,10 @@ defmodule DIY.Fetch do
   end
 
   # An error of the network is a TypeError. The end of the time limit is a
-  # DOMException: it gets no new try.
+  # DOMException: it gets no new try. An answer that is too large (the
+  # setting `:max_body_size` of Web) is too large the next time too.
   defp again?({:ok, status, _body}), do: status in @busy
+  defp again?({:error, %TypeError{cause: {:max_body_size, _size}}}), do: false
   defp again?({:error, error}), do: is_struct(error, TypeError)
 
   @doc """

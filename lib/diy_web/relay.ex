@@ -62,10 +62,15 @@ defmodule DIYWeb.Relay do
     end
   end
 
-  # The id of the station in the path.
+  # The id of the station in the path. The page encodes it: the id
+  # "pk1:dev_1" comes as "pk1%3Adev_1". The router accepts some paths that
+  # the pattern refuses, for example with a "/" at the end.
   defp id(request) do
-    id = URLPattern.exec(@command, Request.url(request)).pathname.groups["id"]
-    if Pecron.id?(id), do: {:ok, id}, else: :error
+    with %{pathname: %{groups: %{"id" => id}}} <-
+           URLPattern.exec(@command, Request.url(request)),
+         id = URI.decode(id),
+         true <- Pecron.id?(id),
+         do: {:ok, id}
   end
 
   defp json(request),
