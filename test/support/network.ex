@@ -1,17 +1,18 @@
 defmodule DIY.Network do
   @moduledoc """
-  The network of the tests: `fetch/2` takes the place of `Web.fetch/2`
-  (`DIY.Fetch`). A test gives a handler to each host that the app calls.
-  A handler is the same as the handler `fetch` of a server: it takes the
-  `Web.Request` and gives the `Web.Response`. A handler that raises is a
-  network that fails.
+  The network of the tests: the handler of the setting `:service_worker`
+  of the library Web (`config/test.exs`). It gets each request of
+  `Web.fetch/2` before the network. A test gives a handler to each host
+  that the app calls. A handler takes the `Web.Request` and gives the
+  `Web.Response`, or `nil` for the real network. A handler that raises is
+  a network that fails.
 
   A request finds the handler of its own test, also from a process that
-  the test started (`$callers`, as `Task` and LiveView set it). After
-  `share/0`, the handlers of the test answer all the processes.
+  the test started (`client_id` of the event). After `share/0`, the
+  handlers of the test answer all the processes.
   """
 
-  use Web, only: [AbortSignal, EventTarget, Headers, Promise, Request, Response, TypeError, URL]
+  use Web
 
   @table __MODULE__
 
@@ -31,39 +32,15 @@ defmodule DIY.Network do
     :ok
   end
 
-  @doc "`Web.fetch/2` with the handler of the host. It stops at the signal of the request."
-  def fetch(input, init) do
-    request = Request.new(input, init)
-    handler = handler(URL.hostname(URL.new(Request.url(request))))
-
-    if AbortSignal.aborted?(request.signal),
-      do: Promise.reject(AbortSignal.reason(request.signal)),
-      else: Promise.race([answer(handler, request), aborted(request.signal)])
-  end
-
-  # The handler runs in its own process: it can wait.
-  defp answer(handler, request), do: request |> Promise.resolve() |> Promise.then(handler)
-
-  # A promise that rejects at the abort of the signal.
-  defp aborted(signal) do
-    {aborted, _resolve, reject} = Promise.with_resolvers()
-
-    EventTarget.add_event_listener(signal, "abort", fn _event ->
-      reject.(AbortSignal.reason(signal))
-    end)
-
-    aborted
-  end
-
-  defp handler(host) do
+  @impl Web
+  def fetch(request, %{client_id: client}) do
+    host = URL.hostname(URL.new(Request.url(request)))
     shared = for {:shared, pid} <- :ets.lookup(@table, :shared), do: pid
 
-    Enum.find_value([self() | Process.get(:"$callers", [])] ++ shared, fn pid ->
-      case :ets.lookup(@table, {pid, host}) do
-        [{_key, handler}] -> handler
-        [] -> nil
-      end
-    end) || raise "The test has no handler for the host #{host}."
+    case Enum.flat_map([client | shared], &:ets.lookup(@table, {&1, host})) do
+      [{_key, handler} | _shared] -> handler.(request)
+      [] -> raise "The test has no handler for the host #{host}."
+    end
   end
 
   @doc "A handler that gives JSON."

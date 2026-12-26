@@ -4183,7 +4183,8 @@ Web: it takes a `Request` and gives a `Response`, as a Worker does.
 - Its answers: the stations, or an error. `token`: Pecron refuses the
   token. `unreachable`: Pecron does not answer. `failed`: a different
   answer. `origin` (403): the request is not of a page of the app.
-  `request` (400): the request is not one that the relay knows.
+  `request` (400): the request is not one that the relay knows, or its
+  body has more than 1,000 bytes.
 - An id of a device has letters, digits, `-` and `_`, or the form
   `productKey:deviceKey` that the portal of Pecron knows
   (`matchesDeviceId`).

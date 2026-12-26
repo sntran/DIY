@@ -20,7 +20,7 @@ defmodule DIYWeb.Router do
   scope "/" do
     # The relay to the cloud of the maker of a power station.
     get "/relay/pecron/stations", Web, DIYWeb.Relay
-    post "/relay/pecron/command/:id", Web, DIYWeb.Relay
+    post "/relay/pecron/command/:id", Web, handler: DIYWeb.Relay, max_body_size: 1_000
 
     # The pictures of a shared house (DIY.Share) and of a link of plans
     # (DIY.PlanLink), for the previews of the links.
