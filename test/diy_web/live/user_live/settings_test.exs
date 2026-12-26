@@ -198,6 +198,10 @@ defmodule DIYWeb.UserLive.SettingsTest do
       log = send_change(view, "e@example.com")
       assert log =~ "did not go (Protocol.UndefinedError)"
       refute log =~ "e@example.com"
+
+      # An exit tells its reason.
+      put_env(:mail_from, %Stubs.Exit{})
+      assert send_change(view, "f@example.com") =~ "did not go (:boom)"
     end
 
     test "the answer comes before the email goes", %{conn: conn} do

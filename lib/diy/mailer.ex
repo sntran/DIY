@@ -47,7 +47,10 @@ defmodule DIY.Mailer do
   # The time limit of the port and of the API, in milliseconds.
   @timeout 15_000
 
-  @doc "Sends one email. The result has the answer of the service."
+  @doc """
+  Sends one email. The result has the answer of the service: for an error,
+  its status and its body.
+  """
   @spec deliver(email(), keyword()) :: {:ok, term()} | {:error, term()}
   def deliver(email, config \\ Application.get_env(:diy, __MODULE__, [])) do
     if config[:log] do
@@ -79,7 +82,9 @@ defmodule DIY.Mailer do
   # ends.
   defp port(path, json, timeout) when is_binary(path) and path != "" do
     with {:ok, port} <- open(path, [Integer.to_string(byte_size(json))]) do
-      Port.command(port, json)
+      # Port.command/2 raises when the program ended before it read the
+      # email, and the error has the email in it. A message does not raise.
+      send(port, {self(), {:command, json}})
       collect(port, [], timeout)
     end
   end
@@ -112,7 +117,7 @@ defmodule DIY.Mailer do
   defp port_result({:ok, %{"success" => true} = body}), do: {:ok, body["result"]}
 
   defp port_result({:ok, %{"status" => status} = body}) when is_integer(status),
-    do: {:error, {status, errors(body)}}
+    do: {:error, {status, body}}
 
   defp port_result(other), do: {:error, {:port, other}}
 
@@ -135,11 +140,6 @@ defmodule DIY.Mailer do
   end
 
   defp result({:ok, 200, %{"success" => true} = body}), do: {:ok, body["result"]}
-  defp result({:ok, status, body}), do: {:error, {status, errors(body)}}
+  defp result({:ok, status, body}), do: {:error, {status, body}}
   defp result({:error, exception}), do: {:error, exception}
-
-  defp errors(%{"errors" => errors}) when is_list(errors),
-    do: Enum.map(errors, &Map.get(&1, "message"))
-
-  defp errors(body), do: body
 end

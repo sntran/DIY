@@ -46,12 +46,9 @@ defmodule DIY.MailerTest do
   end
 
   test "gives the errors of Cloudflare" do
-    Network.stub(@host, fn _request ->
-      errors = [%{"code" => 10_001, "message" => "bad"}]
-      Response.json(%{"success" => false, "errors" => errors}, status: 400)
-    end)
-
-    assert Mailer.deliver(@email, @config) == {:error, {400, ["bad"]}}
+    body = %{"success" => false, "errors" => [%{"code" => 10_001, "message" => "bad"}]}
+    Network.stub(@host, fn _request -> Response.json(body, status: 400) end)
+    assert Mailer.deliver(@email, @config) == {:error, {400, body}}
 
     Network.stub(@host, Network.status(502, "down"))
     assert Mailer.deliver(@email, @config) == {:error, {502, "down"}}
@@ -155,7 +152,8 @@ defmodule DIY.MailerTest do
         printf '{"success":false,"errors":[{"code":"E_RATE_LIMIT_EXCEEDED","message":"Too many."}],"messages":[],"result":null,"status":429}'
         """)
 
-      assert Mailer.deliver(@email, port: path) == {:error, {429, ["Too many."]}}
+      assert {:error, {429, %{"errors" => [%{"message" => "Too many."}]}}} =
+               Mailer.deliver(@email, port: path)
     end
 
     test "gives an error for an exit status, a bad result, and a port that does not end",
@@ -173,6 +171,14 @@ defmodule DIY.MailerTest do
                port_timeout: 50
              ) ==
                {:error, {:port, :timeout}}
+    end
+
+    test "gives an error for a program that ends before it reads the email" do
+      path = System.find_executable("true")
+
+      for _try <- 1..20 do
+        assert {:error, {:port, {:error, _reason}}} = Mailer.deliver(@email, port: path)
+      end
     end
 
     test "uses the URL where the port does not exist", %{tmp_dir: dir} do
