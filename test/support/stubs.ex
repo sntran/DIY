@@ -23,15 +23,6 @@ defmodule DIY.Stubs do
   def power, do: @fixtures |> Path.join("power_plano.json") |> File.read!() |> JSON.decode!()
   def ptc, do: @fixtures |> Path.join("ptc_75070.json") |> File.read!() |> JSON.decode!()
 
-  defmodule Exit do
-    @moduledoc "A value that stops the process that makes its JSON."
-    defstruct []
-
-    defimpl JSON.Encoder do
-      def encode(_value, _encoder), do: exit(:boom)
-    end
-  end
-
   @doc "The weather service answers with the weather of Plano."
   def weather(answer \\ :ok)
 

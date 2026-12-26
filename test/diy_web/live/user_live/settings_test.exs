@@ -18,6 +18,12 @@ defmodule DIYWeb.UserLive.SettingsTest do
     %{conn: log_in_user(conn, user), user: user, scope: Scope.for_user(user)}
   end
 
+  # A configuration that stops the process that reads it.
+  defmodule Exit do
+    defstruct []
+    def fetch(_config, _key), do: exit(:boom)
+  end
+
   # Sends a change of address, waits for its email, and gives the log.
   defp send_change(view, email) do
     capture_log(fn ->
@@ -200,7 +206,7 @@ defmodule DIYWeb.UserLive.SettingsTest do
       refute log =~ "e@example.com"
 
       # An exit tells its reason.
-      put_env(:mail_from, %Stubs.Exit{})
+      put_env(Mailer, %__MODULE__.Exit{})
       assert send_change(view, "f@example.com") =~ "did not go (:boom)"
     end
 

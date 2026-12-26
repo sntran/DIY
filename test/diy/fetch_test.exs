@@ -119,10 +119,10 @@ defmodule DIY.FetchTest do
     @tag timeout: 5_000
     test "the end of the time limit gets no new try" do
       waits([60_000], limit: 50)
-      late = fn _request -> Process.sleep(5_000) end
-      left = answers([late, Network.json(1)])
-      assert {:error, "The test did not answer (" <> _} = Fetch.get(@url, [], "The test")
-      assert left.() == 1
+      answers([fn _request -> Process.sleep(5_000) end])
+
+      assert Fetch.get(@url, [], "The test") ==
+               {:error, "The test did not answer (signal timed out)."}
     end
 
     test "one time limit is for all the tries" do

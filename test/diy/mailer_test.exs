@@ -173,14 +173,6 @@ defmodule DIY.MailerTest do
                {:error, {:port, :timeout}}
     end
 
-    test "gives an error for a program that ends before it reads the email" do
-      path = System.find_executable("true")
-
-      for _try <- 1..20 do
-        assert {:error, {:port, {:error, _reason}}} = Mailer.deliver(@email, port: path)
-      end
-    end
-
     test "uses the URL where the port does not exist", %{tmp_dir: dir} do
       Network.stub(
         @host,

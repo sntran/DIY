@@ -82,8 +82,8 @@ defmodule DIY.Mailer do
   # ends.
   defp port(path, json, timeout) when is_binary(path) and path != "" do
     with {:ok, port} <- open(path, [Integer.to_string(byte_size(json))]) do
-      # Port.command/2 raises when the program ended before it read the
-      # email, and the error has the email in it. A message does not raise.
+      # Port.command/2 raises when the port is closed, and the error has
+      # the email in it. A message does not raise.
       send(port, {self(), {:command, json}})
       collect(port, [], timeout)
     end
