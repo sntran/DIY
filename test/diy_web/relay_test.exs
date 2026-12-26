@@ -138,8 +138,8 @@ defmodule DIYWeb.RelayTest do
           {"dev%zz", %{"part" => "ac", "on" => true}},
           {"dev%FF", %{"part" => "ac", "on" => true}},
           {"dev_1/", %{"part" => "ac", "on" => true}},
-          # A body of more than 8 MB (config/config.exs).
-          {"dev_1", %{"part" => "ac", "on" => true, "more" => String.duplicate("a", 8_000_000)}}
+          # A body of more than 1000 bytes (DIYWeb.Router).
+          {"dev_1", %{"part" => "ac", "on" => true, "more" => String.duplicate("a", 1_000)}}
         ] do
       conn = command(build_conn(), id, body)
       assert json_response(conn, 400) == %{"error" => "request"}

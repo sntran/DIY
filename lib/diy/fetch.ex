@@ -7,11 +7,11 @@ defmodule DIY.Fetch do
     the plans. It tries again after an error that can go away.
   - `json/2` makes one request, with the options of the Fetch API.
 
-  On Cloudflare, the VM sends its HTTP through `fetch()` of the Worker.
+  On Cloudflare, the VM sends its HTTP through `fetch()` of the Worker. In
+  the tests, a handler answers the requests (`:service_worker` of Web).
 
   The configuration, for the tests:
 
-  - `:fetch`: a function with the arguments of `Web.fetch/2`.
   - `:waits`: the times in milliseconds before each new try of `get/3`.
   - `:limit`: the time limit in milliseconds of all the tries of `get/3`.
   """
@@ -74,9 +74,7 @@ defmodule DIY.Fetch do
   @spec json(URL.t() | String.t(), keyword()) ::
           {:ok, non_neg_integer(), term()} | {:error, Exception.t()}
   def json(url, init) do
-    fetch = config()[:fetch] || (&Web.fetch/2)
-
-    fetch.(url, init)
+    Web.fetch(url, init)
     |> Promise.then(fn response ->
       Promise.then(Response.text(response), &{:ok, response.status, read(&1)})
     end)

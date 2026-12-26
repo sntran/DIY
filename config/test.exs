@@ -35,9 +35,10 @@ config :phoenix_live_view,
 config :phoenix,
   sort_verified_routes_query_params: true
 
-# The HTTP of the weather, of Power to Choose and of Pecron goes to the
-# stubs of the tests (test/support/network.ex), with no new try.
-config :diy, DIY.Fetch, fetch: &DIY.Network.fetch/2, waits: []
+# Each request of the app to a service goes to the stubs of the tests
+# (test/support/network.ex), with no new try.
+config :web, service_worker: DIY.Network
+config :diy, DIY.Fetch, waits: []
 config :diy, DIY.Pecron, call_wait: 2_000
 
 # The tests keep nothing in the cache of the weather and of the markets.

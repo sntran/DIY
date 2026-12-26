@@ -9,8 +9,7 @@ defmodule DIY.FetchTest do
   @url "https://service.example/data"
   @host "service.example"
 
-  # A real server, with a handler. The requests to it use the real
-  # `Web.fetch/2`.
+  # A real server, with a handler. The requests to it go to the network.
   defp server(handler) do
     handler = fn request, _event -> handler.(request) end
 
@@ -18,7 +17,7 @@ defmodule DIY.FetchTest do
     server = start_supervised!({Bandit, options}, id: :server)
 
     {:ok, {_ip, port}} = ThousandIsland.listener_info(server)
-    Network.stub("127.0.0.1", &Web.fetch/1)
+    Network.stub("127.0.0.1", fn _request -> nil end)
     "http://127.0.0.1:#{port}"
   end
 
@@ -117,8 +116,8 @@ defmodule DIY.FetchTest do
     end
 
     test "the end of the time limit gets no new try" do
-      waits([1])
-      late = fn _request -> raise DOMException.timeout_error() end
+      waits([1], limit: 50)
+      late = fn _request -> Process.sleep(5_000) end
       left = answers([late, Network.json(1)])
       assert {:error, "The test did not answer (" <> _} = Fetch.get(@url, [], "The test")
       assert left.() == 1

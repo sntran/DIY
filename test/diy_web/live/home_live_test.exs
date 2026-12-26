@@ -1102,12 +1102,15 @@ defmodule DIYWeb.HomeLiveTest do
     assert settle(view) =~ "Your power bill"
   end
 
-  test "a weather service that stops gives an error", %{conn: conn} do
-    Stubs.weather(fn _request -> exit(:boom) end)
+  @tag :capture_log
+  test "an answer of the weather that stops its task gives an error", %{conn: conn} do
+    # The days of a month are a text, not a map.
+    Stubs.weather(%{"properties" => %{"parameter" => %{"CDD18_3" => "text"}}})
     view = open(conn, ~p"/", house("04101"))
     assert settle(view) =~ "The weather service did not answer."
   end
 
+  @tag :capture_log
   test "an error of Power to Choose shows, and the estimate uses the price of Texas", %{
     conn: conn
   } do
@@ -1117,7 +1120,10 @@ defmodule DIYWeb.HomeLiveTest do
     assert html =~ "Power to Choose answered 500."
     assert html =~ "Texas, January to July 2026"
 
-    Stubs.market(fn _request -> exit(:boom) end)
+    # An answer that stops its task: the price is too large for a float,
+    # but not for the reader of JSON.
+    plan = ~s({"price_kwh1000": #{10 ** 309}})
+    Stubs.market(fn _request -> Response.new(~s({"success": true, "data": [#{plan}]})) end)
     view |> element("#market button", "Try again") |> render_click()
     assert settle(view) =~ "Power to Choose did not answer."
   end

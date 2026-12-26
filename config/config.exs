@@ -82,8 +82,8 @@ config :logger, :default_formatter,
 # The JSON of Phoenix and LiveView: the module of Elixir.
 config :phoenix, :json_library, JSON
 
-# The largest body that a request or an answer can have, when the app
-# reads all of it (DIY.Fetch, DIYWeb.Relay): the VM has 128 MB.
+# The largest answer of a service that the app reads (DIY.Fetch): the VM
+# has 128 MB. The router gives the limit of a request.
 config :web, max_body_size: 8_000_000
 
 # The emails of the accounts (DIY.Mailer). In development, the log shows

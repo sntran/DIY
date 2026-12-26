@@ -4,13 +4,12 @@ defmodule DIY.NetworkTest do
 
   alias DIY.{Fetch, Network}
 
-  # A request from a process that the test did not start: it has no
-  # `$callers`.
+  # A request from a process that the test did not start.
   defp far(url) do
     test = self()
 
     spawn(fn ->
-      send(test, {:answer, try(do: Fetch.json(url, []), rescue: (error -> error))})
+      send(test, {:answer, Fetch.json(url, [])})
     end)
 
     receive do: ({:answer, answer} -> answer)
@@ -20,7 +19,8 @@ defmodule DIY.NetworkTest do
     url = "https://one.example/"
     Network.stub("one.example", Network.json(1))
     assert Fetch.json(url, []) == {:ok, 200, 1}
-    assert %RuntimeError{message: "The test has no handler" <> _} = far(url)
+    assert {:error, %Web.TypeError{cause: {:service_worker, error}}} = far(url)
+    assert Exception.message(error) == "The test has no handler for the host one.example."
     Network.share()
     assert far(url) == {:ok, 200, 1}
   end
