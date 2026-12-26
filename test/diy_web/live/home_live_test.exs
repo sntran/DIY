@@ -1104,7 +1104,7 @@ defmodule DIYWeb.HomeLiveTest do
 
   @tag :capture_log
   test "an answer of the weather that stops its task gives an error", %{conn: conn} do
-    # The days of a month are a text, not a map.
+    # The degree days of the months are a text, not a map.
     Stubs.weather(%{"properties" => %{"parameter" => %{"CDD18_3" => "text"}}})
     view = open(conn, ~p"/", house("04101"))
     assert settle(view) =~ "The weather service did not answer."
