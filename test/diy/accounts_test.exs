@@ -509,12 +509,12 @@ defmodule DIY.AccountsTest do
       user = unconfirmed_user_fixture()
       {:ok, email} = Accounts.deliver_login_instructions(user, &"https://x/#{&1}")
       assert email.subject == "Make your account of Small Steps Home"
-      assert email.from == {"Small Steps Home", "noreply@mkfifo.com"}
+      assert email.from == %{address: "noreply@mkfifo.com", name: "Small Steps Home"}
 
       user = user_fixture()
       {:ok, email} = Accounts.deliver_login_instructions(user, &"https://x/#{&1}")
       assert email.subject == "Sign in to Small Steps Home"
-      assert email.text_body =~ "https://x/"
+      assert email.text =~ "https://x/"
     end
 
     test "the email is in the language of the process" do

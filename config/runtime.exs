@@ -46,14 +46,13 @@ if config_env() == :prod do
   # is not used. Else `.release.json` of beam.com gives DATABASE_PATH.
   config :diy, DIY.Repo, database: System.get_env("DATABASE_PATH", "/tmp/diy.db"), pool_size: 1
 
-  # The emails of the accounts (DIY.Mailer.Cloudflare). In the Worker,
-  # each email goes to the port /env/SENDMAIL (sendmail.js), with the
-  # binding EMAIL of Cloudflare Email Service. It needs no secret.
+  # The emails of the accounts (DIY.Mailer). In the Worker, each email goes
+  # to the port /env/SENDMAIL (sendmail.js), with the binding EMAIL of
+  # Cloudflare Email Service. It needs no secret.
   # SENDMAIL_PORT changes the port, and an empty value turns it off.
   # Without the port, SENDMAIL_URL and SENDMAIL_TOKEN give the REST API of
   # Cloudflare Email Service.
   config :diy, DIY.Mailer,
-    adapter: DIY.Mailer.Cloudflare,
     port: System.get_env("SENDMAIL_PORT", "/env/SENDMAIL"),
     url: System.get_env("SENDMAIL_URL"),
     token: System.get_env("SENDMAIL_TOKEN")

@@ -86,15 +86,9 @@ config :phoenix, :json_library, JSON
 # has 128 MB. The router gives the limit of a request.
 config :web, max_body_size: 8_000_000
 
-# The emails of the accounts (DIY.Mailer). In development, the log shows
-# each email. The adapter of production is in config/runtime.exs. No
-# adapter of the app uses the HTTP client of Swoosh.
-config :diy, DIY.Mailer, adapter: Swoosh.Adapters.Logger, log_full_email: true
-config :swoosh, :api_client, false
-
-# The sender of the emails. Cloudflare Email Service sends only from a
-# domain of the account: mkfifo.com.
-config :diy, :mail_from, {"Small Steps Home", "noreply@mkfifo.com"}
+# The sender of the emails (DIY.Mailer). Cloudflare Email Service sends
+# only from a domain of the account: mkfifo.com.
+config :diy, :mail_from, %{address: "noreply@mkfifo.com", name: "Small Steps Home"}
 
 # The logs of Phoenix and LiveView show no password, no shared house and
 # no token. The parameter `data` of the link of a shared house is the

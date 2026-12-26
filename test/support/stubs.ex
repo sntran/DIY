@@ -4,7 +4,8 @@ defmodule DIY.Stubs do
   POWER gives a real answer for Plano, Texas (2016 to 2025). Power to
   Choose gives a real answer for the ZIP code 75070 (October 2026).
   Open-Meteo gives the sky of a point near Plano (`open_meteo/1`). The
-  cloud of Pecron is a fake with one station (`pecron/0`). Each function
+  cloud of Pecron is a fake with one station (`pecron/0`). Cloudflare
+  Email Service gives each email to the test (`email/0`). Each function
   also takes a status, a body, `:down` (no answer) or a handler.
   """
 
@@ -15,6 +16,7 @@ defmodule DIY.Stubs do
   @market "api.powertochoose.org"
   @sky "api.open-meteo.com"
   @pecron "app.pecron.com"
+  @email "api.cloudflare.com"
 
   @fixtures Path.expand("../fixtures", __DIR__)
 
@@ -141,6 +143,22 @@ defmodule DIY.Stubs do
       end
     end)
   end
+
+  @doc """
+  Cloudflare Email Service sends each email (`DIY.Mailer`): the test gets
+  `{:email, email}`, with the JSON of the email.
+  """
+  def email do
+    test = self()
+
+    email(fn request ->
+      send(test, {:email, await(Request.json(request))})
+      Response.json(%{"success" => true, "result" => %{}})
+    end)
+  end
+
+  @doc "Cloudflare Email Service, with a handler."
+  def email(handler), do: Network.stub(@email, handler)
 
   @doc "The cloud of Pecron, with a handler."
   def pecron(handler), do: Network.stub(@pecron, handler)

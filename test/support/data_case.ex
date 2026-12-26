@@ -1,8 +1,9 @@
 defmodule DIY.DataCase do
   @moduledoc """
   The case of a test that uses the database of the short links
-  (`DIY.Links`) and of the accounts (`DIY.Accounts`). Each test checks out a connection of the sandbox, so its
-  rows go away at its end.
+  (`DIY.Links`) and of the accounts (`DIY.Accounts`). Each test checks out
+  a connection of the sandbox, so its rows go away at its end. The test
+  gets each email of the app (`DIY.Stubs.email/0`).
   """
   use ExUnit.CaseTemplate
 
@@ -16,7 +17,7 @@ defmodule DIY.DataCase do
   setup tags do
     pid = Ecto.Adapters.SQL.Sandbox.start_owner!(DIY.Repo, shared: not tags[:async])
     on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(pid) end)
-    :ok
+    DIY.Stubs.email()
   end
 
   @doc """

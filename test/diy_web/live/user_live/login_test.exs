@@ -2,12 +2,11 @@ defmodule DIYWeb.UserLive.LoginTest do
   use DIYWeb.ConnCase
 
   import Phoenix.LiveViewTest
-  import Swoosh.TestAssertions
   import DIY.AccountsFixtures
 
   alias DIY.Accounts
   alias DIY.Accounts.User
-  alias DIY.Repo
+  alias DIY.{Network, Repo, Stubs}
 
   @moduletag :db
 
@@ -25,11 +24,13 @@ defmodule DIYWeb.UserLive.LoginTest do
   test "an address with an account gets the email to sign in", %{conn: conn} do
     user = user_fixture()
     # The email of the fixture, which made the account.
-    assert_email_sent()
+    assert_received {:email, _email}
     {:ok, view, _html} = live(conn, ~p"/users/log-in")
 
     assert ask(view, user.email) =~ "We sent a link to #{user.email}. Open the link to sign in."
-    assert_email_sent(subject: "Sign in to Small Steps Home", to: [{"", user.email}])
+    address = user.email
+
+    assert_received {:email, %{"subject" => "Sign in to Small Steps Home", "to" => [^address]}}
     assert Repo.get_by!(Accounts.UserToken, user_id: user.id, context: "login")
   end
 
@@ -37,7 +38,7 @@ defmodule DIYWeb.UserLive.LoginTest do
     {:ok, view, _html} = live(conn, ~p"/users/log-in")
 
     assert ask(view, "new@example.com") =~ "We sent a link to new@example.com."
-    assert_email_sent(subject: "Make your account of Small Steps Home")
+    assert_received {:email, %{"subject" => "Make your account of Small Steps Home"}}
     assert %User{confirmed_at: nil} = Accounts.get_user_by_email("new@example.com")
   end
 
@@ -47,24 +48,23 @@ defmodule DIYWeb.UserLive.LoginTest do
     {:ok, view, _html} = live(conn, ~p"/users/log-in")
     ask(view, "new@example.com")
 
-    assert_email_sent(fn email ->
-      assert email.text_body =~ "https://diy.mkfifo.com/users/log-in/"
-    end)
+    assert_received {:email, %{"text" => text}}
+    assert text =~ "https://diy.mkfifo.com/users/log-in/"
   end
 
   test "an address with spaces at its ends gets the same answer as the address", %{conn: conn} do
     user = user_fixture()
-    assert_email_sent()
+    assert_received {:email, _email}
     {:ok, view, _html} = live(conn, ~p"/users/log-in")
 
     assert ask(view, " " <> user.email) =~ "We sent a link to #{user.email}."
-    assert_email_sent(subject: "Sign in to Small Steps Home")
+    assert_received {:email, %{"subject" => "Sign in to Small Steps Home"}}
   end
 
   test "a bad address shows the error, and sends nothing", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/users/log-in")
     assert ask(view, "not an address") =~ "An email address has one @ and no spaces."
-    assert_no_email_sent()
+    refute_received {:email, _email}
     refute Accounts.get_user_by_email("not an address")
   end
 
@@ -75,8 +75,7 @@ defmodule DIYWeb.UserLive.LoginTest do
   end
 
   test "an error of the email service shows a notice", %{conn: conn} do
-    Application.put_env(:diy, DIY.Mailer, adapter: DIY.Mailer.Cloudflare)
-    on_exit(fn -> Application.put_env(:diy, DIY.Mailer, adapter: Swoosh.Adapters.Test) end)
+    Stubs.email(Network.status(503))
     {:ok, view, _html} = live(conn, ~p"/users/log-in")
     assert ask(view, "new@example.com") =~ "The app cannot send the email now."
   end
