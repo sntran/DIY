@@ -4,8 +4,11 @@ import Config
 # database is in the sandbox. A test starts its own sweep.
 config :diy, DIY.Accounts.Sweep, false
 
-# The tests keep the emails in the test process (Swoosh.TestAssertions).
-config :diy, DIY.Mailer, adapter: Swoosh.Adapters.Test
+# The emails go to the REST API of Cloudflare Email Service, and the stub
+# of the tests answers for it (DIY.Stubs.email/0).
+config :diy, DIY.Mailer,
+  url: "https://api.cloudflare.com/client/v4/accounts/test/email/sending/send",
+  token: "test"
 
 # The database of the short links (DIY.Links). Each test that uses it
 # checks out a connection of the sandbox (DIY.DataCase).

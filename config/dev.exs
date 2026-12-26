@@ -45,8 +45,8 @@ config :diy, DIYWeb.Endpoint,
 # configured to run both http and https servers on
 # different ports.
 
-# Enable dev routes for dashboard and mailbox
-config :diy, dev_routes: true
+# The log shows each email, and the app does not send it.
+config :diy, DIY.Mailer, log: true
 
 # Do not include metadata nor timestamps in development logs
 config :logger, :default_formatter, format: "[$level] $message\n"

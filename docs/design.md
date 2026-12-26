@@ -164,8 +164,11 @@ Phoenix 1.8 (`DIY.Accounts`, `DIYWeb.UserAuth`), with these changes:
   the token of a session, goes only over HTTPS (`secure`).
 - **The emails** go through Cloudflare Email Service, as for mkfifo.com:
   the VM writes each email to the port `/env/SENDMAIL`, and
-  `sendmail.js` sends it with the binding `EMAIL` (`DIY.Mailer`,
-  `DIY.Mailer.Cloudflare`). It needs no secret. The sender is
+  `sendmail.js` sends it with the binding `EMAIL` (`DIY.Mailer`). It
+  needs no secret. On a different host, the app sends the email to the
+  REST API of the same service with `fetch` (`SENDMAIL_URL` and
+  `SENDMAIL_TOKEN`). An email is the JSON of that API, so the app needs no
+  library for the emails. The sender is
   `noreply@mkfifo.com`, a domain of the account. The emails are text, in
   the language of the page.
 - **The limits** (`DIY.Accounts.Limit`), in the table `email_counts`,
@@ -221,7 +224,7 @@ saved house with its long link `/s/DATA`: the page of a shared house,
 with **Start from this house**. So the device protocol does not change.
 
 The tests: `test/diy/accounts_test.exs`, `test/diy/accounts/`,
-`test/diy/mailer/`, `test/diy_web/user_auth_test.exs`,
+`test/diy/mailer_test.exs`, `test/diy_web/user_auth_test.exs`,
 `test/diy_web/controllers/user_session_controller_test.exs`,
 `test/diy_web/live/user_live/`, `test/diy_web/live/save_house_test.exs`
 and `test/js/sendmail.test.js`.

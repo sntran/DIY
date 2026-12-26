@@ -6,20 +6,18 @@ defmodule DIY.Accounts.UserNotifier do
   """
   use Gettext, backend: DIY.Gettext
 
-  import Swoosh.Email
-
   alias DIY.Accounts.User
   alias DIY.Mailer
 
   defp deliver(recipient, subject, body) do
-    email =
-      new()
-      |> to(recipient)
-      |> from(Application.fetch_env!(:diy, :mail_from))
-      |> subject(subject)
-      |> text_body(body)
+    email = %{
+      from: Application.fetch_env!(:diy, :mail_from),
+      to: [recipient],
+      subject: subject,
+      text: body
+    }
 
-    with {:ok, _metadata} <- Mailer.deliver(email), do: {:ok, email}
+    with {:ok, _result} <- Mailer.deliver(email), do: {:ok, email}
   end
 
   @doc "The email with the link to change the email address to `user.email`."

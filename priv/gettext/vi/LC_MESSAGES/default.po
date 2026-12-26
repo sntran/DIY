@@ -450,37 +450,37 @@ msgstr "giá do bạn nhập"
 msgid "A different tab changed this build. This page shows that build now."
 msgstr "Một thẻ khác đã thay đổi mô hình này. Trang này hiện đang hiển thị mô hình đó."
 
-#: lib/diy_web/live/home_live.ex:1436
+#: lib/diy_web/live/home_live.ex:1451
 #, elixir-autogen, elixir-format
 msgid "A room or a zone cannot go over a different one."
 msgstr "Một phòng hoặc một khu vực không thể chồng lên phòng khác."
 
-#: lib/diy_web/live/home_live.ex:1434
+#: lib/diy_web/live/home_live.ex:1449
 #, elixir-autogen, elixir-format
 msgid "A wall of a room is from 2 to 200 feet long, and a room stays near the house."
 msgstr "Mỗi bức tường của phòng dài từ 2 đến 200 feet, và phòng phải ở gần ngôi nhà."
 
-#: lib/diy_web/live/home_live.ex:1439
+#: lib/diy_web/live/home_live.ex:1454
 #, elixir-autogen, elixir-format
 msgid "A zone stays in the van."
 msgstr "Khu vực phải ở trong xe van."
 
-#: lib/diy_web/live/home_live.ex:1593
+#: lib/diy_web/live/home_live.ex:1608
 #, elixir-autogen, elixir-format
 msgid "Choose a floor of the house."
 msgstr "Chọn một tầng của ngôi nhà."
 
-#: lib/diy_web/live/home_live.ex:1595
+#: lib/diy_web/live/home_live.ex:1610
 #, elixir-autogen, elixir-format
 msgid "Choose a house first."
 msgstr "Hãy chọn một ngôi nhà trước."
 
-#: lib/diy_web/live/home_live.ex:1594
+#: lib/diy_web/live/home_live.ex:1609
 #, elixir-autogen, elixir-format
 msgid "Choose a place: inside, outside or the roof."
 msgstr "Chọn một vị trí: bên trong, bên ngoài hoặc trên mái."
 
-#: lib/diy_web/live/home_live.ex:1590
+#: lib/diy_web/live/home_live.ex:1605
 #, elixir-autogen, elixir-format
 msgid "Choose how you use the batteries."
 msgstr "Chọn cách bạn dùng pin."
@@ -495,32 +495,32 @@ msgstr "Chọn một mục cho mỗi phần: diện tích, tuổi nhà, số t�
 msgid "Close"
 msgstr "Đóng"
 
-#: lib/diy_web/live/home_live.ex:1589
+#: lib/diy_web/live/home_live.ex:1604
 #, elixir-autogen, elixir-format
 msgid "Give a part from 0 to 100%."
 msgstr "Nhập một phần từ 0 đến 100%."
 
-#: lib/diy_web/live/home_live.ex:1585
+#: lib/diy_web/live/home_live.ex:1600
 #, elixir-autogen, elixir-format
 msgid "Give an hour from 0 to 23."
 msgstr "Nhập một giờ từ 0 đến 23."
 
-#: lib/diy_web/live/home_live.ex:1378
+#: lib/diy_web/live/home_live.ex:1393
 #, elixir-autogen, elixir-format
 msgid "Give each number of the plan in the limits: dollars, cents or kWh."
 msgstr "Nhập mỗi con số của gói điện trong giới hạn: đô la, xu hoặc kWh."
 
-#: lib/diy_web/live/home_live.ex:1032
+#: lib/diy_web/live/home_live.ex:1047
 #, elixir-autogen, elixir-format
 msgid "Give numbers in the limits of each field."
 msgstr "Nhập các con số trong giới hạn của mỗi ô."
 
-#: lib/diy_web/live/home_live.ex:1372
+#: lib/diy_web/live/home_live.ex:1387
 #, elixir-autogen, elixir-format
 msgid "Give the delivery charges of your utility: its EFL gives them."
 msgstr "Nhập phí phân phối của công ty điện: EFL của gói có ghi các phí này."
 
-#: lib/diy_web/live/home_live.ex:1375
+#: lib/diy_web/live/home_live.ex:1390
 #, elixir-autogen, elixir-format
 msgid "Give the kWh of the minimum usage fee: the fee is for a month under that kWh."
 msgstr "Nhập số kWh của phí dùng tối thiểu: phí này áp dụng cho tháng dùng ít hơn số kWh đó."
@@ -530,67 +530,67 @@ msgstr "Nhập số kWh của phí dùng tối thiểu: phí này áp dụng cho
 msgid "Give the lot in square feet, from 100 to 100,000,000, or leave it empty."
 msgstr "Nhập diện tích lô đất theo feet vuông, từ 100 đến 100,000,000, hoặc để trống."
 
-#: lib/diy_web/live/home_live.ex:1369
+#: lib/diy_web/live/home_live.ex:1384
 #, elixir-autogen, elixir-format
 msgid "Give the plan a name."
 msgstr "Đặt tên cho gói điện."
 
-#: lib/diy_web/live/home_live.ex:1582
+#: lib/diy_web/live/home_live.ex:1597
 #, elixir-autogen, elixir-format
 msgid "Give the price at night in cents, from 0 to 200, or leave it empty."
 msgstr "Nhập giá ban đêm theo xu, từ 0 đến 200, hoặc để trống."
 
-#: lib/diy_web/live/home_live.ex:946
+#: lib/diy_web/live/home_live.ex:961
 #, elixir-autogen, elixir-format
 msgid "Give the price in cents for one kWh, for example 14.5."
 msgstr "Nhập giá theo xu cho mỗi kWh, ví dụ 14.5."
 
-#: lib/diy_web/live/home_live.ex:1588
+#: lib/diy_web/live/home_live.ex:1603
 #, elixir-autogen, elixir-format
 msgid "Give the price in cents, from 0 to 200."
 msgstr "Nhập giá theo xu, từ 0 đến 200."
 
-#: lib/diy_web/live/home_live.ex:1592
+#: lib/diy_web/live/home_live.ex:1607
 #, elixir-autogen, elixir-format
 msgid "Give the room a name."
 msgstr "Đặt tên cho phòng."
 
-#: lib/diy_web/live/home_live.ex:1008
+#: lib/diy_web/live/home_live.ex:1023
 #, elixir-autogen, elixir-format
 msgid "Give the total of the bill in dollars and its kWh, for example 150 and 1,100."
 msgstr "Nhập tổng tiền hóa đơn theo đô la và số kWh, ví dụ 150 và 1,100."
 
-#: lib/diy_web/live/home_live.ex:1028
+#: lib/diy_web/live/home_live.ex:1043
 #, elixir-autogen, elixir-format
 msgid "Remove the rooms of the top floor first."
 msgstr "Hãy xóa các phòng ở tầng trên cùng trước."
 
-#: lib/diy_web/live/home_live.ex:1339
+#: lib/diy_web/live/home_live.ex:1354
 #, elixir-autogen, elixir-format
 msgid "The app cannot keep this plan. A number of the plan is not in the range that the app accepts."
 msgstr "Ứng dụng không thể lưu gói điện này. Một con số của gói nằm ngoài khoảng mà ứng dụng chấp nhận."
 
-#: lib/diy_web/live/home_live.ex:1128
+#: lib/diy_web/live/home_live.ex:1143
 #, elixir-autogen, elixir-format
 msgid "The app cannot read the text of this file."
 msgstr "Ứng dụng không đọc được nội dung của tệp này."
 
-#: lib/diy_web/live/home_live.ex:560
+#: lib/diy_web/live/home_live.ex:575
 #, elixir-autogen, elixir-format
 msgid "The app cannot read the usage of this file."
 msgstr "Ứng dụng không đọc được mức tiêu thụ trong tệp này."
 
-#: lib/diy_web/live/home_live.ex:1122
+#: lib/diy_web/live/home_live.ex:1137
 #, elixir-autogen, elixir-format
 msgid "The app cannot read this EFL: it has no average prices."
 msgstr "Ứng dụng không đọc được EFL này: nó không có giá trung bình."
 
-#: lib/diy_web/live/home_live.ex:1137
+#: lib/diy_web/live/home_live.ex:1152
 #, elixir-autogen, elixir-format
 msgid "The app cannot read this file. Open the PDF of an EFL."
 msgstr "Ứng dụng không đọc được tệp này. Hãy mở tệp PDF của một EFL."
 
-#: lib/diy_web/live/home_live.ex:987
+#: lib/diy_web/live/home_live.ex:1002
 #, elixir-autogen, elixir-format
 msgid "The app now uses the price of your bill: %{price} for each kWh."
 msgstr "Ứng dụng hiện dùng giá trong hóa đơn của bạn: %{price} cho mỗi kWh."
@@ -605,12 +605,12 @@ msgstr "Mô hình quá lớn cho thiết bị này. Hãy xóa bớt một số t
 msgid "The build on this device comes from a newer version of the app. Load the page again."
 msgstr "Mô hình trên thiết bị này đến từ phiên bản mới hơn của ứng dụng. Hãy tải lại trang."
 
-#: lib/diy_web/live/home_live.ex:1528
+#: lib/diy_web/live/home_live.ex:1543
 #, elixir-autogen, elixir-format
 msgid "The file is not a build of this app."
 msgstr "Tệp này không phải là mô hình của ứng dụng này."
 
-#: lib/diy_web/live/home_live.ex:1587
+#: lib/diy_web/live/home_live.ex:1602
 #, elixir-autogen, elixir-format
 msgid "The night must start and end at different hours."
 msgstr "Ban đêm phải bắt đầu và kết thúc ở hai giờ khác nhau."
@@ -620,54 +620,54 @@ msgstr "Ban đêm phải bắt đầu và kết thúc ở hai giờ khác nhau."
 msgid "The page cannot read the build on this device. It starts a new build, and keeps a copy of the old one."
 msgstr "Trang không đọc được mô hình trên thiết bị này. Trang bắt đầu một mô hình mới và giữ một bản sao của mô hình cũ."
 
-#: lib/diy_web/live/home_live.ex:583
+#: lib/diy_web/live/home_live.ex:598
 #, elixir-autogen, elixir-format
 msgid "The page has 1 month of your usage from Home Assistant."
 msgid_plural "The page has %{count} months of your usage from Home Assistant."
 msgstr[0] "Trang có %{count} tháng tiêu thụ của bạn từ Home Assistant."
 
-#: lib/diy_web/live/home_live.ex:551
+#: lib/diy_web/live/home_live.ex:566
 #, elixir-autogen, elixir-format
 msgid "The page has 1 month of your usage. The file stayed on this device."
 msgid_plural "The page has %{count} months of your usage. The file stayed on this device."
 msgstr[0] "Trang có %{count} tháng tiêu thụ của bạn. Tệp vẫn chỉ ở trên thiết bị này."
 
-#: lib/diy_web/live/home_live.ex:2059
+#: lib/diy_web/live/home_live.ex:2074
 #, elixir-autogen, elixir-format
 msgid "The page reads your build from this device."
 msgstr "Trang đang đọc mô hình của bạn từ thiết bị này."
 
-#: lib/diy_web/live/home_live.ex:1525
+#: lib/diy_web/live/home_live.ex:1540
 #, elixir-autogen, elixir-format
 msgid "The page shows the build of the file now."
 msgstr "Trang hiện đang hiển thị mô hình từ tệp."
 
-#: lib/diy_web/live/home_live.ex:1057
+#: lib/diy_web/live/home_live.ex:1072
 #, elixir-autogen, elixir-format
 msgid "The planned items are part of your house now."
 msgstr "Các thiết bị dự kiến giờ là một phần của ngôi nhà."
 
-#: lib/diy_web/live/home_live.ex:683
+#: lib/diy_web/live/home_live.ex:698
 #, elixir-autogen, elixir-format
 msgid "The power station is at home now."
 msgstr "Trạm sạc dự phòng giờ đã ở nhà."
 
-#: lib/diy_web/live/home_live.ex:1328
+#: lib/diy_web/live/home_live.ex:1343
 #, elixir-autogen, elixir-format
 msgid "The worksheet has %{plan} now."
 msgstr "Bảng tính giờ đã có %{plan}."
 
-#: lib/diy_web/live/home_live.ex:1332
+#: lib/diy_web/live/home_live.ex:1347
 #, elixir-autogen, elixir-format
 msgid "The worksheet has 10 plans. Remove a plan first."
 msgstr "Bảng tính có 10 gói điện. Hãy xóa một gói trước."
 
-#: lib/diy_web/live/home_live.ex:996
+#: lib/diy_web/live/home_live.ex:1011
 #, elixir-autogen, elixir-format
 msgid "These numbers give %{price} for each kWh. Check the total and the kWh of the bill."
 msgstr "Các con số này cho ra %{price} mỗi kWh. Hãy kiểm tra tổng tiền và số kWh của hóa đơn."
 
-#: lib/diy_web/live/home_live.ex:2044
+#: lib/diy_web/live/home_live.ex:2059
 #, elixir-autogen, elixir-format
 msgid "This app needs JavaScript. Turn on JavaScript in the browser."
 msgstr "Ứng dụng này cần JavaScript. Hãy bật JavaScript trong trình duyệt."
@@ -677,12 +677,12 @@ msgstr "Ứng dụng này cần JavaScript. Hãy bật JavaScript trong trình d
 msgid "This device did not save the build: %{error}"
 msgstr "Thiết bị này chưa lưu được mô hình: %{error}"
 
-#: lib/diy_web/live/home_live.ex:1437
+#: lib/diy_web/live/home_live.ex:1452
 #, elixir-autogen, elixir-format
 msgid "This item cannot go in that room."
 msgstr "Thiết bị này không thể đặt trong phòng đó."
 
-#: lib/diy_web/live/home_live.ex:1446
+#: lib/diy_web/live/home_live.ex:1461
 #, elixir-autogen, elixir-format
 msgid "This item or this room is not on the plan now."
 msgstr "Thiết bị hoặc phòng này hiện không còn trên mặt bằng."
@@ -927,7 +927,7 @@ msgstr "Liên kết không đầy đủ, hoặc thuộc một phiên bản khác
 msgid "The link shows your house and its numbers to a different person. The link carries the house: the app keeps no copy of it."
 msgstr "Liên kết cho người khác thấy nhà của bạn và các con số của nó. Liên kết mang theo ngôi nhà: ứng dụng không giữ bản sao nào."
 
-#: lib/diy_web/live/home_live.ex:1274
+#: lib/diy_web/live/home_live.ex:1289
 #, elixir-autogen, elixir-format
 msgid "This house is your house now. Change it to your own house."
 msgstr "Ngôi nhà này giờ là nhà của bạn. Hãy sửa nó cho giống nhà của bạn."
@@ -1098,32 +1098,32 @@ msgstr "Liên kết cho người khác thấy nhà của bạn và các con số
 msgid "The app cannot open short links now. Try again later."
 msgstr "Ứng dụng không thể mở liên kết ngắn lúc này. Hãy thử lại sau."
 
-#: lib/diy_web/live/home_live.ex:1358
+#: lib/diy_web/live/home_live.ex:1373
 #, elixir-autogen, elixir-format
 msgid "The worksheet has 10 plans. Some plans of the link are not in it. Remove a plan first."
 msgstr "Bảng tính có 10 gói điện. Một số gói điện trong liên kết chưa có trong bảng. Hãy xóa một gói trước."
 
-#: lib/diy_web/live/home_live.ex:1354
+#: lib/diy_web/live/home_live.ex:1369
 #, elixir-autogen, elixir-format
 msgid "The worksheet has the plans of the link now."
 msgstr "Bảng tính giờ đã có các gói điện trong liên kết."
 
-#: lib/diy_web/live/home_live.ex:1353
+#: lib/diy_web/live/home_live.ex:1368
 #, elixir-autogen, elixir-format
 msgid "The worksheet has these plans already."
 msgstr "Bảng tính đã có các gói điện này."
 
-#: lib/diy_web/live/home_live.ex:1295
+#: lib/diy_web/live/home_live.ex:1310
 #, elixir-autogen, elixir-format
 msgid "These plans are for Texas, in an area with retail choice. The house on this device is not in such an area."
 msgstr "Các gói điện này dành cho Texas, ở khu vực được chọn nhà cung cấp điện. Ngôi nhà trên thiết bị này không ở khu vực như vậy."
 
-#: lib/diy_web/live/home_live.ex:1442
+#: lib/diy_web/live/home_live.ex:1457
 #, elixir-autogen, elixir-format
 msgid "The cab, the engine bay and the roof of the van stay where they are."
 msgstr "Cabin, khoang động cơ và mái của xe van giữ nguyên vị trí."
 
-#: lib/diy_web/live/home_live.ex:1438
+#: lib/diy_web/live/home_live.ex:1453
 #, elixir-autogen, elixir-format
 msgid "An item cannot stand in front of a door."
 msgstr "Một món đồ không thể đặt chắn trước cửa."
@@ -1269,37 +1269,37 @@ msgstr "Khi bạn chia sẻ một ngôi nhà, liên kết chứa ngôi nhà và 
 msgid "An account keeps your saved houses. Then you can open them on each device, with no long link."
 msgstr "Tài khoản lưu các ngôi nhà của bạn. Bạn có thể mở chúng trên mọi thiết bị, không cần liên kết dài."
 
-#: lib/diy_web/live/user_live/settings.ex:84
+#: lib/diy_web/live/user_live/settings.ex:85
 #, elixir-autogen, elixir-format
 msgid "Change the email address"
 msgstr "Đổi địa chỉ email"
 
-#: lib/diy/accounts/user_notifier.ex:27
+#: lib/diy/accounts/user_notifier.ex:25
 #, elixir-autogen, elixir-format
 msgid "Change the email address of your account"
 msgstr "Đổi địa chỉ email của tài khoản"
 
-#: lib/diy_web/live/user_live/settings.ex:53
+#: lib/diy_web/live/user_live/settings.ex:54
 #, elixir-autogen, elixir-format
 msgid "Delete"
 msgstr "Xóa"
 
-#: lib/diy_web/live/user_live/settings.ex:99
+#: lib/diy_web/live/user_live/settings.ex:100
 #, elixir-autogen, elixir-format
 msgid "Delete my account"
 msgstr "Xóa tài khoản của tôi"
 
-#: lib/diy_web/live/user_live/settings.ex:50
+#: lib/diy_web/live/user_live/settings.ex:51
 #, elixir-autogen, elixir-format
 msgid "Delete this saved house?"
 msgstr "Xóa ngôi nhà đã lưu này?"
 
-#: lib/diy_web/live/user_live/settings.ex:88
+#: lib/diy_web/live/user_live/settings.ex:89
 #, elixir-autogen, elixir-format
 msgid "Delete your account"
 msgstr "Xóa tài khoản"
 
-#: lib/diy_web/live/user_live/settings.ex:96
+#: lib/diy_web/live/user_live/settings.ex:97
 #, elixir-autogen, elixir-format
 msgid "Delete your account and its saved houses?"
 msgstr "Xóa tài khoản và các ngôi nhà đã lưu?"
@@ -1324,32 +1324,32 @@ msgstr "Tạo tài khoản và đăng nhập"
 msgid "Make your account"
 msgstr "Tạo tài khoản"
 
-#: lib/diy/accounts/user_notifier.ex:41
+#: lib/diy/accounts/user_notifier.ex:39
 #, elixir-autogen, elixir-format
 msgid "Make your account of Small Steps Home"
 msgstr "Tạo tài khoản Small Steps Home"
 
-#: lib/diy_web/live/user_live/settings.ex:80
+#: lib/diy_web/live/user_live/settings.ex:81
 #, elixir-autogen, elixir-format
 msgid "New email address"
 msgstr "Địa chỉ email mới"
 
-#: lib/diy_web/live/user_live/settings.ex:45
+#: lib/diy_web/live/user_live/settings.ex:46
 #, elixir-autogen, elixir-format
 msgid "Open"
 msgstr "Mở"
 
-#: lib/diy/accounts/user_notifier.ex:42
+#: lib/diy/accounts/user_notifier.ex:40
 #, elixir-autogen, elixir-format
 msgid "Open this link to make your account of Small Steps Home and sign in:"
 msgstr "Mở liên kết này để tạo tài khoản Small Steps Home và đăng nhập:"
 
-#: lib/diy/accounts/user_notifier.ex:52
+#: lib/diy/accounts/user_notifier.ex:50
 #, elixir-autogen, elixir-format
 msgid "Open this link to sign in to your account of Small Steps Home:"
 msgstr "Mở liên kết này để đăng nhập vào tài khoản Small Steps Home:"
 
-#: lib/diy/accounts/user_notifier.ex:28
+#: lib/diy/accounts/user_notifier.ex:26
 #, elixir-autogen, elixir-format
 msgid "Open this link to use this email address for your account of Small Steps Home:"
 msgstr "Mở liên kết này để dùng địa chỉ email này cho tài khoản Small Steps Home:"
@@ -1359,7 +1359,7 @@ msgstr "Mở liên kết này để dùng địa chỉ email này cho tài kho�
 msgid "Save to my account"
 msgstr "Lưu vào tài khoản"
 
-#: lib/diy_web/live/user_live/settings.ex:40
+#: lib/diy_web/live/user_live/settings.ex:41
 #, elixir-autogen, elixir-format
 msgid "Saved on %{date}"
 msgstr "Đã lưu ngày %{date}"
@@ -1378,7 +1378,7 @@ msgid "Sign in"
 msgstr "Đăng nhập"
 
 #: lib/diy_web/live/user_live/login.ex:24
-#: lib/diy_web/live/user_live/settings.ex:65
+#: lib/diy_web/live/user_live/settings.ex:66
 #, elixir-autogen, elixir-format
 msgid "Sign in again"
 msgstr "Đăng nhập lại"
@@ -1388,7 +1388,7 @@ msgstr "Đăng nhập lại"
 msgid "Sign in again to delete your account."
 msgstr "Hãy đăng nhập lại để xóa tài khoản."
 
-#: lib/diy/accounts/user_notifier.ex:51
+#: lib/diy/accounts/user_notifier.ex:49
 #, elixir-autogen, elixir-format
 msgid "Sign in to Small Steps Home"
 msgstr "Đăng nhập vào Small Steps Home"
@@ -1399,7 +1399,7 @@ msgstr "Đăng nhập vào Small Steps Home"
 msgid "Sign in to see this page."
 msgstr "Hãy đăng nhập để xem trang này."
 
-#: lib/diy_web/live/user_live/settings.ex:60
+#: lib/diy_web/live/user_live/settings.ex:61
 #, elixir-autogen, elixir-format
 msgid "Sign out"
 msgstr "Đăng xuất"
@@ -1420,7 +1420,7 @@ msgid "The app cannot send the email now. Try again later."
 msgstr "Ứng dụng chưa thể gửi email lúc này. Hãy thử lại sau."
 
 #: lib/diy_web/live/user_live/login.ex:93
-#: lib/diy_web/live/user_live/settings.ex:208
+#: lib/diy_web/live/user_live/settings.ex:209
 #, elixir-autogen, elixir-format
 msgid "The app sent too many emails today. Try again tomorrow."
 msgstr "Hôm nay ứng dụng đã gửi quá nhiều email. Hãy thử lại vào ngày mai."
@@ -1430,7 +1430,7 @@ msgstr "Hôm nay ứng dụng đã gửi quá nhiều email. Hãy thử lại v�
 msgid "The house is in your account."
 msgstr "Ngôi nhà đã ở trong tài khoản của bạn."
 
-#: lib/diy/accounts/user_notifier.ex:56
+#: lib/diy/accounts/user_notifier.ex:54
 #, elixir-autogen, elixir-format
 msgid "The link ends in 15 minutes. If you did not ask to sign in, do not open the link."
 msgstr "Liên kết hết hạn sau 15 phút. Nếu bạn không yêu cầu đăng nhập, đừng mở liên kết."
@@ -1438,7 +1438,7 @@ msgstr "Liên kết hết hạn sau 15 phút. Nếu bạn không yêu cầu đă
 #: lib/diy_web/controllers/user_session_controller.ex:27
 #: lib/diy_web/controllers/user_session_controller.ex:36
 #: lib/diy_web/live/user_live/confirmation.ex:63
-#: lib/diy_web/live/user_live/settings.ex:119
+#: lib/diy_web/live/user_live/settings.ex:120
 #, elixir-autogen, elixir-format
 msgid "This link ended, or it is not correct. Ask for a new link."
 msgstr "Liên kết này đã hết hạn hoặc không đúng. Hãy yêu cầu liên kết mới."
@@ -1448,12 +1448,12 @@ msgstr "Liên kết này đã hết hạn hoặc không đúng. Hãy yêu cầu 
 msgid "We sent a link to %{email}. Open the link to sign in."
 msgstr "Chúng tôi đã gửi một liên kết đến %{email}. Hãy mở liên kết để đăng nhập."
 
-#: lib/diy_web/live/user_live/settings.ex:191
+#: lib/diy_web/live/user_live/settings.ex:192
 #, elixir-autogen, elixir-format
 msgid "We sent a link to the new address. Open it to change the address."
 msgstr "Chúng tôi đã gửi một liên kết đến địa chỉ mới. Hãy mở nó để đổi địa chỉ."
 
-#: lib/diy_web/live/user_live/settings.ex:25
+#: lib/diy_web/live/user_live/settings.ex:26
 #, elixir-autogen, elixir-format
 msgid "You are signed in as %{email}."
 msgstr "Bạn đang đăng nhập với %{email}."
@@ -1468,14 +1468,14 @@ msgstr "Bạn đã đăng nhập."
 msgid "You are signed out."
 msgstr "Bạn đã đăng xuất."
 
-#: lib/diy_web/live/user_live/settings.ex:31
+#: lib/diy_web/live/user_live/settings.ex:32
 #, elixir-autogen, elixir-format
 msgid "You have no saved houses. To save a house, open the page House, click Share this house, and then click Save to my account."
 msgstr "Bạn chưa lưu ngôi nhà nào. Để lưu một ngôi nhà, hãy mở trang Nhà, bấm Chia sẻ ngôi nhà này, rồi bấm Lưu vào tài khoản."
 
 #: lib/diy_web/components/layouts.ex:49
 #: lib/diy_web/components/share.ex:169
-#: lib/diy_web/live/user_live/settings.ex:23
+#: lib/diy_web/live/user_live/settings.ex:24
 #, elixir-autogen, elixir-format
 msgid "Your account"
 msgstr "Tài khoản của bạn"
@@ -1490,17 +1490,17 @@ msgstr "Tài khoản và các ngôi nhà đã lưu đã bị xóa."
 msgid "Your account has 20 saved houses. Delete one, then try again."
 msgstr "Tài khoản của bạn đã có 20 ngôi nhà. Hãy xóa một ngôi nhà rồi thử lại."
 
-#: lib/diy_web/live/user_live/settings.ex:76
+#: lib/diy_web/live/user_live/settings.ex:77
 #, elixir-autogen, elixir-format
 msgid "Your email address"
 msgstr "Địa chỉ email của bạn"
 
-#: lib/diy_web/live/user_live/settings.ex:113
+#: lib/diy_web/live/user_live/settings.ex:114
 #, elixir-autogen, elixir-format
 msgid "Your email address is changed."
 msgstr "Địa chỉ email của bạn đã được đổi."
 
-#: lib/diy_web/live/user_live/settings.ex:29
+#: lib/diy_web/live/user_live/settings.ex:30
 #, elixir-autogen, elixir-format
 msgid "Your saved houses"
 msgstr "Các ngôi nhà đã lưu"
@@ -1525,7 +1525,7 @@ msgstr "Đăng nhập để lưu ngôi nhà này."
 msgid "Then you need no link to open it again."
 msgstr "Khi đó bạn không cần liên kết để mở lại."
 
-#: lib/diy_web/live/user_live/settings.ex:200
+#: lib/diy_web/live/user_live/settings.ex:201
 #, elixir-autogen, elixir-format
 msgid "Sign in again to change your email address."
 msgstr "Hãy đăng nhập lại để đổi địa chỉ email."
@@ -1535,13 +1535,13 @@ msgstr "Hãy đăng nhập lại để đổi địa chỉ email."
 msgid "An account is your choice. It keeps your email address, and it has no password."
 msgstr "Tài khoản là tùy chọn. Nó lưu địa chỉ email của bạn và không có mật khẩu."
 
-#: lib/diy_web/live/user_live/settings.ex:90
+#: lib/diy_web/live/user_live/settings.ex:91
 #, elixir-autogen, elixir-format
 msgid "The app deletes your email address and your saved houses."
 msgstr "Ứng dụng sẽ xóa địa chỉ email và các ngôi nhà đã lưu của bạn."
 
 #: lib/diy_web/live/user_live/login.ex:27
-#: lib/diy_web/live/user_live/settings.ex:64
+#: lib/diy_web/live/user_live/settings.ex:65
 #, elixir-autogen, elixir-format
 msgid "To change your email address, or to delete your account, sign in again."
 msgstr "Để đổi địa chỉ email hoặc để xóa tài khoản, hãy đăng nhập lại."
@@ -1556,7 +1556,7 @@ msgstr "Khi bạn giữ đăng nhập, ứng dụng đặt một cookie hết h�
 msgid "The app runs on Cloudflare. It sets a cookie for the safety of its forms and for your sign-in, and a cookie for the language that you choose."
 msgstr "Ứng dụng chạy trên Cloudflare. Nó đặt một cookie cho sự an toàn của các biểu mẫu và cho việc đăng nhập của bạn, và một cookie cho ngôn ngữ bạn chọn."
 
-#: lib/diy/accounts/user_notifier.ex:46
+#: lib/diy/accounts/user_notifier.ex:44
 #, elixir-autogen, elixir-format
 msgid "The link ends in 15 minutes. If you did not ask for an account, do not open the link. Then the app deletes this email address after the link ends."
 msgstr "Liên kết hết hạn sau 15 phút. Nếu bạn không yêu cầu tài khoản, đừng mở liên kết. Khi đó ứng dụng sẽ xóa địa chỉ email này sau khi liên kết hết hạn."
@@ -1586,7 +1586,7 @@ msgstr "Nó lưu các ngôi nhà bạn lưu, với cùng dữ liệu như liên 
 msgid "Without an account, your house is saved only in the browser of this device. The server uses it while the page is open, but it does not save it."
 msgstr "Khi không có tài khoản, ngôi nhà của bạn chỉ được lưu trong trình duyệt của thiết bị này. Máy chủ dùng nó khi trang đang mở, nhưng không lưu nó."
 
-#: lib/diy/accounts/user_notifier.ex:32
+#: lib/diy/accounts/user_notifier.ex:30
 #, elixir-autogen, elixir-format
 msgid "The link ends in 1 day. If you did not ask for this change, do not open the link."
 msgstr "Liên kết hết hạn sau 1 ngày. Nếu bạn không yêu cầu thay đổi này, đừng mở liên kết."

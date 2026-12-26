@@ -32,7 +32,8 @@ defmodule DIYWeb.ConnCase do
   end
 
   # The sky of the house is a clear day at noon (DIY.Stubs.sky/1). A test
-  # can stub a different sky.
+  # can stub a different sky. The test gets each email of the app
+  # (DIY.Stubs.email/0).
   #
   # A test with the tag `:db` uses the database of the short links
   # (DIY.Links). It shares one connection of the sandbox with the
@@ -40,6 +41,7 @@ defmodule DIYWeb.ConnCase do
   # counts of the links of today (DIY.Links.Guard).
   setup tags do
     DIY.Stubs.sky()
+    DIY.Stubs.email()
 
     if tags[:db] do
       pid = Ecto.Adapters.SQL.Sandbox.start_owner!(DIY.Repo, shared: true)

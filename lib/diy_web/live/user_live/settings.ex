@@ -13,6 +13,7 @@ defmodule DIYWeb.UserLive.Settings do
 
   alias DIY.Accounts
   alias DIY.Accounts.Limit
+  alias DIY.Mailer
   alias DIYWeb.{AccountComponents, UserAuth}
 
   @impl true
@@ -212,16 +213,18 @@ defmodule DIYWeb.UserLive.Settings do
 
   # Only a confirmed account keeps its address from a change: an account
   # that nobody confirmed goes soon, and the link checks the address again.
-  # An error of the email goes to the log, with only its kind.
-  #
-  # An error or an exit (for example of the storage) goes to the log with
-  # only its kind: never the address.
+  # An error of the email, or an error or an exit (for example of the
+  # storage), goes to the log with only its kind: never the address.
   defp change_email(user, new) do
     with {:error, reason} <- send_change(user, new),
-         do: Logger.warning("The email of a change of address did not go (#{kind(reason)})")
+         do: log_error(reason)
   catch
-    kind, reason ->
-      Logger.warning("The email of a change of address did not go (#{kind(kind, reason)})")
+    kind, reason -> kind |> Exception.normalize(reason) |> log_error()
+  end
+
+  defp log_error(error) do
+    kind = Mailer.error_kind(error)
+    Logger.warning("The email of a change of address did not go (#{kind})")
   end
 
   defp send_change(user, new) do
@@ -237,12 +240,4 @@ defmodule DIYWeb.UserLive.Settings do
         )
     end
   end
-
-  defp kind(reason) when is_tuple(reason), do: inspect(elem(reason, 0))
-  defp kind(%{__struct__: struct}), do: inspect(struct)
-  defp kind(reason) when is_atom(reason), do: inspect(reason)
-  defp kind(_reason), do: "other"
-
-  defp kind(:error, reason) when is_exception(reason), do: inspect(reason.__struct__)
-  defp kind(kind, _reason), do: inspect(kind)
 end
