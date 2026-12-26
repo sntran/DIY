@@ -123,12 +123,14 @@ defmodule DIYWeb.SkyLiveTest do
   end
 
   test "the page asks again at the next change of the time of day", %{conn: conn} do
-    # The sunset is in 35 minutes: the time of day changes in 5 minutes.
+    # The sunset is in 35 minutes: the time of day changes in 5 minutes. The
+    # answer has no seconds, so the time can be 1 minute less. The page also
+    # takes some time to open.
     at = DateTime.add(DateTime.utc_now(), 25, :minute)
     Stubs.sky(Stubs.open_meteo(time: "sunset", at: at))
     view = open(conn, ~p"/", house())
     assert scene(view) == {"day", "sun"}
-    assert Process.read_timer(sky(view).timer) in (4 * 60_000)..(5 * 60_000 + 2_000)
+    assert Process.read_timer(sky(view).timer) in (3 * 60_000)..(5 * 60_000 + 2_000)
   end
 
   test "the link of a share carries the sky of the picture", %{conn: conn} do
