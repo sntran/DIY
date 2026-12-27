@@ -57,11 +57,29 @@ defmodule DIY.MailerTest do
     assert {:error, %TypeError{}} = Mailer.deliver(@email, @config)
   end
 
-  test "sends nothing with no URL or no token" do
-    assert Mailer.deliver(@email, []) == {:error, :not_configured}
+  test "sends the email with no token to a URL that needs none" do
+    test = self()
 
-    assert Mailer.deliver(@email, url: "https://api.cloudflare.com/x", token: "") ==
-             {:error, :not_configured}
+    Network.stub("mail.internal", fn request ->
+      send(test, {:request, request})
+      Response.json(%{"success" => true, "result" => %{"messageId" => "<1@mkfifo.com>"}})
+    end)
+
+    for token <- [nil, ""] do
+      assert Mailer.deliver(@email, url: "http://mail.internal/send", token: token) ==
+               {:ok, %{"messageId" => "<1@mkfifo.com>"}}
+
+      assert_received {:request, request}
+      assert Request.url(request) == "http://mail.internal/send"
+      assert Network.header(request, "authorization") == nil
+      assert Network.header(request, "content-type") == "application/json"
+    end
+  end
+
+  test "sends nothing with no URL" do
+    for config <- [[], [url: nil, token: "tok"], [url: "", token: "tok"]] do
+      assert Mailer.deliver(@email, config) == {:error, :not_configured}
+    end
   end
 
   test "the log shows the email in development, and the app sends nothing" do
@@ -79,7 +97,7 @@ defmodule DIY.MailerTest do
     test "gives the kind of each error" do
       for {error, kind} <- [
             {{502, "body"}, "502"},
-            {{:port, {:error, :bad}}, ":port"},
+            {{:down, {:error, :bad}}, ":down"},
             {:not_configured, ":not_configured"},
             {%TypeError{message: "me@example.com"}, "Web.TypeError"},
             {{{%RuntimeError{message: "me@example.com"}, []}, {GenServer, :call, []}},
@@ -107,85 +125,6 @@ defmodule DIY.MailerTest do
       check all(error <- error) do
         refute Mailer.error_kind(error) =~ "me@example.com"
       end
-    end
-  end
-
-  describe "the port" do
-    @describetag :tmp_dir
-
-    # A port program: it reads the JSON of the email (its length is the
-    # argument), and then runs BODY.
-    defp port(dir, body) do
-      path = Path.join(dir, "sendmail")
-
-      File.write!(
-        path,
-        "#!/bin/sh\nhead -c \"$1\" > #{dir}/input\necho \"$#\" > #{dir}/argc\n" <> body
-      )
-
-      File.chmod!(path, 0o755)
-      path
-    end
-
-    test "sends the email to the port, with no URL and no token", %{tmp_dir: dir} do
-      path =
-        port(dir, """
-        printf '{"success":true,"errors":[],"messages":[],"result":{"delivered":["me@example.com"]},"status":200}'
-        """)
-
-      assert Mailer.deliver(@email, port: path) ==
-               {:ok, %{"delivered" => ["me@example.com"]}}
-
-      assert File.read!(Path.join(dir, "argc")) == "1\n"
-
-      assert JSON.decode!(File.read!(Path.join(dir, "input"))) == %{
-               "from" => %{"address" => "noreply@mkfifo.com", "name" => "mkfifo.com"},
-               "to" => ["me@example.com"],
-               "subject" => "Hello",
-               "text" => "Text"
-             }
-    end
-
-    test "gives the errors of the port, with the status of the API", %{tmp_dir: dir} do
-      path =
-        port(dir, """
-        printf '{"success":false,"errors":[{"code":"E_RATE_LIMIT_EXCEEDED","message":"Too many."}],"messages":[],"result":null,"status":429}'
-        """)
-
-      assert {:error, {429, %{"errors" => [%{"message" => "Too many."}]}}} =
-               Mailer.deliver(@email, port: path)
-    end
-
-    test "gives an error for an exit status, a bad result, and a port that does not end",
-         %{tmp_dir: dir} do
-      assert Mailer.deliver(@email, port: port(dir, "exit 3\n")) == {:error, {:port, 3}}
-
-      assert {:error, {:port, {:error, _reason}}} =
-               Mailer.deliver(@email, port: port(dir, "printf 'not JSON'\n"))
-
-      assert Mailer.deliver(@email, port: port(dir, "printf '{\"success\":false}'\n")) ==
-               {:error, {:port, {:ok, %{"success" => false}}}}
-
-      assert Mailer.deliver(@email,
-               port: port(dir, "exec cat > /dev/null\n"),
-               port_timeout: 50
-             ) ==
-               {:error, {:port, :timeout}}
-    end
-
-    test "uses the URL where the port does not exist", %{tmp_dir: dir} do
-      Network.stub(
-        @host,
-        Network.json(%{"success" => true, "result" => %{"delivered" => ["me@example.com"]}})
-      )
-
-      for path <- [Path.join(dir, "none"), ""] do
-        assert Mailer.deliver(@email, [port: path] ++ @config) ==
-                 {:ok, %{"delivered" => ["me@example.com"]}}
-      end
-
-      assert Mailer.deliver(@email, port: Path.join(dir, "none")) ==
-               {:error, :not_configured}
     end
   end
 end

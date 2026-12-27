@@ -30,10 +30,13 @@
   "version_metadata": { "binding": "BEAM_VERSION" },
   "vars": {
     // No allocators of ERTS: a smaller VM (the 128 MB of an isolate).
-    "BEAM_ERL_FLAGS": "-Mea min"
+    "BEAM_ERL_FLAGS": "-Mea min",
+    // The URL that DIY.Mailer sends the emails to. worker.js gives its
+    // requests to the binding EMAIL, so they do not go to the network.
+    "SENDMAIL_URL": "http://mail.internal/send"
   },
-  // Cloudflare Email Service, for the port /env/SENDMAIL of the VM
-  // (sendmail.js): the emails of the accounts. It needs no secret.
+  // Cloudflare Email Service (sendmail.js): the emails of the accounts. It
+  // needs no secret.
   "send_email": [{ "name": "EMAIL" }],
   // The logs of the Worker and of the VM stay on. The invocation logs of
   // Cloudflare are off: they can keep the URL and the header fields of a
@@ -57,7 +60,11 @@
     "version_metadata": { "binding": "BEAM_VERSION" },
     // The links of the emails of a Preview go to the Preview, not to
     // https://diy.mkfifo.com (config/runtime.exs).
-    "vars": { "BEAM_ERL_FLAGS": "-Mea min", "MAIL_URL": "" },
+    "vars": {
+      "BEAM_ERL_FLAGS": "-Mea min",
+      "MAIL_URL": "",
+      "SENDMAIL_URL": "http://mail.internal/send"
+    },
     "send_email": [{ "name": "EMAIL" }],
     "observability": { "enabled": true, "logs": { "invocation_logs": false } }
   }
