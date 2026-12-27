@@ -162,13 +162,16 @@ Phoenix 1.8 (`DIY.Accounts`, `DIYWeb.UserAuth`), with these changes:
   The log of the requests does not have these paths, and the log of the
   parameters hides `token`. In production, the session cookie, which has
   the token of a session, goes only over HTTPS (`secure`).
-- **The emails** go through Cloudflare Email Service, as for mkfifo.com:
-  the VM writes each email to the port `/env/SENDMAIL`, and
-  `sendmail.js` sends it with the binding `EMAIL` (`DIY.Mailer`). It
-  needs no secret. On a different host, the app sends the email to the
-  REST API of the same service with `fetch` (`SENDMAIL_URL` and
-  `SENDMAIL_TOKEN`). An email is the JSON of that API, so the app needs no
-  library for the emails. The sender is
+- **The emails** go through Cloudflare Email Service. `DIY.Mailer` sends
+  each email with `fetch` to one URL, `SENDMAIL_URL`. On Cloudflare,
+  `worker.js` maps this URL to the binding `EMAIL` (`sendmail.js`). So the
+  email does not go to the network, and it needs no secret. The map is in
+  the global `fetch` of the Worker, because the VM sends its HTTP with it.
+  CI signs a person in on the Worker with the link of an email
+  (`test/browser/signin.mjs`). So a new beam.com that breaks the map makes
+  CI fail. On a different host, the URL is the REST API of the same
+  service, with `SENDMAIL_TOKEN`. An email is the JSON of that API,
+  so the app needs no library for the emails. The sender is
   `noreply@mkfifo.com`, a domain of the account. The emails are text, in
   the language of the page.
 - **The limits** (`DIY.Accounts.Limit`), in the table `email_counts`,

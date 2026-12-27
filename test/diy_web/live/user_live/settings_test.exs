@@ -195,15 +195,15 @@ defmodule DIYWeb.UserLive.SettingsTest do
       Stubs.email(Network.down())
       assert send_change(view, "c@example.com") =~ "did not go (Web.TypeError)"
 
-      # No address and no token of the API.
-      put_env(Mailer, [])
-      assert send_change(view, "d@example.com") =~ "did not go (:not_configured)"
-
       # An exception tells its module, and never the address.
       put_env(:mail_from, {"the address e@example.com"})
       log = send_change(view, "e@example.com")
       assert log =~ "did not go (Protocol.UndefinedError)"
       refute log =~ "e@example.com"
+
+      # No URL for the emails.
+      put_env(Mailer, [])
+      assert send_change(view, "d@example.com") =~ "did not go (:not_configured)"
 
       # An exit tells its reason.
       put_env(Mailer, %__MODULE__.Exit{})

@@ -174,6 +174,12 @@ jobs:
           cat "$RUNNER_TEMP/wrangler.log"
           grep -q "Small Steps Home" "$RUNNER_TEMP/page.html"
 
+      # The email of a sign-in on the Worker: DIY.Mailer sends it with fetch,
+      # and worker.js gives it to the binding EMAIL. Wrangler writes the
+      # email to a file, and the log has its path.
+      - name: The sign-in with an email on the Worker
+        run: CHROMIUM=$(command -v google-chrome) node test/browser/signin.mjs http://127.0.0.1:8787 "$RUNNER_TEMP/wrangler.log"
+
       # The browser test on the Worker: the VM gets the real answers of
       # NASA POWER and Power to Choose through fetch() of the Worker.
       - name: The browser test on the Worker
