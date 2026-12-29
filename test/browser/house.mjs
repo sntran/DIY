@@ -393,6 +393,7 @@ async function lesson(page, name) {
   await linked.click("#plan-link-add:not([disabled])")
   await linked.waitForSelector("#flash-info:has-text('The worksheet has these plans already.')")
   await linked.waitForSelector("#worksheet-table")
+  await saved(linked)
   await linked.close()
 }
 
@@ -555,8 +556,9 @@ async function connected(page) {
 }
 
 // Waits until the last change is on the device. The walk does this before
-// each page load: a page load stops a write to IndexedDB that is not at its
-// end, and then the change is lost.
+// each page load, and before it closes a tab with a change. Each of the two
+// stops a write to IndexedDB that is not at its end, and then the change is
+// lost.
 async function saved(page) {
   await page.waitForSelector("#device-status:has-text('Saved on this device')")
 }
@@ -1360,6 +1362,8 @@ for (const colorScheme of ["light", "dark"]) {
     await follow(page, 'a[id^="add-"][aria-label="Add an item to Backyard"]')
     await page.click("#add-pool_pump")
     await other.waitForFunction((n) => document.querySelectorAll('a[id^="item-"]').length > n, before)
+    // The device has the change: the second tab tells it too.
+    await saved(other)
     await page.waitForSelector("#item-stage:has-text('Pool pump')")
 
     // A reconnect after the network goes down: the page restores the build.

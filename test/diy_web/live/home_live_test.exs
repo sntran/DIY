@@ -1331,6 +1331,8 @@ defmodule DIYWeb.HomeLiveTest do
     other = %{house("10001") | revision: 99}
     render_hook(view, "device:changed", %{"text" => Build.to_json(other), "stamp" => other.stamp})
     assert settle(view) =~ "New York"
+    # The device has the build of the other tab.
+    assert has_element?(view, "#device-status", "Saved on this device")
   end
 
   test "an event that the page does not know changes nothing", %{conn: conn} do

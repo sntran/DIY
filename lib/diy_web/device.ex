@@ -15,7 +15,8 @@ defmodule DIYWeb.Device do
     - `epoch`: a number for the builds that the page shows. A new LiveView
       has a new epoch, and the epoch changes when the page takes a build
       from outside. An answer to a save of an old epoch changes nothing.
-    - `saved`: the stamp of the last build that the device saved.
+    - `saved`: the stamp of the stored build that the page saw last: after
+      a save, or when the page takes a build from the device.
     - `backup`: the next save keeps a copy of the stored text, because the
       page cannot read it.
     - `unreadable`: the stamp of that text. A failed save on it asks for the
@@ -109,7 +110,7 @@ defmodule DIYWeb.Device do
   def handle_event("device:restore", %{"text" => text, "stamp" => stamp}, socket)
       when text?(text) and is_binary(stamp) do
     if socket.assigns.device.restoring do
-      device = %{socket.assigns.device | restoring: false, saved: stamp}
+      device = %{socket.assigns.device | restoring: false}
       {:halt, socket |> assign(:device, device) |> take(text, stamp, false)}
     else
       {:halt, socket}
@@ -120,7 +121,7 @@ defmodule DIYWeb.Device do
   # string, or a large text): a new build, as for an unreadable text.
   def handle_event("device:restore", %{"stamp" => stamp}, socket) when is_binary(stamp) do
     if socket.assigns.device.restoring do
-      device = %{socket.assigns.device | restoring: false, saved: stamp}
+      device = %{socket.assigns.device | restoring: false}
       {:halt, socket |> assign(:device, device) |> take(:unreadable, stamp, false)}
     else
       {:halt, socket}
@@ -216,7 +217,7 @@ defmodule DIYWeb.Device do
   end
 
   defp take_build(socket, text, stamp, outside) do
-    device = %{socket.assigns.device | base: stamp}
+    device = %{socket.assigns.device | base: stamp, saved: stamp}
     device = if outside, do: %{device | epoch: new_epoch()}, else: device
     current = Build.version()
 

@@ -29,6 +29,9 @@ defmodule DIYWeb.DeviceTest do
   defp build(view), do: :sys.get_state(view.pid).socket.assigns.build
   defp device(view), do: :sys.get_state(view.pid).socket.assigns.device
 
+  # Does the page say that the device has the build?
+  defp saved?(view), do: DIYWeb.Device.saved?(%{build: build(view), device: device(view)})
+
   defp flash(view, kind), do: view |> element("#flash-#{kind}") |> render()
 
   # The save that the LiveView pushed last.
@@ -48,17 +51,17 @@ defmodule DIYWeb.DeviceTest do
     first = door("planning")
     view = open(conn, stored(first))
     assert build(view) == first
-    assert DIYWeb.Device.saved?(%{build: build(view), device: device(view)})
+    assert saved?(view)
 
     edit(view)
     assert %{base: base, backup: false, text: text} = save(view)
     assert base == first.stamp
     {:ok, next} = Build.from_json(text)
     assert next.revision == 2
-    refute DIYWeb.Device.saved?(%{build: build(view), device: device(view)})
+    refute saved?(view)
 
     render_hook(view, "device:saved", %{"stamp" => next.stamp})
-    assert DIYWeb.Device.saved?(%{build: build(view), device: device(view)})
+    assert saved?(view)
   end
 
   test "a text that is not a build gives a new build, and the next save keeps a copy", %{
@@ -157,6 +160,7 @@ defmodule DIYWeb.DeviceTest do
     render_hook(view, "device:conflict", Map.put(stored(other), "epoch", epoch))
     assert flash(view, :info) =~ "A different tab changed this build"
     assert build(view) == other
+    assert saved?(view)
 
     edit(view)
     assert %{base: base, epoch: new_epoch} = save(view)
@@ -196,10 +200,12 @@ defmodule DIYWeb.DeviceTest do
     other = door("planning")
     render_hook(view, "device:changed", stored(other))
     assert build(view) == other
+    assert saved?(view)
 
     edit(view)
     assert %{base: base} = save(view)
     assert base == other.stamp
+    refute saved?(view)
   end
 
   test "an older build, a text that is not a build, or a write before the restore changes nothing",
@@ -284,7 +290,9 @@ defmodule DIYWeb.DeviceTest do
   # read of the store in the queue of the other tab. A restart of a tab is a
   # reconnect (a new LiveView, the same hook and queue). After random steps,
   # the test gives all the messages: then each tab shows the stored build
-  # (the same stamp), and its next save comes from it.
+  # (the same stamp) and tells that the device has it, and its next save
+  # comes from it. At each step, a tab tells this only for a build that was
+  # in the store.
   property "two tabs show the stored build in the end", %{conn: conn} do
     check all(
             steps <-
@@ -294,14 +302,23 @@ defmodule DIYWeb.DeviceTest do
               ),
             max_runs: 100
           ) do
-      state = %{store: nil, tabs: %{0 => tab(conn), 1 => tab(conn)}}
-      state = Enum.reduce(steps, state, &step(&1, &2, conn))
+      state = %{store: nil, stamps: [""], tabs: %{0 => tab(conn), 1 => tab(conn)}}
+
+      state =
+        Enum.reduce(steps, state, fn {t, _name} = step, state ->
+          state = step(step, state, conn)
+          view = state.tabs[t].view
+          if saved?(view), do: assert(build(view).stamp in state.stamps)
+          state
+        end)
+
       state = drain(state, conn)
 
       for t <- 0..1 do
         view = state.tabs[t].view
         stamp = if state.store, do: state.store["stamp"], else: ""
         assert build(view).stamp == stamp
+        assert saved?(view)
 
         edit(view)
         assert %{base: ^stamp} = save(view)
@@ -339,7 +356,7 @@ defmodule DIYWeb.DeviceTest do
           {:ok, build} = Build.from_json(save.text)
           text = %{"text" => save.text, "stamp" => build.stamp}
 
-          %{state | store: text}
+          %{state | store: text, stamps: [build.stamp | state.stamps]}
           |> tell(t, {"device:saved", %{"stamp" => build.stamp}})
           |> update_in([:tabs, 1 - t, :queue], &(&1 ++ [:check]))
         else

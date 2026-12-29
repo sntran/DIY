@@ -445,7 +445,7 @@ msgstr ""
 msgid "the price that you gave"
 msgstr ""
 
-#: lib/diy_web/device.ex:159
+#: lib/diy_web/device.ex:160
 #, elixir-autogen, elixir-format
 msgid "A different tab changed this build. This page shows that build now."
 msgstr ""
@@ -595,12 +595,12 @@ msgstr ""
 msgid "The app now uses the price of your bill: %{price} for each kWh."
 msgstr ""
 
-#: lib/diy_web/device.ex:76
+#: lib/diy_web/device.ex:77
 #, elixir-autogen, elixir-format
 msgid "The build is too large for this device. Remove some items."
 msgstr ""
 
-#: lib/diy_web/device.ex:97
+#: lib/diy_web/device.ex:98
 #, elixir-autogen, elixir-format
 msgid "The build on this device comes from a newer version of the app. Load the page again."
 msgstr ""
@@ -615,7 +615,7 @@ msgstr ""
 msgid "The night must start and end at different hours."
 msgstr ""
 
-#: lib/diy_web/device.ex:242
+#: lib/diy_web/device.ex:243
 #, elixir-autogen, elixir-format
 msgid "The page cannot read the build on this device. It starts a new build, and keeps a copy of the old one."
 msgstr ""
@@ -674,7 +674,7 @@ msgstr ""
 msgid "This app needs JavaScript. Turn on JavaScript in the browser."
 msgstr ""
 
-#: lib/diy_web/device.ex:199
+#: lib/diy_web/device.ex:200
 #, elixir-autogen, elixir-format
 msgid "This device did not save the build: %{error}"
 msgstr ""
