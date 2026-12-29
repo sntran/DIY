@@ -23,6 +23,10 @@ fi
 field() { sed -n "s/.*\"$1\": *\"\([^\"]*\)\".*/\1/p" "$RELEASE"; }
 VERSION=$(field version)
 SHA256=$(field sha256)
+if [ -z "$VERSION" ] || [ -z "$SHA256" ]; then
+    echo "scripts/beam-com.sh: run npm ci again: $RELEASE is damaged." >&2
+    exit 1
+fi
 
 sha256() {
     if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1

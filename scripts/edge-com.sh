@@ -21,6 +21,13 @@ CACERT_DATE=${CACERT_DATE:-2026-09-25}
 CACERT_SHA256=${CACERT_SHA256:-a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505}
 cd "$ROOT"
 
+# Wrangler takes a file beam.com of this directory in place of the npm
+# package beam.com. The Worker then has no runtime.
+if [ -e beam.com ]; then
+    echo "scripts/edge-com.sh: move beam.com out of $ROOT first." >&2
+    exit 1
+fi
+
 BEAM_COM=$(sh scripts/beam-com.sh)/beam.com
 beam() { sh "$BEAM_COM" "$@"; }
 

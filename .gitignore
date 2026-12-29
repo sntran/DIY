@@ -47,6 +47,8 @@ npm-debug.log
 /edge.com
 /nifs.js
 /nifs/
+# The runtime of beam.com in an old build (now it is in node_modules/).
+/runtime/
 /node_modules/
 /.wrangler/
 
