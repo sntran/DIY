@@ -322,7 +322,7 @@ configuration of the model with the fault, and TLC finds the fault:
   Two tabs can show a text that the page cannot read. The first save keeps
   a copy of it. Then the other tab takes the new build. If it still asks
   for a copy, its next save writes a copy of that build over the copy of
-  the text, and the text is lost.
+  the text. Then the text is lost.
 
 Other cases:
 

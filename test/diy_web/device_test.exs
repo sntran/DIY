@@ -411,7 +411,7 @@ defmodule DIYWeb.DeviceTest do
           {:ok, build} = Build.from_json(save.text)
           text = %{"text" => save.text, "stamp" => build.stamp}
 
-          copy = if save.backup, do: stored_text(state)["text"], else: state.copy
+          copy = if save.backup && state.store, do: state.store["text"], else: state.copy
 
           %{state | store: text, copy: copy, stamps: [build.stamp | state.stamps]}
           |> tell(t, {"device:saved", %{"stamp" => build.stamp}})
