@@ -238,6 +238,7 @@ defmodule DIYWeb.DeviceTest do
 
     assert flash(view, :error) =~ "This device did not save the build: full"
     assert build(view) == mine
+    refute saved?(view)
 
     edit(view)
     assert %{base: base, epoch: new_epoch} = save(view)
@@ -304,14 +305,7 @@ defmodule DIYWeb.DeviceTest do
           ) do
       state = %{store: nil, stamps: [""], tabs: %{0 => tab(conn), 1 => tab(conn)}}
 
-      state =
-        Enum.reduce(steps, state, fn {t, _name} = step, state ->
-          state = step(step, state, conn)
-          view = state.tabs[t].view
-          if saved?(view), do: assert(build(view).stamp in state.stamps)
-          state
-        end)
-
+      state = Enum.reduce(steps, state, &checked_step(&1, &2, conn))
       state = drain(state, conn)
 
       for t <- 0..1 do
@@ -327,6 +321,14 @@ defmodule DIYWeb.DeviceTest do
   end
 
   defp tab(conn), do: %{view: mount(conn), queue: [:read], inbox: []}
+
+  # A step, and the check of the status of its tab after it.
+  defp checked_step({t, _name} = step, state, conn) do
+    state = step(step, state, conn)
+    view = state.tabs[t].view
+    if saved?(view), do: assert(build(view).stamp in state.stamps)
+    state
+  end
 
   defp step({t, :edit}, state, _conn) do
     edit(state.tabs[t].view)
@@ -409,7 +411,9 @@ defmodule DIYWeb.DeviceTest do
       state
     else
       Enum.reduce(0..1, state, fn t, state ->
-        state |> then(&step({t, :hook}, &1, conn)) |> then(&step({t, :view}, &1, conn))
+        state
+        |> then(&checked_step({t, :hook}, &1, conn))
+        |> then(&checked_step({t, :view}, &1, conn))
       end)
       |> drain(conn)
     end

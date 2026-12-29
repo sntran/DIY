@@ -15,8 +15,8 @@ defmodule DIYWeb.Device do
     - `epoch`: a number for the builds that the page shows. A new LiveView
       has a new epoch, and the epoch changes when the page takes a build
       from outside. An answer to a save of an old epoch changes nothing.
-    - `saved`: the stamp of the stored build that the page saw last: after
-      a save, or when the page takes a build from the device.
+    - `saved`: the stamp of the stored build that the page took from the
+      device, or saved there, last.
     - `backup`: the next save keeps a copy of the stored text, because the
       page cannot read it.
     - `unreadable`: the stamp of that text. A failed save on it asks for the
