@@ -48,6 +48,14 @@
 (*   does not empty the build: the LiveView saves its build again on the   *)
 (*   empty store.                                                          *)
 (*                                                                         *)
+(* The store can start with a text that the page cannot read (Old = TRUE). *)
+(* Each tab then shows a new build, and asks for a copy of the text with   *)
+(* its next save. The hook keeps one copy, in the transaction of the save. *)
+(* When a tab takes a build that it can read, a different tab wrote over   *)
+(* the text, and kept the copy. So the tab does not ask for a copy now     *)
+(* (ByTake = FALSE: it does, and the copy of that build goes over the copy *)
+(* of the text).                                                           *)
+(*                                                                         *)
 (* An edit here is a number. A build is the set of its edits, with a       *)
 (* revision and a stamp. The stamp of a build is the number of the edit    *)
 (* that made it: it is unique.                                             *)
@@ -63,7 +71,9 @@ CONSTANTS
   ByStamp,      \* TRUE: the key of a build is its stamp. FALSE: its revision.
   ByEpoch,      \* TRUE: an answer of an old epoch changes nothing.
   ByReads,      \* TRUE: a new read removes the old reads of the queue.
-  ByCheck       \* TRUE: the news of a write goes in its transaction. FALSE: after it.
+  ByCheck,      \* TRUE: the news of a write goes in its transaction. FALSE: after it.
+  Old,          \* TRUE: the store starts with a text that the page cannot read.
+  ByTake        \* TRUE: a tab that takes a build does not ask for a copy.
 
 VARIABLES
   store,      \* the stored build
@@ -76,17 +86,25 @@ VARIABLES
   next,       \* the number of the next edit
   fresh,      \* the number of the next epoch
   counts,     \* the restarts, fails and clears so far
-  stored      \* each edit that was in the store after the last clear (a history)
+  stored,     \* each edit that was in the store after the last clear (a history)
+  ask,        \* ask[t]: the next save of t asks for a copy of the stored text
+  unread,     \* unread[t]: t saw the text that the page cannot read
+  copy        \* the device has the copy of that text
 
-vars == <<store, view, base, epoch, restoring, toHook, toView, next, fresh, counts, stored>>
+copies == <<ask, unread, copy>>
+vars == <<store, view, base, epoch, restoring, toHook, toView, next, fresh, counts, stored, copies>>
 
 Empty == [rev |-> 0, stamp |-> 0, edits |-> {}]
+\* A text that the page cannot read. It has no stamp, as an empty store.
+Text == [rev |-> 0, stamp |-> 0, edits |-> {0}]
+\* The build that the page shows for a stored build: a new one for the text.
+Shown(b) == IF b = Text THEN Empty ELSE b
 Key(b) == IF ByStamp THEN b.stamp ELSE b.rev
 Read == [kind |-> "read"]
 Check == [kind |-> "check"]
 
 Init ==
-  /\ store = Empty
+  /\ store = IF Old THEN Text ELSE Empty
   /\ view = [t \in Tabs |-> Empty]
   /\ base = [t \in Tabs |-> Key(Empty)]
   /\ epoch = [t \in Tabs |-> 0]
@@ -97,8 +115,11 @@ Init ==
   /\ fresh = 1
   /\ counts = [restarts |-> 0, fails |-> 0, clears |-> 0]
   /\ stored = {}
+  /\ ask = [t \in Tabs |-> FALSE]
+  /\ unread = [t \in Tabs |-> FALSE]
+  /\ copy = FALSE
 
-Save(t, b, e) == [kind |-> "save", build |-> b, base |-> base[t], epoch |-> e]
+Save(t, b, e) == [kind |-> "save", build |-> b, base |-> base[t], epoch |-> e, copy |-> ask[t]]
 
 \* A person changes the build in tab t. The LiveView sends the save at once,
 \* and takes the new build as the base of the next save.
@@ -110,7 +131,8 @@ Edit(t) ==
         /\ toHook' = [toHook EXCEPT ![t] = Append(@, Save(t, b, epoch[t]))]
         /\ base' = [base EXCEPT ![t] = Key(b)]
   /\ next' = next + 1
-  /\ UNCHANGED <<store, epoch, restoring, toView, fresh, counts, stored>>
+  /\ ask' = [ask EXCEPT ![t] = FALSE]
+  /\ UNCHANGED <<store, epoch, restoring, toView, fresh, counts, stored, unread, copy>>
 
 Tell(t, m) == Append(toView[t], m)
 
@@ -121,11 +143,11 @@ Hook(t) ==
        CASE m.kind = "read" ->
               /\ toView' = [toView EXCEPT ![t] = Tell(t, [kind |-> "restore", build |-> store])]
               /\ toHook' = [toHook EXCEPT ![t] = Tail(@)]
-              /\ UNCHANGED <<store, stored>>
+              /\ UNCHANGED <<store, stored, copy>>
          [] m.kind = "check" ->
               /\ toView' = [toView EXCEPT ![t] = Tell(t, [kind |-> "changed", build |-> store])]
               /\ toHook' = [toHook EXCEPT ![t] = Tail(@)]
-              /\ UNCHANGED <<store, stored>>
+              /\ UNCHANGED <<store, stored, copy>>
          [] m.kind = "news" ->
               \* The fault: the news after the transaction. A reload of the
               \* tab before this step loses it.
@@ -133,10 +155,11 @@ Hook(t) ==
                    IF u = t THEN toView[u]
                    ELSE Append(toView[u], [kind |-> "changed", build |-> m.build])]
               /\ toHook' = [toHook EXCEPT ![t] = Tail(@)]
-              /\ UNCHANGED <<store, stored>>
+              /\ UNCHANGED <<store, stored, copy>>
          [] Key(store) = m.base ->
               /\ store' = m.build
               /\ stored' = stored \cup m.build.edits
+              /\ copy' = IF m.copy /\ store /= Empty THEN store = Text ELSE copy
               /\ toHook' = [u \in Tabs |->
                    IF u = t
                    THEN IF ByCheck THEN Tail(toHook[u])
@@ -147,8 +170,8 @@ Hook(t) ==
               /\ toView' = [toView EXCEPT ![t] =
                    Tell(t, [kind |-> "conflict", build |-> store, epoch |-> m.epoch])]
               /\ toHook' = [toHook EXCEPT ![t] = Tail(@)]
-              /\ UNCHANGED <<store, stored>>
-  /\ UNCHANGED <<view, base, epoch, restoring, next, fresh, counts>>
+              /\ UNCHANGED <<store, stored, copy>>
+  /\ UNCHANGED <<view, base, epoch, restoring, next, fresh, counts, ask, unread>>
 
 \* A save of the hook of t fails, and the store does not change: after the
 \* read (the device has no space), or before it (the browser refuses the
@@ -163,13 +186,20 @@ Fail(t) ==
             Tell(t, [kind |-> "error", build |-> seen, epoch |-> Head(toHook[t]).epoch])]
   /\ toHook' = [toHook EXCEPT ![t] = Tail(@)]
   /\ counts' = [counts EXCEPT !.fails = @ + 1]
-  /\ UNCHANGED <<store, view, base, epoch, restoring, next, fresh, stored>>
+  /\ UNCHANGED <<store, view, base, epoch, restoring, next, fresh, stored, copies>>
 
 Current(t, m) == m.epoch = epoch[t] \/ ~ByEpoch
 
+\* The page takes a stored build. It asks for a copy of a text that it
+\* cannot read, and only of that text.
+Asks(t, b) ==
+  /\ ask' = [ask EXCEPT ![t] = b = Text \/ (~ByTake /\ @)]
+  /\ unread' = [unread EXCEPT ![t] = b = Text \/ (~ByTake /\ @)]
+
 \* Takes a build from outside: a new epoch.
 Take(t, b) ==
-  /\ view' = [view EXCEPT ![t] = b]
+  /\ Asks(t, b)
+  /\ view' = [view EXCEPT ![t] = Shown(b)]
   /\ base' = [base EXCEPT ![t] = Key(b)]
   /\ epoch' = [epoch EXCEPT ![t] = fresh]
   /\ fresh' = fresh + 1
@@ -179,7 +209,8 @@ View(t) ==
   /\ toView[t] /= <<>>
   /\ LET m == Head(toView[t]) IN
        CASE m.kind = "restore" /\ restoring[t] ->
-              /\ view' = [view EXCEPT ![t] = m.build]
+              /\ Asks(t, m.build)
+              /\ view' = [view EXCEPT ![t] = Shown(m.build)]
               /\ base' = [base EXCEPT ![t] = Key(m.build)]
               /\ restoring' = [restoring EXCEPT ![t] = FALSE]
               /\ toView' = [toView EXCEPT ![t] = Tail(@)]
@@ -189,7 +220,7 @@ View(t) ==
               \* of a different tab: the restore comes after it, with it.
               /\ IF ~restoring[t] /\ m.build.rev > view[t].rev
                  THEN Take(t, m.build)
-                 ELSE UNCHANGED <<view, base, epoch, fresh>>
+                 ELSE UNCHANGED <<view, base, epoch, fresh, ask, unread>>
               /\ toView' = [toView EXCEPT ![t] = Tail(@)]
               /\ UNCHANGED <<restoring, toHook>>
          [] m.kind = "conflict" /\ Current(t, m) /\ m.build = Empty /\ ~restoring[t] ->
@@ -198,25 +229,31 @@ View(t) ==
               /\ epoch' = [epoch EXCEPT ![t] = fresh]
               /\ fresh' = fresh + 1
               /\ toHook' = [toHook EXCEPT ![t] =
-                   Append(@, [kind |-> "save", build |-> view[t], base |-> Key(Empty), epoch |-> fresh])]
+                   Append(@, [kind |-> "save", build |-> view[t], base |-> Key(Empty),
+                              epoch |-> fresh, copy |-> ask[t]])]
+              /\ ask' = [ask EXCEPT ![t] = FALSE]
               /\ toView' = [toView EXCEPT ![t] = Tail(@)]
-              /\ UNCHANGED <<view, restoring>>
+              /\ UNCHANGED <<view, restoring, unread>>
          [] m.kind = "conflict" /\ Current(t, m) ->
               /\ Take(t, m.build)
               /\ toView' = [toView EXCEPT ![t] = Tail(@)]
               /\ UNCHANGED <<restoring, toHook>>
          [] m.kind = "error" /\ Current(t, m) ->
               \* Keep the build. The next save comes from the stored build.
+              \* If the text is still there, the save asks for the copy again.
+              \* (The LiveView forgets the text after its own save too: here
+              \* it knows the text longer, and that is not a fault.)
+              /\ ask' = [ask EXCEPT ![t] = @ \/ (unread[t] /\ Key(m.build) = Key(Text))]
               /\ base' = [base EXCEPT ![t] = Key(m.build)]
               /\ epoch' = [epoch EXCEPT ![t] = fresh]
               /\ fresh' = fresh + 1
               /\ toView' = [toView EXCEPT ![t] = Tail(@)]
-              /\ UNCHANGED <<view, restoring, toHook>>
+              /\ UNCHANGED <<view, restoring, toHook, unread>>
          [] OTHER ->
               \* An answer of an old epoch, or a second restore.
               /\ toView' = [toView EXCEPT ![t] = Tail(@)]
-              /\ UNCHANGED <<view, base, epoch, fresh, restoring, toHook>>
-  /\ UNCHANGED <<store, next, counts, stored>>
+              /\ UNCHANGED <<view, base, epoch, fresh, restoring, toHook, ask, unread>>
+  /\ UNCHANGED <<store, next, counts, stored, copy>>
 
 \* A new LiveView for tab t, with a new epoch. keep: the hook stays, with
 \* its queue (a reconnect), or goes away (a reload).
@@ -233,15 +270,18 @@ Restart(t, keep) ==
        ELSE Append(@, Read)]
   /\ toView' = [toView EXCEPT ![t] = <<>>]
   /\ counts' = [counts EXCEPT !.restarts = @ + 1]
-  /\ UNCHANGED <<store, next, stored>>
+  /\ ask' = [ask EXCEPT ![t] = FALSE]
+  /\ unread' = [unread EXCEPT ![t] = FALSE]
+  /\ UNCHANGED <<store, next, stored, copy>>
 
-\* The user removes the data of the site.
+\* The user removes the data of the site, with the copy.
 Clear ==
   /\ counts.clears < MaxClears
   /\ store' = Empty
   /\ stored' = {}
+  /\ copy' = FALSE
   /\ counts' = [counts EXCEPT !.clears = @ + 1]
-  /\ UNCHANGED <<view, base, epoch, restoring, toHook, toView, next, fresh>>
+  /\ UNCHANGED <<view, base, epoch, restoring, toHook, toView, next, fresh, ask, unread>>
 
 Next ==
   \/ \E t \in Tabs :
@@ -251,15 +291,19 @@ Next ==
 Spec == Init /\ [][Next]_vars /\ \A t \in Tabs : WF_vars(Hook(t)) /\ WF_vars(View(t))
 
 TypeOK ==
-  /\ store.edits \subseteq 1..MaxEdits
+  /\ store = Text \/ store.edits \subseteq 1..MaxEdits
   /\ \A t \in Tabs : view[t].edits \subseteq 1..MaxEdits
   /\ \A t \in Tabs : restoring[t] \in BOOLEAN
 
 \* An edit that was in the store stays in the store (until a clear).
 NoLostUpdate == stored \subseteq store.edits
 
+\* The text that the page cannot read stays on the device: in the store, or
+\* as the copy (until a clear).
+TextStays == Old /\ counts.clears = 0 => store = Text \/ copy
+
 \* When the edits stop and the messages arrive, each tab shows the stored
 \* build. Only with no fail and no clear: then a tab keeps its build until
 \* its next edit.
-Converge == <>[](\A t \in Tabs : view[t] = store)
+Converge == <>[](\A t \in Tabs : view[t] = Shown(store))
 =============================================================================

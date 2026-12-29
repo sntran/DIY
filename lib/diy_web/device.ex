@@ -18,7 +18,8 @@ defmodule DIYWeb.Device do
     - `saved`: the stamp of the stored build that the page took from the
       device, or saved there, last.
     - `backup`: the next save keeps a copy of the stored text, because the
-      page cannot read it.
+      page cannot read it. It ends when the page takes a build that it can
+      read: a different tab wrote over the text, and kept the copy.
     - `unreadable`: the stamp of that text. A failed save on it asks for the
       copy again.
     - `newer`: the stored build comes from a newer version of the app. The
@@ -217,7 +218,14 @@ defmodule DIYWeb.Device do
   end
 
   defp take_build(socket, text, stamp, outside) do
-    device = %{socket.assigns.device | base: stamp, saved: stamp}
+    device = %{
+      socket.assigns.device
+      | base: stamp,
+        saved: stamp,
+        backup: false,
+        unreadable: nil
+    }
+
     device = if outside, do: %{device | epoch: new_epoch()}, else: device
     current = Build.version()
 
