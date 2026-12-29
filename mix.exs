@@ -79,8 +79,8 @@ defmodule DIY.MixProject do
       # (`DIY.Gettext`).
       {:gettext, "~> 1.0"},
       # The APIs of the Web Standards: fetch, Request, Response, streams,
-      # and more (`DIY.Fetch`). The branch feat/web-standards-conformance.
-      {:web, github: "sntran/web", ref: "8588c539dcac95330089703a4490225761940513"},
+      # and more (`DIY.Fetch`).
+      {:web, "~> 0.5.0"},
       # The short links of shared houses (`DIY.Links`). On Cloudflare, the
       # SQL goes to the SQLite storage of the Durable Object. The version is
       # the version of the NIF of exqlite in beam.com ("Linked NIFs" in

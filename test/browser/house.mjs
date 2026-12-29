@@ -554,6 +554,20 @@ async function connected(page) {
   await page.waitForSelector(".phx-connected")
 }
 
+// Waits until the last change is on the device. The walk does this before
+// each page load: a page load stops a write to IndexedDB that is not at its
+// end, and then the change is lost.
+async function saved(page) {
+  await page.waitForSelector("#device-status:has-text('Saved on this device')")
+}
+
+// Loads a page of the app after the last change is on the device.
+async function load(page, path) {
+  await saved(page)
+  await page.goto(site + path)
+  await connected(page)
+}
+
 // The steps of a new user, with a check of axe on each screen.
 async function build(context, name) {
   const page = await context.newPage()
@@ -1037,8 +1051,7 @@ async function build(context, name) {
   // living room. The fan and the station are on the patio (a room after
   // the match). One comes in with the keyboard (the list of the rooms).
   // One comes in with a tap on the plan.
-  await page.goto(`${site}/inside`)
-  await connected(page)
+  await load(page, "/inside")
   await page.waitForSelector("#ha-ghosts:has-text('4 devices of Home Assistant are not in the house yet.')")
   const ghosts = async () => (await facts(page)).items.filter((item) => item.ghost).map((item) => item.name).sort()
   assert.deepEqual(await ghosts(), ["Backup battery", "Ceiling Lights", "Living Room TV", "Patio fan"])
@@ -1178,27 +1191,23 @@ async function build(context, name) {
 
   // The meter of Home Assistant: the front of the house offers it. The
   // house gets a smart meter, and its real months.
-  await page.goto(`${site}/`)
-  await connected(page)
+  await load(page, "/")
   await page.waitForSelector("#real:has-text('of usage from your meter')")
   await check(page, `${name} meter of Home Assistant`)
   await page.click("#use-ha-meter")
   await page.waitForSelector("#real-average")
-  await page.goto(`${site}/estimate`)
-  await connected(page)
+  await load(page, "/estimate")
   await page.waitForSelector("#real-months")
   // The person removes the meter: its real months go too. The walk later
   // adds a meter with a file.
-  await page.goto(`${site}/inside`)
-  await connected(page)
+  await load(page, "/inside")
   await follow(page, '#plan-list a[id^="item-"]:has-text("Smart meter")')
   await page.waitForSelector("#item-stage #usage-months:has-text('Home Assistant')")
   await page.click("#ask-remove")
   await page.click("#delete-item")
   await page.waitForSelector("#item-stage", { state: "detached" })
 
-  await page.goto(`${site}/inside?item=${hub}`)
-  await connected(page)
+  await load(page, `/inside?item=${hub}`)
   await page.waitForSelector("#item-stage #ha-status:has-text('Connected to Fake house')")
 
   const revoked = homeAssistant.revoked.length
@@ -1278,7 +1287,7 @@ async function build(context, name) {
   await page.click("#settings-price button")
   await page.waitForSelector("text=the price that you gave")
 
-  await page.waitForSelector("#device-status:has-text('Saved on this device')")
+  await saved(page)
 
   // Settings lists the hub, with a link to it.
   await page.waitForSelector("#settings-hubs li:has-text('in Living room')")
@@ -1342,8 +1351,7 @@ for (const colorScheme of ["light", "dark"]) {
     await other.goto(site + "/inside")
     await connected(other)
     await other.waitForSelector("#inside")
-    await page.goto(site + "/inside")
-    await connected(page)
+    await load(page, "/inside")
     await other.waitForSelector('a[id^="item-"]', { state: "attached" })
     const before = await other.$$eval('a[id^="item-"]', (items) => items.length)
     // The browser draws a tab at the back one time each second. So the first
@@ -1460,6 +1468,7 @@ for (const colorScheme of ["light", "dark"]) {
       let release = null
       const held = new Promise((resolve) => { release = resolve })
       await page.route("**/relay/pecron/stations", async (route) => { await held; await route.continue() })
+      await saved(page)
       await page.reload()
       await connected(page)
       await page.waitForSelector("#maker-unlink")
