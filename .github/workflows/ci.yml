@@ -61,6 +61,10 @@ jobs:
       - name: Run APE programs with /bin/sh
         run: sudo sh -c 'echo ":APE:M::MZqFpD::/bin/sh:" > /proc/sys/fs/binfmt_misc/register' || true
 
+      - name: Install the npm packages
+        run: npm ci --no-audit --no-fund
+
+      # The npm package beam.com names the version and the SHA-256.
       - name: Install beam.com
         run: sh scripts/beam-com.sh >> "$GITHUB_PATH"
 
@@ -71,7 +75,7 @@ jobs:
             "https://github.com/tlaplus/tlaplus/releases/download/v$TLA2TOOLS_VERSION/tla2tools.jar"
           echo "$TLA2TOOLS_SHA256  $HOME/.tla/tla2tools.jar" | sha256sum -c -
 
-      # _build must come from this beam.com only, so the key has the script
+      # _build must come from this beam.com only, so the key has the file
       # that names it.
       - uses: actions/cache@v4
         with:
@@ -80,17 +84,14 @@ jobs:
             _build
             ~/.mix
             ~/.hex
-          key: mix-${{ runner.os }}-beam.com-${{ hashFiles('scripts/beam-com.sh') }}-${{ hashFiles('mix.lock') }}
-          restore-keys: mix-${{ runner.os }}-beam.com-${{ hashFiles('scripts/beam-com.sh') }}-
+          key: mix-${{ runner.os }}-beam.com-${{ hashFiles('node_modules/beam.com/runtime/release.json') }}-${{ hashFiles('mix.lock') }}
+          restore-keys: mix-${{ runner.os }}-beam.com-${{ hashFiles('node_modules/beam.com/runtime/release.json') }}-
 
       - name: Install Hex, rebar3 and the deps
         run: |
           mix.com local.hex --force
           mix.com local.rebar --force
           mix.com deps.get
-
-      - name: Install the npm packages
-        run: npm ci --no-audit --no-fund
 
       - name: mix precommit
         run: mix.com precommit

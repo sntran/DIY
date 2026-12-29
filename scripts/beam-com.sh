@@ -1,24 +1,28 @@
 #!/bin/sh
 # Gets the beam.com of the project (https://github.com/sntran/BEAM.com):
-# Erlang/OTP, Elixir and the WebAssembly runtime of the Worker, in one
-# file. It is the only place that names the version. CI, the build for
-# Cloudflare Workers (scripts/edge-com.sh) and CONTRIBUTING.md use it.
+# Erlang/OTP and Elixir in one file. CI, the build for Cloudflare Workers
+# (scripts/edge-com.sh) and CONTRIBUTING.md use it.
 #
+#   npm ci
 #   export PATH="$(sh scripts/beam-com.sh):$PATH"
 #
-# The script downloads the file one time to the cache of the user, checks
-# its SHA-256, and makes the links mix.com and iex.com. It prints the
-# directory of the file.
+# package.json names the version, and it is the only place: the npm package
+# beam.com has the runtime of the Worker (worker.js), and the version and
+# the SHA-256 of its beam.com. So the two are always of the same release.
 #
-# The file is a kept build of BEAM.com (docs/BUILDING.md there, "A fixed
-# version of a build"): the bytes of its URL never change. This one is
-# main at dca31ba (2026-12-24): Erlang/OTP 29.2 and Elixir 1.20.5. The
-# choices of the build are nifs-=bcrypt_elixir. To use a later main, get
-# the build URL https://mkfifo.com/beam.com?nifs-=bcrypt_elixir, and
-# write the month and the SHA-256 of its kept URL here.
+# The script downloads the file of the release one time to the cache of the
+# user, checks its SHA-256, and makes the links mix.com and iex.com. It
+# prints the directory of the file.
 set -eu
-MONTH=202612
-SHA256=21b57d008b42cee1352afcb0b53489a1d890348a9860bdd57390677d4885df46
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+RELEASE=$ROOT/node_modules/beam.com/runtime/release.json
+if [ ! -f "$RELEASE" ]; then
+    echo "scripts/beam-com.sh: run npm ci first: $RELEASE is not there." >&2
+    exit 1
+fi
+field() { sed -n "s/.*\"$1\": *\"\([^\"]*\)\".*/\1/p" "$RELEASE"; }
+VERSION=$(field version)
+SHA256=$(field sha256)
 
 sha256() {
     if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1
@@ -30,7 +34,7 @@ if [ ! -x "$DIR/beam.com" ]; then
     PART=$DIR/beam.com.$$
     trap 'rm -f "$PART"' EXIT
     curl -fsSL --retry 3 -o "$PART" \
-        "https://github.com/sntran/BEAM.com/releases/download/kept-$MONTH/beam-$SHA256.com"
+        "https://github.com/sntran/BEAM.com/releases/download/v$VERSION/beam.com"
     if [ "$(sha256 "$PART")" != "$SHA256" ]; then
         echo "scripts/beam-com.sh: the SHA-256 of beam.com is not $SHA256." >&2
         exit 1

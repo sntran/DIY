@@ -20,11 +20,12 @@ the code.
 The app is a Phoenix LiveView app. `beam.com` makes one file of its
 release for the WebAssembly runtime (`npm run build`,
 `scripts/edge-com.sh`), and `worker.js` runs that file on Cloudflare
-Workers with the runtime of the same `beam.com`. `scripts/beam-com.sh`
-names the one version of `beam.com` for all the work. One Durable Object
-runs one VM for all the requests, so that each page and its WebSocket go
-to the same VM. This is the setup of mkfifo.com, the first app on
-BEAM.com.
+Workers. The npm package `beam.com` has the runtime of the Worker, and it
+names the `beam.com` of the same release (`scripts/beam-com.sh`). So
+`package.json` has the one version of `beam.com` for all the work. One
+Durable Object runs one VM for all the requests, so that each page and
+its WebSocket go to the same VM. This is the setup of mkfifo.com, the
+first app on BEAM.com.
 
 The app uses the APIs of the Web Standards where a Worker or a page uses
 them, with the library [Web](https://github.com/sntran/web):

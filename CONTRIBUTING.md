@@ -3,12 +3,14 @@
 ## Build and test
 
 Use [`beam.com`](https://github.com/sntran/BEAM.com) for all the work: it
-is Erlang/OTP 29.2 and Elixir 1.20.5 in one file. `scripts/beam-com.sh`
-names its version (a build of `main`), downloads it, checks its SHA-256,
-and makes the tools `mix.com` and `iex.com`. In the directory of the
-project:
+is Erlang/OTP 29.2.1 and Elixir 1.20.5 in one file. `package.json` names
+its version, with the npm package `beam.com`. `scripts/beam-com.sh`
+downloads the file of that release, checks its SHA-256, and makes the
+tools `mix.com` and `iex.com`. In the directory of the project, with
+Node.js 26:
 
 ```sh
+npm ci
 export PATH="$(sh scripts/beam-com.sh):$PATH" LANG=C.UTF-8
 mix.com local.hex --force
 mix.com local.rebar --force
@@ -18,7 +20,6 @@ Then:
 
 ```sh
 mix.com setup                   # the deps and the assets
-npm ci                          # Node.js 26: the packages of package-lock.json
 mix.com test --cover            # the coverage must be 100%
 npm test                        # the JavaScript of the page, 100% coverage
 mix.com precommit               # before each commit (also npm test)
