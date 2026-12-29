@@ -291,6 +291,10 @@ cleared store.
 5. When a save fails (for example, the device has no space), the hook
    sends `device:error` with the stored stamp that it saw.
 
+The page tells "Saved on this device" when the stamp of its build is the
+stamp of the stored build that it took or saved last. It takes one with a
+restore, a conflict, or a change of a different tab.
+
 The hook sends what it sees of the store on one channel, in the order
 that it sees it. A conflict goes in the transaction, so it comes before
 the news of a later write of a different tab.
