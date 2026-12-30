@@ -27,18 +27,21 @@ export function oldCopyHook(store) {
       return this.show()
     },
 
+    // A read can end after this.
     destroyed() {
+      this.gone = true
       URL.revokeObjectURL(this.url)
     },
 
     // After an error, the element stays as it is.
     show() {
       return store.read(BACKUP).then((copy) => {
+        if (this.gone) return
+        const url = copy === null ? "" : URL.createObjectURL(fileOf(copy))
         URL.revokeObjectURL(this.url)
-        this.el.hidden = copy === null
-        if (copy === null) return
-        this.url = URL.createObjectURL(fileOf(copy))
-        this.el.querySelector("a").href = this.url
+        this.url = url
+        this.el.querySelector("a").href = url
+        this.el.hidden = url === ""
       }).catch(() => {})
     },
   }

@@ -65,8 +65,26 @@ test("the file goes from the memory with the element", async () => {
   assert.equal(resolveObjectURL(hook.link.href), undefined)
 })
 
-test("with no copy that the browser can read, the element stays hidden", async () => {
-  for (const store of [refusedStore("no"), {read: () => Promise.reject(new Error("no"))}]) {
+test("a read that ends after the element goes makes no file", async () => {
+  const made = []
+  const create = URL.createObjectURL
+  URL.createObjectURL = (blob) => made.push(blob)
+  try {
+    const hook = hookOn({read: async () => "not a build"})
+    const read = hook.mounted()
+    hook.destroyed()
+    await read
+    assert.deepEqual(made, [])
+    assert.equal(hook.el.hidden, true)
+  } finally {
+    URL.createObjectURL = create
+  }
+})
+
+// A number of the type BigInt has no JSON.
+test("with no copy that gives a file, the element stays hidden", async () => {
+  const stores = [refusedStore("no"), {read: () => Promise.reject(new Error("no"))}, {read: async () => 5n}]
+  for (const store of stores) {
     const hook = hookOn(store)
     await hook.mounted()
     assert.equal(hook.el.hidden, true)
@@ -74,7 +92,7 @@ test("with no copy that the browser can read, the element stays hidden", async (
   }
 })
 
-test("the file has each text, and the JSON of a different value", async () => {
+test("the file has each correct text, and the JSON of a different value", async () => {
   await fc.assert(fc.asyncProperty(fc.string({unit: "grapheme"}), async (one) => {
     assert.equal(await fileOf(one).text(), one)
   }))
