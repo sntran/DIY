@@ -22,8 +22,11 @@ defmodule DIYWeb.Device do
       read: a different tab wrote over the text, and kept the copy.
     - `unreadable`: the stamp of that text. A failed save on it asks for the
       copy again.
-    - `unread`: the read of the store at the start failed. The page shows a
-      new build, and does not know what the device has.
+    - `read_failed`: the read of the store at the start failed. The page
+      shows a new build, and does not know what the device has.
+    - `conflict`: the epoch that the last conflict started. An error of a save
+      before it changes nothing: the page took the stored build, or saved all
+      its build again.
     - `error`: the message about the last failed save, until a save works.
     - `newer`: the stored build comes from a newer version of the app. The
       page does not write over it.
@@ -57,7 +60,8 @@ defmodule DIYWeb.Device do
       saved: nil,
       backup: false,
       unreadable: nil,
-      unread: false,
+      read_failed: false,
+      conflict: 0,
       error: nil,
       newer: false
     }
@@ -123,8 +127,8 @@ defmodule DIYWeb.Device do
       device = %{socket.assigns.device | restoring: false}
       stored = params |> Map.get("text", :none) |> read()
       socket = socket |> assign(:device, device) |> take(stored, stamp)
-      unread = params["failed"] == true
-      {:halt, assign(socket, :device, %{socket.assigns.device | unread: unread})}
+      failed = params["failed"] == true
+      {:halt, assign(socket, :device, %{socket.assigns.device | read_failed: failed})}
     else
       {:halt, socket}
     end
@@ -134,7 +138,7 @@ defmodule DIYWeb.Device do
   # copy: the hook kept a copy that the page did not ask for. The read of
   # the store failed before, so the page did not tell the user.
   def handle_event("device:saved", %{"stamp" => stamp} = params, socket) when is_binary(stamp) do
-    device = %{socket.assigns.device | saved: stamp, unreadable: nil, unread: false}
+    device = %{socket.assigns.device | saved: stamp, unreadable: nil, read_failed: false}
     socket = socket |> assign(:device, device) |> clear_error()
     {:halt, if(params["copy"] == true, do: tell_copy(socket), else: socket)}
   end
@@ -149,7 +153,9 @@ defmodule DIYWeb.Device do
     device = socket.assigns.device
 
     if epoch == device.epoch and not device.restoring do
-      {:halt, socket |> next_epoch() |> conflict(read(text), stamp)}
+      epoch = new_epoch()
+      socket = assign(socket, :device, %{device | epoch: epoch, conflict: epoch})
+      {:halt, conflict(socket, read(text), stamp)}
     else
       {:halt, socket}
     end
@@ -161,7 +167,8 @@ defmodule DIYWeb.Device do
     with false <- socket.assigns.device.restoring,
          {:ok, %Build{revision: revision}} = stored <- read(text),
          true <- revision > socket.assigns.build.revision do
-      {:halt, socket |> next_epoch() |> take(stored, stamp)}
+      device = %{socket.assigns.device | epoch: new_epoch()}
+      {:halt, socket |> assign(:device, device) |> take(stored, stamp)}
     else
       _ -> {:halt, socket}
     end
@@ -170,9 +177,9 @@ defmodule DIYWeb.Device do
   # A failed save: keep the build. stamp is the base of that save: the next
   # save comes from the same stored build, and has all the build. If the
   # store still has a text that the page cannot read, the next save keeps a
-  # copy of it. An error before the restore comes from a save of the page
-  # before a reconnect: only tell the user. An error of an old epoch changes
-  # nothing.
+  # copy of it. For an error of an old epoch, only tell the user: the save
+  # was before a reconnect, or before a build of a different tab. After a
+  # conflict, the page told the user.
   def handle_event(
         "device:error",
         %{"error" => error, "stamp" => stamp, "epoch" => epoch},
@@ -182,16 +189,16 @@ defmodule DIYWeb.Device do
     device = socket.assigns.device
 
     cond do
-      device.restoring ->
-        {:halt, tell_error(socket, error)}
-
-      epoch == device.epoch ->
+      epoch == device.epoch and not device.restoring ->
         backup = device.backup or stamp == device.unreadable
         device = %{device | base: stamp, epoch: new_epoch(), backup: backup}
         {:halt, socket |> assign(:device, device) |> tell_error(error)}
 
-      true ->
+      epoch < device.conflict ->
         {:halt, socket}
+
+      true ->
+        {:halt, tell_error(socket, error)}
     end
   end
 
@@ -213,12 +220,6 @@ defmodule DIYWeb.Device do
   end
 
   defp read(_value), do: :unreadable
-
-  # The page takes a build from the device, or saves its build again: the
-  # answers to the old saves change nothing.
-  defp next_epoch(socket) do
-    assign(socket, :device, %{socket.assigns.device | epoch: new_epoch()})
-  end
 
   defp tell_error(socket, error) do
     text = gettext("This device did not save the build: %{error}", error: error)
@@ -251,7 +252,7 @@ defmodule DIYWeb.Device do
       | base: stamp,
         backup: true,
         unreadable: stamp,
-        unread: false
+        read_failed: false
     }
 
     socket |> assign(:device, device) |> tell_copy() |> put_build(socket.assigns.build)
@@ -263,7 +264,7 @@ defmodule DIYWeb.Device do
   # the start failed.
   defp conflict(socket, stored, stamp) do
     text =
-      if socket.assigns.device.unread do
+      if socket.assigns.device.read_failed do
         gettext(
           "The first read of the build on this device failed. This page shows that build now, without your new changes."
         )
@@ -294,7 +295,7 @@ defmodule DIYWeb.Device do
         saved: stamp,
         backup: false,
         unreadable: nil,
-        unread: false
+        read_failed: false
     }
 
     socket |> take_build(stored, device) |> changed()

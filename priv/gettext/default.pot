@@ -445,7 +445,7 @@ msgstr ""
 msgid "the price that you gave"
 msgstr ""
 
-#: lib/diy_web/device.ex:271
+#: lib/diy_web/device.ex:272
 #, elixir-autogen, elixir-format
 msgid "A different tab changed this build. This page shows that build now."
 msgstr ""
@@ -595,12 +595,12 @@ msgstr ""
 msgid "The app now uses the price of your bill: %{price} for each kWh."
 msgstr ""
 
-#: lib/diy_web/device.ex:87
+#: lib/diy_web/device.ex:91
 #, elixir-autogen, elixir-format
 msgid "The build is too large for this device. Remove some items."
 msgstr ""
 
-#: lib/diy_web/device.ex:108
+#: lib/diy_web/device.ex:112
 #, elixir-autogen, elixir-format
 msgid "The build on this device comes from a newer version of the app. Load the page again."
 msgstr ""
@@ -669,7 +669,7 @@ msgstr ""
 msgid "This app needs JavaScript. Turn on JavaScript in the browser."
 msgstr ""
 
-#: lib/diy_web/device.ex:224
+#: lib/diy_web/device.ex:225
 #, elixir-autogen, elixir-format
 msgid "This device did not save the build: %{error}"
 msgstr ""
@@ -1653,17 +1653,17 @@ msgstr ""
 msgid "This device has a copy of an old build that the app cannot read."
 msgstr ""
 
-#: lib/diy_web/device.ex:267
+#: lib/diy_web/device.ex:268
 #, elixir-autogen, elixir-format
 msgid "The first read of the build on this device failed. This page shows that build now, without your new changes."
 msgstr ""
 
-#: lib/diy_web/device.ex:328
+#: lib/diy_web/device.ex:329
 #, elixir-autogen, elixir-format
 msgid "The page cannot read the build on this device. It starts a new build, and keeps a copy of the old one in Settings."
 msgstr ""
 
-#: lib/diy_web/device.ex:281
+#: lib/diy_web/device.ex:282
 #, elixir-autogen, elixir-format
 msgid "The page cannot read the old build on this device. It keeps a copy of that build in Settings, and saves this one."
 msgstr ""

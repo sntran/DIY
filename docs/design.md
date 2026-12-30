@@ -345,15 +345,16 @@ Other cases:
 
 - A failed write keeps the build of the page. The next save comes from
   the stored build, and has all the build. The page tells about the failed
-  save until a save works, or until it shows the stored build of a conflict.
-  When it takes a newer build of a different tab, the message stays: no
-  other message tells that the change is not on the device. An error of an
-  old epoch changes nothing. An error before the restore comes from a save
-  before a reconnect, and the page tells about it.
+  save until a save works, until it shows the stored build of a conflict, or
+  until the person opens a different page.
+- The error of a save can come late. After a conflict, it changes nothing:
+  the page told about the stored build, or saved all its build again. After a
+  reconnect, or after a newer build of a different tab, the page tells about
+  the error. No other message tells that the change is not on the device.
 - When the read at the start fails and the stored build is correct, the
   first save gets a conflict. The page shows the stored build, without the
-  new changes, and tells that the first read failed. For all other
-  conflicts, it tells about a different tab.
+  new changes, and tells that the first read failed. For each other conflict
+  with a correct build, it tells about a different tab.
 - When the user removes the data of the site, the browser closes the
   database. The hook opens it again, and the save gets a conflict with no
   stored text. The LiveView saves its build again on the empty store.

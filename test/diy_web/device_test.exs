@@ -421,7 +421,7 @@ defmodule DIYWeb.DeviceTest do
 
   # The page made two changes, and the first save got a conflict. The error of
   # the second save comes when the page shows the stored build.
-  test "an error of an old epoch changes nothing", %{conn: conn} do
+  test "an error of a save before a conflict changes nothing", %{conn: conn} do
     view = open(conn, empty())
     edit(view)
     %{epoch: epoch} = save(view)
@@ -432,6 +432,22 @@ defmodule DIYWeb.DeviceTest do
     render_hook(view, "device:error", %{"error" => "full", "stamp" => "", "epoch" => epoch})
     refute flash(view, :error) =~ "This device did not save the build"
     assert {build(view), device(view)} == {other, before}
+  end
+
+  # The page took the build of a different tab, and told nothing. The change of
+  # the user is not on the device: the error tells it.
+  test "an error of a save before a build of a different tab only shows", %{conn: conn} do
+    view = open(conn, empty())
+    edit(view)
+    %{epoch: epoch} = save(view)
+    other = Build.change(door("planning"), & &1)
+    render_hook(view, "device:changed", stored(other))
+    before = device(view)
+
+    render_hook(view, "device:error", %{"error" => "full", "stamp" => "", "epoch" => epoch})
+    assert flash(view, :error) =~ "This device did not save the build: full"
+    assert build(view) == other
+    assert %{device(view) | error: nil} == before
   end
 
   test "an error of a save before a reconnect shows, also after the restore", %{conn: conn} do

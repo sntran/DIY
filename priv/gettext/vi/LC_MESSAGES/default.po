@@ -445,7 +445,7 @@ msgstr "giá ở giữa (trung vị) của %{plans} gói điện cho mã ZIP c�
 msgid "the price that you gave"
 msgstr "giá do bạn nhập"
 
-#: lib/diy_web/device.ex:271
+#: lib/diy_web/device.ex:272
 #, elixir-autogen, elixir-format
 msgid "A different tab changed this build. This page shows that build now."
 msgstr "Một thẻ khác đã thay đổi mô hình này. Trang này hiện đang hiển thị mô hình đó."
@@ -595,12 +595,12 @@ msgstr "Ứng dụng không đọc được tệp này. Hãy mở tệp PDF củ
 msgid "The app now uses the price of your bill: %{price} for each kWh."
 msgstr "Ứng dụng hiện dùng giá trong hóa đơn của bạn: %{price} cho mỗi kWh."
 
-#: lib/diy_web/device.ex:87
+#: lib/diy_web/device.ex:91
 #, elixir-autogen, elixir-format
 msgid "The build is too large for this device. Remove some items."
 msgstr "Mô hình quá lớn cho thiết bị này. Hãy xóa bớt một số thiết bị trong nhà."
 
-#: lib/diy_web/device.ex:108
+#: lib/diy_web/device.ex:112
 #, elixir-autogen, elixir-format
 msgid "The build on this device comes from a newer version of the app. Load the page again."
 msgstr "Mô hình trên thiết bị này đến từ phiên bản mới hơn của ứng dụng. Hãy tải lại trang."
@@ -667,7 +667,7 @@ msgstr "Các con số này cho ra %{price} mỗi kWh. Hãy kiểm tra tổng ti�
 msgid "This app needs JavaScript. Turn on JavaScript in the browser."
 msgstr "Ứng dụng này cần JavaScript. Hãy bật JavaScript trong trình duyệt."
 
-#: lib/diy_web/device.ex:224
+#: lib/diy_web/device.ex:225
 #, elixir-autogen, elixir-format
 msgid "This device did not save the build: %{error}"
 msgstr "Thiết bị này chưa lưu được mô hình: %{error}"
@@ -1651,17 +1651,17 @@ msgstr "Lưu tệp của bản sao cũ"
 msgid "This device has a copy of an old build that the app cannot read."
 msgstr "Thiết bị này có bản sao của một mô hình cũ mà ứng dụng không đọc được."
 
-#: lib/diy_web/device.ex:267
+#: lib/diy_web/device.ex:268
 #, elixir-autogen, elixir-format
 msgid "The first read of the build on this device failed. This page shows that build now, without your new changes."
 msgstr "Lần đầu đọc mô hình trên thiết bị này bị lỗi. Trang này hiện đang hiển thị mô hình đó, không có các thay đổi mới của bạn."
 
-#: lib/diy_web/device.ex:328
+#: lib/diy_web/device.ex:329
 #, elixir-autogen, elixir-format
 msgid "The page cannot read the build on this device. It starts a new build, and keeps a copy of the old one in Settings."
 msgstr "Trang không đọc được mô hình trên thiết bị này. Trang bắt đầu một mô hình mới và giữ một bản sao của mô hình cũ trong Cài đặt."
 
-#: lib/diy_web/device.ex:281
+#: lib/diy_web/device.ex:282
 #, elixir-autogen, elixir-format
 msgid "The page cannot read the old build on this device. It keeps a copy of that build in Settings, and saves this one."
 msgstr "Trang không đọc được mô hình cũ trên thiết bị này. Trang giữ một bản sao của mô hình đó trong Cài đặt và lưu mô hình này."
