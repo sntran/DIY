@@ -318,6 +318,11 @@ configuration of the model with the fault, and TLC finds the fault:
 - **The news of a write goes in its transaction** (`Device.news.cfg`).
   With the news after the transaction, a tab that writes and then closes
   can leave the other tabs with an old build.
+- **A tab that takes a build does not ask for a copy** (`Device.take.cfg`).
+  Two tabs can show a text that the page cannot read. The first save keeps
+  a copy of it. Then the other tab takes the new build. If it still asks
+  for a copy, its next save writes a copy of that build over the copy of
+  the text. Then the text is lost.
 
 Other cases:
 

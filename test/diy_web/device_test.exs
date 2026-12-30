@@ -99,6 +99,27 @@ defmodule DIYWeb.DeviceTest do
     assert %{backup: false} = save(view)
   end
 
+  # The other tab wrote over the unreadable text, and kept its copy. A second
+  # copy would go over it.
+  test "a tab that takes the build of a different tab does not ask for a copy", %{conn: conn} do
+    other = door("planning")
+
+    for event <- ["device:changed", "device:conflict"] do
+      view = open(conn, %{"text" => "not a build", "stamp" => ""})
+      render_hook(view, event, Map.put(stored(other), "epoch", device(view).epoch))
+      assert build(view) == other
+
+      edit(view)
+      assert %{backup: false, base: base, epoch: epoch} = save(view)
+      assert base == other.stamp
+
+      # The browser refuses the database: the hook saw no stamp.
+      render_hook(view, "device:error", %{"error" => "full", "stamp" => "", "epoch" => epoch})
+      edit(view)
+      assert %{backup: false, base: ""} = save(view)
+    end
+  end
+
   test "a restore that is not a text, or is too large, gives a new build with a copy", %{
     conn: conn
   } do
@@ -303,8 +324,7 @@ defmodule DIYWeb.DeviceTest do
               ),
             max_runs: 100
           ) do
-      state = %{store: nil, stamps: [""], tabs: %{0 => tab(conn), 1 => tab(conn)}}
-
+      state = device_with(nil, conn)
       state = Enum.reduce(steps, state, &checked_step(&1, &2, conn))
       state = drain(state, conn)
 
@@ -320,13 +340,46 @@ defmodule DIYWeb.DeviceTest do
     end
   end
 
+  # The store has a text that the page cannot read, and the two tabs saw it.
+  # A save can fail: with no space (:full), or before the read of the store
+  # (:refuse). After each step, the store has the text, or the device has its
+  # copy.
+  property "two tabs keep a text that the page cannot read", %{conn: conn} do
+    # A copy over the copy needs some steps in order: so the lists are long,
+    # with few faults.
+    name =
+      frequency([{2, :edit}, {4, :hook}, {4, :view}, {1, member_of([:restart, :full, :refuse])}])
+
+    check all(
+            steps <- list_of({member_of([0, 1]), name}, min_length: 20, max_length: 40),
+            max_runs: 100
+          ) do
+      state = "not a build" |> device_with(conn) |> drain(conn)
+      steps |> Enum.reduce(state, &checked_step(&1, &2, conn)) |> drain(conn)
+    end
+  end
+
+  # A device with a text (or nil) in its store, and two tabs. old: this text.
+  # copy: the text under the key "backup". stamps: each stamp that was in the
+  # store.
+  defp device_with(text, conn) do
+    %{
+      store: text && %{"text" => text, "stamp" => ""},
+      old: text,
+      copy: nil,
+      stamps: [""],
+      tabs: %{0 => tab(conn), 1 => tab(conn)}
+    }
+  end
+
   defp tab(conn), do: %{view: mount(conn), queue: [:read], inbox: []}
 
-  # A step, and the check of the status of its tab after it.
+  # A step, and after it the checks of the status of its tab and of the copy.
   defp checked_step({t, _name} = step, state, conn) do
     state = step(step, state, conn)
     view = state.tabs[t].view
     if saved?(view), do: assert(build(view).stamp in state.stamps)
+    if state.old, do: assert(state.old in [stored_text(state)["text"], state.copy])
     state
   end
 
@@ -358,12 +411,30 @@ defmodule DIYWeb.DeviceTest do
           {:ok, build} = Build.from_json(save.text)
           text = %{"text" => save.text, "stamp" => build.stamp}
 
-          %{state | store: text, stamps: [build.stamp | state.stamps]}
+          copy = if save.backup && state.store, do: state.store["text"], else: state.copy
+
+          %{state | store: text, copy: copy, stamps: [build.stamp | state.stamps]}
           |> tell(t, {"device:saved", %{"stamp" => build.stamp}})
           |> update_in([:tabs, 1 - t, :queue], &(&1 ++ [:check]))
         else
           tell(state, t, {"device:conflict", Map.put(stored_text(state), "epoch", save.epoch)})
         end
+    end
+  end
+
+  # A save that fails. The hook tells the stamp that it saw. A different
+  # stamp gives a conflict before the write.
+  defp step({t, fail}, state, _conn) when fail in [:full, :refuse] do
+    seen = if fail == :full, do: stamp(state), else: ""
+
+    case state.tabs[t].queue do
+      [%{base: base, epoch: epoch} | rest] when fail == :refuse or base == seen ->
+        state
+        |> put_in([:tabs, t, :queue], rest)
+        |> tell(t, {"device:error", %{"error" => "x", "stamp" => seen, "epoch" => epoch}})
+
+      _queue ->
+        state
     end
   end
 
