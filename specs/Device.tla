@@ -40,10 +40,10 @@
 (*   first restore.                                                        *)
 (* - Reload: the page loads again. The hook and its queue go away.         *)
 (* - Fail: a save fails (the device has no space, or the browser refuses  *)
-(*   the database). The LiveView keeps its build, and takes the stored key *)
-(*   that the hook saw as the base: the next edit saves all the build      *)
-(*   again. A read can fail too: then the LiveView shows a new build, as   *)
-(*   for an empty store.                                                   *)
+(*   the database). The LiveView keeps its build, and takes the base of    *)
+(*   that save as its base: the next edit saves all the build again. A     *)
+(*   read can fail too: then the LiveView shows a new build, as for an     *)
+(*   empty store.                                                          *)
 (* - Clear: the user removes the data of the site. The browser closes the  *)
 (*   database, and the hook opens it again. A conflict with an empty store *)
 (*   does not empty the build: the LiveView saves its build again on the   *)
@@ -62,6 +62,16 @@
 (* But a text with no stamp has the key of an empty store. So the hook     *)
 (* keeps a copy of each text with no stamp, also when no tab asks for it   *)
 (* (ByBare = FALSE: it does not, and the save writes over the text).       *)
+(*                                                                         *)
+(* A text with a stamp gives a conflict then. The LiveView has edits that  *)
+(* are not in the store, and the text has no build to show. So the         *)
+(* LiveView keeps its build, and saves it again on the text, with a copy   *)
+(* (ByKeep = FALSE: it shows a new build, and the edits are lost).         *)
+(*                                                                         *)
+(* When the browser refuses the database, the hook does not see the store. *)
+(* So the error has the base of the save, and not the key of an empty      *)
+(* store (ByBase = FALSE: the next save gets a conflict with an older      *)
+(* build of the same tab, and the page shows that build).                  *)
 (*                                                                         *)
 (* An edit here is a number. A build is the set of its edits, with a       *)
 (* revision and a stamp. The stamp of a build is the number of the edit    *)
@@ -82,7 +92,9 @@ CONSTANTS
   Old,          \* TRUE: the store starts with a text that the page cannot read.
   OldStamp,     \* the stamp of that text (0: it has no stamp)
   ByTake,       \* TRUE: a tab that takes a build does not ask for a copy.
-  ByBare        \* TRUE: the hook keeps a copy of each text with no stamp.
+  ByBare,       \* TRUE: the hook keeps a copy of each text with no stamp.
+  ByKeep,       \* TRUE: a conflict with the text keeps the build of the tab.
+  ByBase        \* TRUE: an error always has the base of its save.
 
 VARIABLES
   store,      \* the stored build
@@ -186,17 +198,17 @@ Hook(t) ==
 
 \* A task of the hook of t fails, and the store does not change. A save
 \* fails after its read (the device has no space), or before it (the browser
-\* refuses the database), with no stored key. A read that fails gives an
-\* empty store at a restore, and no news after a write of a different tab.
+\* refuses the database): the error has the base of the save. A read that
+\* fails gives an empty store at a restore, and no news after a write of a
+\* different tab.
 Fail(t) ==
   /\ counts.fails < MaxFails
   /\ toHook[t] /= <<>>
   /\ LET m == Head(toHook[t]) IN
        CASE m.kind = "save" ->
-              \E seen \in {store, Empty} :
-                /\ seen = Empty \/ Key(store) = m.base
-                /\ toView' = [toView EXCEPT ![t] =
-                     Tell(t, [kind |-> "error", build |-> seen, epoch |-> m.epoch])]
+              \E key \in {m.base} \cup (IF ByBase THEN {} ELSE {Key(Empty)}) :
+                toView' = [toView EXCEPT ![t] =
+                  Tell(t, [kind |-> "error", key |-> key, epoch |-> m.epoch])]
          [] m.kind = "read" ->
               toView' = [toView EXCEPT ![t] = Tell(t, [kind |-> "restore", build |-> Empty])]
          [] OTHER -> UNCHANGED toView
@@ -239,17 +251,20 @@ View(t) ==
                  ELSE UNCHANGED <<view, base, epoch, fresh, ask, unread>>
               /\ toView' = [toView EXCEPT ![t] = Tail(@)]
               /\ UNCHANGED <<restoring, toHook>>
-         [] m.kind = "conflict" /\ Current(t, m) /\ m.build = Empty /\ ~restoring[t] ->
-              \* The store is empty: save the build again on it.
-              /\ base' = [base EXCEPT ![t] = Key(Empty)]
+         [] m.kind = "conflict" /\ Current(t, m) /\ ~restoring[t]
+              /\ (m.build = Empty \/ (ByKeep /\ m.build = Text)) ->
+              \* The store is empty, or has the text: save the build again on
+              \* it, with a copy of the text.
+              /\ base' = [base EXCEPT ![t] = Key(view[t])]
               /\ epoch' = [epoch EXCEPT ![t] = fresh]
               /\ fresh' = fresh + 1
               /\ toHook' = [toHook EXCEPT ![t] =
-                   Append(@, [kind |-> "save", build |-> view[t], base |-> Key(Empty),
-                              epoch |-> fresh, copy |-> ask[t]])]
+                   Append(@, [kind |-> "save", build |-> view[t], base |-> Key(m.build),
+                              epoch |-> fresh, copy |-> ask[t] \/ m.build = Text])]
               /\ ask' = [ask EXCEPT ![t] = FALSE]
+              /\ unread' = [unread EXCEPT ![t] = @ \/ m.build = Text]
               /\ toView' = [toView EXCEPT ![t] = Tail(@)]
-              /\ UNCHANGED <<view, restoring, unread>>
+              /\ UNCHANGED <<view, restoring>>
          [] m.kind = "conflict" /\ Current(t, m) ->
               /\ Take(t, m.build)
               /\ toView' = [toView EXCEPT ![t] = Tail(@)]
@@ -259,8 +274,8 @@ View(t) ==
               \* If the text is still there, the save asks for the copy again.
               \* (The LiveView forgets the text after its own save too: here
               \* it knows the text longer, and that is not a fault.)
-              /\ ask' = [ask EXCEPT ![t] = @ \/ (unread[t] /\ Key(m.build) = Key(Text))]
-              /\ base' = [base EXCEPT ![t] = Key(m.build)]
+              /\ ask' = [ask EXCEPT ![t] = @ \/ (unread[t] /\ m.key = Key(Text))]
+              /\ base' = [base EXCEPT ![t] = m.key]
               /\ epoch' = [epoch EXCEPT ![t] = fresh]
               /\ fresh' = fresh + 1
               /\ toView' = [toView EXCEPT ![t] = Tail(@)]
@@ -317,6 +332,11 @@ NoLostUpdate == stored \subseteq store.edits
 \* The text that the page cannot read stays on the device: in the store, or
 \* as the copy (until a clear).
 TextStays == Old /\ counts.clears = 0 => store = Text \/ copy
+
+\* With one tab, no other person changes the build. Then the page shows each
+\* edit, until a reconnect or a reload.
+EditsStay ==
+  \A t \in Tabs : Tabs = {t} /\ counts.restarts = 0 => 1..(next - 1) \subseteq view[t].edits
 
 \* When the edits stop and the messages arrive, each tab shows the stored
 \* build. Only with no fail and no clear: then a tab keeps its build until

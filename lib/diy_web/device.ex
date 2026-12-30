@@ -25,6 +25,10 @@ defmodule DIYWeb.Device do
     - `newer`: the stored build comes from a newer version of the app. The
       page does not write over it.
 
+  The page can find a text that it cannot read at a restore, or at a conflict
+  (when the read at the start failed). At a restore, it shows a new build. At
+  a conflict, it keeps its build, and saves it on the text.
+
   A LiveView changes the build only with `put_build/2`. When a build comes
   from the device (a restore, a conflict, or a different tab), the protocol
   calls `build_changed(socket)` of the LiveView, if it has one, before the
@@ -104,80 +108,61 @@ defmodule DIYWeb.Device do
   def saved?(%{build: %Build{stamp: stamp}, device: %{saved: stamp}}), do: true
   def saved?(_assigns), do: false
 
-  defguardp text?(text) when is_nil(text) or (is_binary(text) and byte_size(text) <= @max_text)
-
   @doc false
-  # Restore: only the first one, for a LiveView that waits.
-  def handle_event("device:restore", %{"text" => text, "stamp" => stamp}, socket)
-      when text?(text) and is_binary(stamp) do
+  # Restore: only the first one, for a LiveView that waits. A restore with no
+  # text at all is not an empty store: the page cannot read it.
+  def handle_event("device:restore", %{"stamp" => stamp} = params, socket)
+      when is_binary(stamp) do
     if socket.assigns.device.restoring do
       device = %{socket.assigns.device | restoring: false}
-      {:halt, socket |> assign(:device, device) |> take(text, stamp, false)}
-    else
-      {:halt, socket}
-    end
-  end
-
-  # A restore that the page cannot read (for example a text that is not a
-  # string, or a large text): a new build, as for an unreadable text.
-  def handle_event("device:restore", %{"stamp" => stamp}, socket) when is_binary(stamp) do
-    if socket.assigns.device.restoring do
-      device = %{socket.assigns.device | restoring: false}
-      {:halt, socket |> assign(:device, device) |> take(:unreadable, stamp, false)}
+      stored = params |> Map.get("text", :none) |> read()
+      {:halt, socket |> assign(:device, device) |> take(stored, stamp)}
     else
       {:halt, socket}
     end
   end
 
   # A save: the store has the build of the page now, not an unreadable text.
-  def handle_event("device:saved", %{"stamp" => stamp}, socket) when is_binary(stamp) do
-    {:halt, assign(socket, :device, %{socket.assigns.device | saved: stamp, unreadable: nil})}
+  # copy: the hook kept a copy that the page did not ask for. The read of
+  # the store failed before, so the page did not tell the user.
+  def handle_event("device:saved", %{"stamp" => stamp} = params, socket) when is_binary(stamp) do
+    device = %{socket.assigns.device | saved: stamp, unreadable: nil}
+    socket = assign(socket, :device, device)
+    {:halt, if(params["copy"] == true, do: tell_copy(socket), else: socket)}
   end
 
+  # A conflict: the store does not have the base of the save.
   def handle_event(
         "device:conflict",
         %{"text" => text, "stamp" => stamp, "epoch" => epoch},
         socket
       )
-      when text?(text) and is_binary(stamp) and is_integer(epoch) do
+      when is_binary(stamp) and is_integer(epoch) do
     device = socket.assigns.device
 
-    cond do
-      epoch != device.epoch or device.restoring ->
-        {:halt, socket}
-
-      # The store is empty (the user removed the data of the site): save the
-      # build again on it.
-      is_nil(text) ->
-        socket = assign(socket, :device, %{device | base: stamp, epoch: new_epoch()})
-        {:halt, put_build(socket, socket.assigns.build)}
-
-      true ->
-        {:halt,
-         socket
-         |> take(text, stamp, true)
-         |> LiveView.put_flash(
-           :info,
-           gettext("A different tab changed this build. This page shows that build now.")
-         )}
+    if epoch == device.epoch and not device.restoring do
+      {:halt, socket |> next_epoch() |> conflict(read(text), stamp)}
+    else
+      {:halt, socket}
     end
   end
 
   # A write of a different tab: a newer build shows at once.
   def handle_event("device:changed", %{"text" => text, "stamp" => stamp}, socket)
-      when text?(text) and is_binary(stamp) do
+      when is_binary(stamp) do
     with false <- socket.assigns.device.restoring,
-         {:ok, %Build{revision: revision}} <- Build.from_json(text),
+         {:ok, %Build{revision: revision}} = stored <- read(text),
          true <- revision > socket.assigns.build.revision do
-      {:halt, take(socket, text, stamp, true)}
+      {:halt, socket |> next_epoch() |> take(stored, stamp)}
     else
       _ -> {:halt, socket}
     end
   end
 
-  # A failed save: keep the build. The next save comes from the stored
-  # build, and has all the build. If the store still has a text that the
-  # page cannot read, the next save keeps a copy of it.
+  # A failed save: keep the build. stamp is the base of that save: the next
+  # save comes from the same stored build, and has all the build. If the
+  # store still has a text that the page cannot read, the next save keeps a
+  # copy of it.
   def handle_event(
         "device:error",
         %{"error" => error, "stamp" => stamp, "epoch" => epoch},
@@ -205,19 +190,68 @@ defmodule DIYWeb.Device do
   def handle_event("device:" <> _event, _params, socket), do: {:halt, socket}
   def handle_event(_event, _params, socket), do: {:cont, socket}
 
-  # Shows a stored build. outside: the build comes from outside, in a new
-  # epoch. A text that is not a build gives a new build: the next save keeps
-  # a copy of the text, and writes over it. A build of a newer version
-  # stops the saves.
-  defp take(socket, text, stamp, outside) do
-    socket |> take_build(text, stamp, outside) |> changed()
+  # What the device has: {:ok, build}, :empty, :newer (a build of a newer
+  # version of the app), or :unreadable (all other values).
+  defp read(nil), do: :empty
+
+  defp read(text) when is_binary(text) and byte_size(text) <= @max_text do
+    current = Build.version()
+
+    case Build.from_json(text) do
+      {:ok, build} -> {:ok, build}
+      {:error, {:version, version}} when version > current -> :newer
+      {:error, _reason} -> :unreadable
+    end
   end
 
-  defp changed(%{view: view} = socket) do
-    if function_exported?(view, :build_changed, 1), do: view.build_changed(socket), else: socket
+  defp read(_value), do: :unreadable
+
+  # The page takes a build from the device, or saves its build again: the
+  # answers to the old saves change nothing.
+  defp next_epoch(socket) do
+    assign(socket, :device, %{socket.assigns.device | epoch: new_epoch()})
   end
 
-  defp take_build(socket, text, stamp, outside) do
+  # The store is empty (the user removed the data of the site): save the
+  # build again on it.
+  defp conflict(socket, :empty, stamp) do
+    socket
+    |> assign(:device, %{socket.assigns.device | base: stamp})
+    |> put_build(socket.assigns.build)
+  end
+
+  # A text that the page cannot read has no build to show. So the page keeps
+  # its build, and saves it again on the text, with a copy of the text.
+  defp conflict(socket, :unreadable, stamp) do
+    device = %{socket.assigns.device | base: stamp, backup: true, unreadable: stamp}
+    socket |> assign(:device, device) |> tell_copy() |> put_build(socket.assigns.build)
+  end
+
+  defp conflict(socket, :newer, stamp), do: take(socket, :newer, stamp)
+
+  defp conflict(socket, stored, stamp) do
+    socket
+    |> take(stored, stamp)
+    |> LiveView.put_flash(
+      :info,
+      gettext("A different tab changed this build. This page shows that build now.")
+    )
+  end
+
+  defp tell_copy(socket) do
+    LiveView.put_flash(
+      socket,
+      :info,
+      gettext(
+        "The page cannot read the old build on this device. It keeps a copy of that build, and saves this one."
+      )
+    )
+  end
+
+  # Shows what the device has. A text that the page cannot read gives a new
+  # build: the next save keeps a copy of the text, and writes over it. A
+  # build of a newer version stops the saves.
+  defp take(socket, stored, stamp) do
     device = %{
       socket.assigns.device
       | base: stamp,
@@ -226,32 +260,37 @@ defmodule DIYWeb.Device do
         unreadable: nil
     }
 
-    device = if outside, do: %{device | epoch: new_epoch()}, else: device
-    current = Build.version()
+    socket |> take_build(stored, device) |> changed()
+  end
 
-    case {text, Build.from_json(text)} do
-      {_text, {:ok, build}} ->
-        socket |> assign(:device, %{device | newer: false}) |> assign(:build, build)
+  defp changed(%{view: view} = socket) do
+    if function_exported?(view, :build_changed, 1), do: view.build_changed(socket), else: socket
+  end
 
-      {nil, _error} ->
-        socket |> assign(:device, device) |> assign(:build, Build.new())
+  defp take_build(socket, {:ok, build}, device) do
+    socket |> assign(:device, %{device | newer: false}) |> assign(:build, build)
+  end
 
-      {_text, {:error, {:version, version}}} when version > current ->
-        socket
-        |> assign(:device, %{device | newer: true})
-        |> assign(:build, Build.new())
-        |> LiveView.put_flash(:error, newer())
+  defp take_build(socket, :empty, device) do
+    socket |> assign(:device, device) |> assign(:build, Build.new())
+  end
 
-      {_text, {:error, _reason}} ->
-        socket
-        |> assign(:device, %{device | backup: true, unreadable: stamp})
-        |> assign(:build, Build.new())
-        |> LiveView.put_flash(
-          :info,
-          gettext(
-            "The page cannot read the build on this device. It starts a new build, and keeps a copy of the old one."
-          )
-        )
-    end
+  defp take_build(socket, :newer, device) do
+    socket
+    |> assign(:device, %{device | newer: true})
+    |> assign(:build, Build.new())
+    |> LiveView.put_flash(:error, newer())
+  end
+
+  defp take_build(socket, :unreadable, device) do
+    socket
+    |> assign(:device, %{device | backup: true, unreadable: device.base})
+    |> assign(:build, Build.new())
+    |> LiveView.put_flash(
+      :info,
+      gettext(
+        "The page cannot read the build on this device. It starts a new build, and keeps a copy of the old one."
+      )
+    )
   end
 end

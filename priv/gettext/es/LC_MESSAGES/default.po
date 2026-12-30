@@ -445,7 +445,7 @@ msgstr "el precio del medio (la mediana) de %{plans} planes para su código post
 msgid "the price that you gave"
 msgstr "el precio que usted indicó"
 
-#: lib/diy_web/device.ex:161
+#: lib/diy_web/device.ex:237
 #, elixir-autogen, elixir-format
 msgid "A different tab changed this build. This page shows that build now."
 msgstr "Otra pestaña cambió este modelo. Esta página muestra ese modelo ahora."
@@ -595,12 +595,12 @@ msgstr "La app no puede leer este archivo. Abra el PDF de una EFL."
 msgid "The app now uses the price of your bill: %{price} for each kWh."
 msgstr "La app ahora usa el precio de su factura: %{price} por cada kWh."
 
-#: lib/diy_web/device.ex:78
+#: lib/diy_web/device.ex:82
 #, elixir-autogen, elixir-format
 msgid "The build is too large for this device. Remove some items."
 msgstr "El modelo es demasiado grande para este dispositivo. Borre algunos aparatos."
 
-#: lib/diy_web/device.ex:99
+#: lib/diy_web/device.ex:103
 #, elixir-autogen, elixir-format
 msgid "The build on this device comes from a newer version of the app. Load the page again."
 msgstr "El modelo de este dispositivo viene de una versión más nueva de la app. Cargue la página de nuevo."
@@ -615,7 +615,7 @@ msgstr "El archivo no es un modelo de esta app."
 msgid "The night must start and end at different hours."
 msgstr "La noche debe empezar y terminar a horas diferentes."
 
-#: lib/diy_web/device.ex:251
+#: lib/diy_web/device.ex:291
 #, elixir-autogen, elixir-format
 msgid "The page cannot read the build on this device. It starts a new build, and keeps a copy of the old one."
 msgstr "La página no puede leer el modelo de este dispositivo. Empieza un modelo nuevo y guarda una copia del anterior."
@@ -674,7 +674,7 @@ msgstr "Estos números dan %{price} por cada kWh. Revise el total y los kWh de l
 msgid "This app needs JavaScript. Turn on JavaScript in the browser."
 msgstr "Esta app necesita JavaScript. Active JavaScript en el navegador."
 
-#: lib/diy_web/device.ex:201
+#: lib/diy_web/device.ex:186
 #, elixir-autogen, elixir-format
 msgid "This device did not save the build: %{error}"
 msgstr "Este dispositivo no guardó el modelo: %{error}"
@@ -1647,3 +1647,8 @@ msgstr "Toca una habitación o un aparato para ver su nombre. Nada cambia."
 #, elixir-autogen, elixir-format
 msgid "The page then shows only the outside. The link still carries the rooms: a person sees them after Start from this house."
 msgstr "Entonces la página muestra solo el exterior. El enlace todavía lleva las habitaciones: una persona las ve después de Empezar con esta casa."
+
+#: lib/diy_web/device.ex:245
+#, elixir-autogen, elixir-format
+msgid "The page cannot read the old build on this device. It keeps a copy of that build, and saves this one."
+msgstr "La página no puede leer el modelo anterior de este dispositivo. Guarda una copia de ese modelo y guarda este."
