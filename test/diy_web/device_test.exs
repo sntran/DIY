@@ -340,10 +340,11 @@ defmodule DIYWeb.DeviceTest do
     end
   end
 
-  # The store has a text that the page cannot read, and the two tabs saw it.
-  # A save can fail: with no space (:full), or before the read of the store
-  # (:refuse). After each step, the store has the text, or the device has its
-  # copy.
+  # The store has a text that the page cannot read, with a stamp or with no
+  # stamp. The two tabs saw it, or the read of the first tab failed. A save
+  # can fail: with no space (:full), or before the read of the store
+  # (:refuse). A read can fail too (:refuse). After each step, the store has
+  # the text, or the device has its copy.
   property "two tabs keep a text that the page cannot read", %{conn: conn} do
     # A copy over the copy needs some steps in order: so the lists are long,
     # with few faults.
@@ -351,11 +352,13 @@ defmodule DIYWeb.DeviceTest do
       frequency([{2, :edit}, {4, :hook}, {4, :view}, {1, member_of([:restart, :full, :refuse])}])
 
     check all(
+            text <- member_of(["not a build", ~s({"version": 0, "stamp": "x"})]),
+            start <- member_of([[], [{0, :restart}, {0, :refuse}, {0, :view}]]),
             steps <- list_of({member_of([0, 1]), name}, min_length: 20, max_length: 40),
             max_runs: 100
           ) do
-      state = "not a build" |> device_with(conn) |> drain(conn)
-      steps |> Enum.reduce(state, &checked_step(&1, &2, conn)) |> drain(conn)
+      state = text |> device_with(conn) |> drain(conn)
+      (start ++ steps) |> Enum.reduce(state, &checked_step(&1, &2, conn)) |> drain(conn)
     end
   end
 
@@ -363,8 +366,10 @@ defmodule DIYWeb.DeviceTest do
   # copy: the text under the key "backup". stamps: each stamp that was in the
   # store.
   defp device_with(text, conn) do
+    stamp = if text && text =~ "stamp", do: "x", else: ""
+
     %{
-      store: text && %{"text" => text, "stamp" => ""},
+      store: text && %{"text" => text, "stamp" => stamp},
       old: text,
       copy: nil,
       stamps: [""],
@@ -411,7 +416,9 @@ defmodule DIYWeb.DeviceTest do
           {:ok, build} = Build.from_json(save.text)
           text = %{"text" => save.text, "stamp" => build.stamp}
 
-          copy = if save.backup && state.store, do: state.store["text"], else: state.copy
+          # The hook also keeps a copy of each text with no stamp.
+          copy? = state.store && (save.backup or stamp(state) == "")
+          copy = if copy?, do: state.store["text"], else: state.copy
 
           %{state | store: text, copy: copy, stamps: [build.stamp | state.stamps]}
           |> tell(t, {"device:saved", %{"stamp" => build.stamp}})
@@ -422,8 +429,9 @@ defmodule DIYWeb.DeviceTest do
     end
   end
 
-  # A save that fails. The hook tells the stamp that it saw. A different
-  # stamp gives a conflict before the write.
+  # A save or a read that fails. The hook tells the stamp that a save saw. A
+  # different stamp gives a conflict before the write. A read that fails
+  # gives an empty store at a restore, and no news.
   defp step({t, fail}, state, _conn) when fail in [:full, :refuse] do
     seen = if fail == :full, do: stamp(state), else: ""
 
@@ -432,6 +440,14 @@ defmodule DIYWeb.DeviceTest do
         state
         |> put_in([:tabs, t, :queue], rest)
         |> tell(t, {"device:error", %{"error" => "x", "stamp" => seen, "epoch" => epoch}})
+
+      [:read | rest] when fail == :refuse ->
+        state
+        |> put_in([:tabs, t, :queue], rest)
+        |> tell(t, {"device:restore", %{"text" => nil, "stamp" => ""}})
+
+      [:check | rest] when fail == :refuse ->
+        put_in(state, [:tabs, t, :queue], rest)
 
       _queue ->
         state

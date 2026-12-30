@@ -83,9 +83,9 @@ test("save refuses a stale base and gives the stored text", async () => {
 test("save keeps a copy of the stored text when the message asks for it", async () => {
   const factory = new IDBFactory()
   const store = await newStore(factory)
-  await saveOf(store, {text: "an old build", base: ""})
-  assert.deepEqual(await saveOf(store, {text: doc("e"), base: "", backup: true}), {saved: "e"})
-  assert.equal(await raw(factory, BACKUP), "an old build")
+  await saveOf(store, {text: doc("old"), base: ""})
+  assert.deepEqual(await saveOf(store, {text: doc("e"), base: "old", backup: true}), {saved: "e"})
+  assert.equal(await raw(factory, BACKUP), doc("old"))
   assert.equal(await raw(factory, KEY), doc("e"))
 })
 
@@ -94,6 +94,56 @@ test("a backup of no stored text writes no copy", async () => {
   const store = await newStore(factory)
   assert.deepEqual(await saveOf(store, {text: doc("f"), base: "", backup: true}), {saved: "f"})
   assert.equal(await raw(factory, BACKUP), undefined)
+})
+
+// Puts a value in a new store, as a text that the app did not write.
+async function put(factory, value) {
+  const db = await open(factory)
+  await new Promise((resolve) => {
+    const tx = db.transaction(STORE, "readwrite")
+    tx.objectStore(STORE).put(value, KEY)
+    tx.oncomplete = resolve
+  })
+}
+
+// A text with no stamp has the base of an empty store. So the page can
+// write over it, also when it did not see the text.
+test("save keeps a copy of each stored text with no stamp", async () => {
+  const object = fc.record({stamp: fc.string()}, {noNullPrototype: true})
+  const value = fc.oneof(fc.string(), fc.json(), fc.integer(), object)
+  await fc.assert(fc.asyncProperty(value.filter((one) => stampOf(one) === ""), fc.boolean(), async (old, backup) => {
+    const factory = new IDBFactory()
+    await put(factory, old)
+    const store = newStore(factory)
+    assert.deepEqual(await saveOf(store, {text: doc("a"), base: "", backup}), {saved: "a"})
+    assert.deepEqual(await raw(factory, BACKUP), old)
+
+    // The stored build has a stamp now: no new copy.
+    assert.deepEqual(await saveOf(store, {text: doc("b"), base: "a", backup: false}), {saved: "b"})
+    assert.deepEqual(await raw(factory, BACKUP), old)
+  }), {numRuns: 50})
+})
+
+test("a text that the hook could not read stays as a copy", async () => {
+  const factory = new IDBFactory()
+  await put(factory, "an old build")
+  let refused = 0
+  const once = {
+    open(...args) {
+      if (refused++ === 0) throw new Error("refused")
+      return factory.open(...args)
+    },
+  }
+  const hook = Object.assign(hookContext(), deviceHook({store: () => newStore(once), channel: () => null}))
+  hook.mounted()
+  await hook.queue
+  assert.deepEqual(hook.pushed.shift(), ["device:restore", {text: null, stamp: ""}])
+
+  hook.handlers["device:save"]({text: doc("a"), base: "", epoch: 1, backup: false})
+  await hook.queue
+  assert.deepEqual(hook.pushed.shift(), ["device:saved", {stamp: "a"}])
+  assert.equal(await raw(factory, KEY), doc("a"))
+  assert.equal(await raw(factory, BACKUP), "an old build")
 })
 
 test("save gives an error with the stored stamp when the transaction stops", async () => {
