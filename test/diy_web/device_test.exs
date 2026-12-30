@@ -419,18 +419,28 @@ defmodule DIYWeb.DeviceTest do
     assert flash(view, :info) =~ "A different tab changed this build"
   end
 
-  test "an error of an old epoch only shows", %{conn: conn} do
+  # The page made two changes, and the first save got a conflict. The error of
+  # the second save comes when the page shows the stored build.
+  test "an error of an old epoch changes nothing", %{conn: conn} do
     view = open(conn, empty())
     edit(view)
     %{epoch: epoch} = save(view)
-    mine = build(view)
+    other = door("planning")
+    render_hook(view, "device:conflict", Map.put(stored(other), "epoch", epoch))
+    before = device(view)
 
-    render_hook(view, "device:error", %{"error" => "full", "stamp" => "", "epoch" => epoch + 1})
-    assert flash(view, :error) =~ "This device did not save the build"
+    render_hook(view, "device:error", %{"error" => "full", "stamp" => "", "epoch" => epoch})
+    refute flash(view, :error) =~ "This device did not save the build"
+    assert {build(view), device(view)} == {other, before}
+  end
 
-    edit(view)
-    assert %{base: base} = save(view)
-    assert base == mine.stamp
+  test "an error of a save before a reconnect shows, also after the restore", %{conn: conn} do
+    view = mount(conn)
+    render_hook(view, "device:error", %{"error" => "full", "stamp" => "", "epoch" => 1})
+    first = door("planning")
+    render_hook(view, "device:restore", stored(first))
+    assert flash(view, :error) =~ "This device did not save the build: full"
+    assert build(view) == first
   end
 
   test "an event with bad parameters, or a large text, changes nothing", %{conn: conn} do

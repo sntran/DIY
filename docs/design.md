@@ -347,7 +347,9 @@ Other cases:
   the stored build, and has all the build. The page tells about the failed
   save until a save works, or until it shows the stored build of a conflict.
   When it takes a newer build of a different tab, the message stays: no
-  other message tells that the change is not on the device.
+  other message tells that the change is not on the device. An error of an
+  old epoch changes nothing. An error before the restore comes from a save
+  before a reconnect, and the page tells about it.
 - When the read at the start fails and the stored build is correct, the
   first save gets a conflict. The page shows the stored build, without the
   new changes, and tells that the first read failed. For all other

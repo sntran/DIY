@@ -170,7 +170,9 @@ defmodule DIYWeb.Device do
   # A failed save: keep the build. stamp is the base of that save: the next
   # save comes from the same stored build, and has all the build. If the
   # store still has a text that the page cannot read, the next save keeps a
-  # copy of it.
+  # copy of it. An error before the restore comes from a save of the page
+  # before a reconnect: only tell the user. An error of an old epoch changes
+  # nothing.
   def handle_event(
         "device:error",
         %{"error" => error, "stamp" => stamp, "epoch" => epoch},
@@ -179,17 +181,18 @@ defmodule DIYWeb.Device do
       when is_binary(error) and is_binary(stamp) and is_integer(epoch) do
     device = socket.assigns.device
 
-    socket =
-      if epoch == device.epoch and not device.restoring do
-        backup = device.backup or stamp == device.unreadable
-        assign(socket, :device, %{device | base: stamp, epoch: new_epoch(), backup: backup})
-      else
-        socket
-      end
+    cond do
+      device.restoring ->
+        {:halt, tell_error(socket, error)}
 
-    text = gettext("This device did not save the build: %{error}", error: error)
-    device = %{socket.assigns.device | error: text}
-    {:halt, socket |> assign(:device, device) |> LiveView.put_flash(:error, text)}
+      epoch == device.epoch ->
+        backup = device.backup or stamp == device.unreadable
+        device = %{device | base: stamp, epoch: new_epoch(), backup: backup}
+        {:halt, socket |> assign(:device, device) |> tell_error(error)}
+
+      true ->
+        {:halt, socket}
+    end
   end
 
   def handle_event("device:" <> _event, _params, socket), do: {:halt, socket}
@@ -215,6 +218,14 @@ defmodule DIYWeb.Device do
   # answers to the old saves change nothing.
   defp next_epoch(socket) do
     assign(socket, :device, %{socket.assigns.device | epoch: new_epoch()})
+  end
+
+  defp tell_error(socket, error) do
+    text = gettext("This device did not save the build: %{error}", error: error)
+
+    socket
+    |> assign(:device, %{socket.assigns.device | error: text})
+    |> LiveView.put_flash(:error, text)
   end
 
   # The message about a failed save goes. A different error stays.
