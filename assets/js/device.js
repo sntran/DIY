@@ -7,7 +7,8 @@
 //
 // - At the mount and after each reconnect, the hook reads the store and
 //   sends the text and its stamp ("device:restore"). The read waits for the
-//   saves before it, and a new read replaces an old one.
+//   saves before it, and a new read replaces an old one. failed is true when
+//   the read failed: then the LiveView does not know what the store has.
 // - After each change, the LiveView sends "device:save" with the new text,
 //   the base (the stamp of the stored build that the change comes from) and
 //   its epoch. The hook takes the saves in order. For each one, it reads and
@@ -83,12 +84,13 @@ export function open(factory) {
   })
 }
 
-// The store of the build in IndexedDB: read() gives the stored text, and
-// save(message, report, notify) does the compare and set. report gets the
-// result at the time of the observation: {conflict, stamp} in the
-// transaction, {saved, copy} or {error, stamp} at its end. copy: the store
-// kept a copy of the stored text, and the message did not ask for it. notify
-// runs in the transaction of a write.
+// The store of the build in IndexedDB: read() gives the stored text, or the
+// value of a different key (BACKUP: the old copy). save(message, report,
+// notify) does the compare and set. report gets the result at the time of
+// the observation: {conflict, stamp} in the transaction, {saved, copy} or
+// {error, stamp} at its end. copy: the store kept a copy of the stored text,
+// and the message did not ask for it. notify runs in the transaction of a
+// write.
 //
 // The store opens the database at the first use. The browser closes it
 // when the user removes the data of the site: then the store opens it
@@ -130,9 +132,9 @@ export function indexedStore(factory) {
   return {
     connection: connect,
 
-    read() {
+    read(key = KEY) {
       return run((db) => {
-        const request = db.transaction(STORE, "readonly").objectStore(STORE).get(KEY)
+        const request = db.transaction(STORE, "readonly").objectStore(STORE).get(key)
         return new Promise((resolve, reject) => {
           request.onsuccess = () => resolve(request.result === undefined ? null : request.result)
           request.onerror = () => reject(request.error)
@@ -248,7 +250,7 @@ export function deviceHook({store, channel}) {
         if (read !== this.reads) return undefined
         return s.read().then(
           (text) => this.push("device:restore", {text: textOf(text), stamp: stampOf(text)}),
-          () => this.push("device:restore", {text: null, stamp: ""}))
+          () => this.push("device:restore", {text: null, stamp: "", failed: true}))
       })
     },
 

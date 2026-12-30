@@ -15,16 +15,6 @@ defmodule DIYWeb.Settings do
   alias DIY.Catalog
   alias DIYWeb.{Format, MakerLink}
 
-  attr :locale, :string, default: "en", doc: "the language of the page"
-  attr :build, :map, required: true
-  attr :price, :map, required: true
-  attr :market, :map, required: true
-  attr :uploads, :map, required: true
-  attr :ha, :map, required: true, doc: "the link to Home Assistant (`DIYWeb.HomeAssistant`)"
-  attr :makers, :map, default: %{}, doc: "the direct links to the makers (`DIYWeb.MakerLink`)"
-  attr :zip_error, :string, default: nil, doc: "the error of the last ZIP code"
-  attr :zip_text, :string, default: nil, doc: "the text that the person typed, after an error"
-
   # The kinds of the hubs.
   @hubs ~w(home_assistant home_hub)
 
@@ -35,6 +25,17 @@ defmodule DIYWeb.Settings do
         {:ok, room} <- [Build.room(build, item.room)],
         do: %{item: item, room: room}
   end
+
+  attr :locale, :string, default: "en", doc: "the language of the page"
+  attr :build, :map, required: true
+  attr :price, :map, required: true
+  attr :market, :map, required: true
+  attr :uploads, :map, required: true
+  attr :ha, :map, required: true, doc: "the link to Home Assistant (`DIYWeb.HomeAssistant`)"
+  attr :makers, :map, default: %{}, doc: "the direct links to the makers (`DIYWeb.MakerLink`)"
+  attr :saved, :string, default: nil, doc: "the stamp of the stored build (`DIYWeb.Device`)"
+  attr :zip_error, :string, default: nil, doc: "the error of the last ZIP code"
+  attr :zip_text, :string, default: nil, doc: "the text that the person typed, after an error"
 
   def settings(assigns) do
     {:ok, place} = Zip.lookup(assigns.build.zip)
@@ -254,6 +255,23 @@ defmodule DIYWeb.Settings do
         >
           {gettext("Keep a file of the build")}
         </a>
+        <%!-- The hook shows this part when the device has a copy
+        (assets/js/old_copy.js). --%>
+        <div
+          id="old-copy"
+          phx-hook="OldCopy"
+          phx-update="ignore"
+          data-saved={@saved}
+          class="space-y-2"
+          hidden
+        >
+          <p class="text-sm">
+            {gettext("This device has a copy of an old build that the app cannot read.")}
+          </p>
+          <a id="old-copy-file" download="small-steps-home-old.json" class="btn btn-sm">
+            {gettext("Keep a file of the old copy")}
+          </a>
+        </div>
         <form id="import" phx-change="upload" phx-submit="upload">
           <label class="text-sm">
             {gettext("Open a file of a build")}

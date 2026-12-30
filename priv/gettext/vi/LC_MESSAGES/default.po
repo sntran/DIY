@@ -46,12 +46,12 @@ msgstr "Ngôi nhà tôi đang lên kế hoạch"
 msgid "A house like mine"
 msgstr "Một ngôi nhà giống nhà tôi"
 
-#: lib/diy_web/components/settings.ex:126
+#: lib/diy_web/components/settings.ex:127
 #, elixir-autogen, elixir-format
 msgid "A plan with a different price at night (for example, free nights): the price and the hours of the night."
 msgstr "Gói điện có giá khác vào ban đêm (ví dụ, miễn phí ban đêm): giá và các giờ ban đêm."
 
-#: lib/diy_web/components/settings.ex:132
+#: lib/diy_web/components/settings.ex:133
 #, elixir-autogen, elixir-format
 msgid "At night (cents)"
 msgstr "Ban đêm (xu)"
@@ -76,7 +76,7 @@ msgstr "Hóa đơn"
 msgid "Build a model of your house. See your power bill at once, and then see what each change does."
 msgstr "Tạo mô hình ngôi nhà của bạn. Xem ngay hóa đơn tiền điện, rồi xem mỗi thay đổi tác động ra sao."
 
-#: lib/diy_web/components/settings.ex:64
+#: lib/diy_web/components/settings.ex:65
 #, elixir-autogen, elixir-format
 msgid "Change"
 msgstr "Thay đổi"
@@ -96,13 +96,13 @@ msgstr "Sưởi bằng điện"
 msgid "Find your next small step"
 msgstr "Tìm bước nhỏ tiếp theo của bạn"
 
-#: lib/diy_web/components/settings.ex:189
+#: lib/diy_web/components/settings.ex:190
 #: lib/diy_web/components/start.ex:272
 #, elixir-autogen, elixir-format
 msgid "Floors"
 msgstr "Số tầng"
 
-#: lib/diy_web/components/settings.ex:142
+#: lib/diy_web/components/settings.ex:143
 #, elixir-autogen, elixir-format
 msgid "From (hour)"
 msgstr "Từ (giờ)"
@@ -118,7 +118,7 @@ msgstr "Gas"
 msgid "Give the size of the lot, if you know it. Then start from a house like the one that you plan, or from nothing."
 msgstr "Nhập diện tích lô đất, nếu bạn biết. Sau đó bắt đầu từ một ngôi nhà giống ngôi nhà bạn đang lên kế hoạch, hoặc từ đầu."
 
-#: lib/diy_web/components/settings.ex:197
+#: lib/diy_web/components/settings.ex:198
 #: lib/diy_web/components/start.ex:294
 #, elixir-autogen, elixir-format
 msgid "Heat"
@@ -134,7 +134,7 @@ msgstr "Bơm nhiệt"
 msgid "House"
 msgstr "Nhà"
 
-#: lib/diy_web/components/settings.ex:88
+#: lib/diy_web/components/settings.ex:89
 #, elixir-autogen, elixir-format
 msgid "I choose my retail plan"
 msgstr "Tôi tự chọn gói điện"
@@ -149,7 +149,7 @@ msgstr "Tôi đang sống trong ngôi nhà này."
 msgid "I look at a lot or a new build."
 msgstr "Tôi đang xem một lô đất hoặc một ngôi nhà mới xây."
 
-#: lib/diy_web/components/settings.ex:255
+#: lib/diy_web/components/settings.ex:256
 #, elixir-autogen, elixir-format
 msgid "Keep a file of the build"
 msgstr "Lưu tệp mô hình"
@@ -165,12 +165,12 @@ msgstr "Ngôn ngữ"
 msgid "Large"
 msgstr "Lớn"
 
-#: lib/diy_web/components/settings.ex:120
+#: lib/diy_web/components/settings.ex:121
 #, elixir-autogen, elixir-format
 msgid "Leave it empty to use the typical price. Then the app also forgets the kWh of your bill."
 msgstr "Để trống để dùng giá thông thường. Khi đó ứng dụng cũng xóa số kWh trong hóa đơn của bạn."
 
-#: lib/diy_web/components/settings.ex:162
+#: lib/diy_web/components/settings.ex:163
 #, elixir-autogen, elixir-format
 msgid "Leave the price empty for one price at all hours."
 msgstr "Để trống giá nếu mọi giờ có cùng một giá."
@@ -185,7 +185,7 @@ msgstr "Vừa"
 msgid "My house"
 msgstr "Nhà của tôi"
 
-#: lib/diy_web/components/settings.ex:85
+#: lib/diy_web/components/settings.ex:86
 #, elixir-autogen, elixir-format
 msgid "My utility is a city utility or a co-op"
 msgstr "Công ty điện của tôi thuộc thành phố hoặc hợp tác xã"
@@ -195,7 +195,7 @@ msgstr "Công ty điện của tôi thuộc thành phố hoặc hợp tác xã"
 msgid "Next"
 msgstr "Tiếp"
 
-#: lib/diy_web/components/settings.ex:81
+#: lib/diy_web/components/settings.ex:82
 #, elixir-autogen, elixir-format
 msgid "No retail choice: a city utility or a co-op sells the power."
 msgstr "Không được chọn nhà cung cấp: công ty điện của thành phố hoặc hợp tác xã bán điện."
@@ -205,7 +205,7 @@ msgstr "Không được chọn nhà cung cấp: công ty điện của thành ph
 msgid "Not saved yet"
 msgstr "Chưa lưu"
 
-#: lib/diy_web/components/settings.ex:97
+#: lib/diy_web/components/settings.ex:98
 #, elixir-autogen, elixir-format
 msgid "Now: %{price} for each kWh, %{source}."
 msgstr "Hiện tại: %{price} mỗi kWh, %{source}."
@@ -215,7 +215,7 @@ msgstr "Hiện tại: %{price} mỗi kWh, %{source}."
 msgid "One acre is 43,560 square feet."
 msgstr "Một mẫu Anh (acre) là 43,560 ft²."
 
-#: lib/diy_web/components/settings.ex:259
+#: lib/diy_web/components/settings.ex:277
 #, elixir-autogen, elixir-format
 msgid "Open a file of a build"
 msgstr "Mở tệp của một mô hình"
@@ -230,17 +230,17 @@ msgstr "Gói điện"
 msgid "Power"
 msgstr "Nguồn điện"
 
-#: lib/diy_web/components/settings.ex:271
+#: lib/diy_web/components/settings.ex:289
 #, elixir-autogen, elixir-format
 msgid "Remove this build from this device and start again?"
 msgstr "Xóa mô hình này khỏi thiết bị và bắt đầu lại?"
 
-#: lib/diy_web/components/settings.ex:78
+#: lib/diy_web/components/settings.ex:79
 #, elixir-autogen, elixir-format
 msgid "Retail choice."
 msgstr "Được chọn nhà cung cấp điện."
 
-#: lib/diy_web/components/settings.ex:75
+#: lib/diy_web/components/settings.ex:76
 #, elixir-autogen, elixir-format
 msgid "Retail choice: %{utility} delivers the power."
 msgstr "Được chọn nhà cung cấp điện: %{utility} phân phối điện."
@@ -250,13 +250,13 @@ msgstr "Được chọn nhà cung cấp điện: %{utility} phân phối điện
 msgid "Rooms"
 msgstr "Phòng"
 
-#: lib/diy_web/components/settings.ex:117
-#: lib/diy_web/components/settings.ex:159
+#: lib/diy_web/components/settings.ex:118
+#: lib/diy_web/components/settings.ex:160
 #, elixir-autogen, elixir-format
 msgid "Save"
 msgstr "Lưu"
 
-#: lib/diy_web/components/settings.ex:208
+#: lib/diy_web/components/settings.ex:209
 #, elixir-autogen, elixir-format
 msgid "Save the house"
 msgstr "Lưu ngôi nhà"
@@ -272,12 +272,12 @@ msgid "See my house"
 msgstr "Xem nhà của tôi"
 
 #: lib/diy_web/components/layouts.ex:104
-#: lib/diy_web/components/settings.ex:45
+#: lib/diy_web/components/settings.ex:46
 #, elixir-autogen, elixir-format
 msgid "Settings"
 msgstr "Cài đặt"
 
-#: lib/diy_web/components/settings.ex:171
+#: lib/diy_web/components/settings.ex:172
 #, elixir-autogen, elixir-format
 msgid "Size (sq ft)"
 msgstr "Diện tích (ft²)"
@@ -287,8 +287,8 @@ msgstr "Diện tích (ft²)"
 msgid "Small"
 msgstr "Nhỏ"
 
-#: lib/diy_web/components/settings.ex:266
-#: lib/diy_web/components/settings.ex:274
+#: lib/diy_web/components/settings.ex:284
+#: lib/diy_web/components/settings.ex:292
 #, elixir-autogen, elixir-format
 msgid "Start again"
 msgstr "Bắt đầu lại"
@@ -318,17 +318,17 @@ msgstr "Bước 2/2"
 msgid "The ZIP code gives the weather history of the place and the price of power. It stays on this device."
 msgstr "Mã ZIP cho biết lịch sử thời tiết của nơi đó và giá điện. Mã này chỉ lưu trên thiết bị này."
 
-#: lib/diy_web/components/settings.ex:243
+#: lib/diy_web/components/settings.ex:244
 #, elixir-autogen, elixir-format
 msgid "The file of your build"
 msgstr "Tệp mô hình của bạn"
 
-#: lib/diy_web/components/settings.ex:211
+#: lib/diy_web/components/settings.ex:212
 #, elixir-autogen, elixir-format
 msgid "The heat here is for the preset only. The items of the rooms give the estimate."
 msgstr "Kiểu sưởi ở đây chỉ dùng cho nhà mẫu. Các thiết bị trong phòng mới quyết định ước tính."
 
-#: lib/diy_web/components/settings.ex:168
+#: lib/diy_web/components/settings.ex:169
 #, elixir-autogen, elixir-format
 msgid "The house"
 msgstr "Ngôi nhà"
@@ -343,12 +343,12 @@ msgstr "Lô đất và ngôi nhà"
 msgid "The parts of your build"
 msgstr "Các phần của mô hình"
 
-#: lib/diy_web/components/settings.ex:50
+#: lib/diy_web/components/settings.ex:51
 #, elixir-autogen, elixir-format
 msgid "The place"
 msgstr "Địa điểm"
 
-#: lib/diy_web/components/settings.ex:95
+#: lib/diy_web/components/settings.ex:96
 #, elixir-autogen, elixir-format
 msgid "The price of power"
 msgstr "Giá điện"
@@ -368,7 +368,7 @@ msgstr "Diện tích lô đất (ft²)"
 msgid "The year that the house was built"
 msgstr "Năm xây nhà"
 
-#: lib/diy_web/components/settings.ex:151
+#: lib/diy_web/components/settings.ex:152
 #, elixir-autogen, elixir-format
 msgid "To (hour)"
 msgstr "Đến (giờ)"
@@ -383,12 +383,12 @@ msgstr "Rất lớn"
 msgid "Where is the house?"
 msgstr "Ngôi nhà ở đâu?"
 
-#: lib/diy_web/components/settings.ex:180
+#: lib/diy_web/components/settings.ex:181
 #, elixir-autogen, elixir-format
 msgid "Year built"
 msgstr "Năm xây"
 
-#: lib/diy_web/components/settings.ex:245
+#: lib/diy_web/components/settings.ex:246
 #, elixir-autogen, elixir-format
 msgid "Your build stays on this device. Keep a file of it, or open it on a different device."
 msgstr "Mô hình của bạn chỉ lưu trên thiết bị này. Hãy lưu một tệp, hoặc mở nó trên thiết bị khác."
@@ -398,18 +398,18 @@ msgstr "Mô hình của bạn chỉ lưu trên thiết bị này. Hãy lưu mộ
 msgid "Your build stays on this device. The server keeps no copy."
 msgstr "Mô hình của bạn chỉ lưu trên thiết bị này. Máy chủ không giữ bản sao nào."
 
-#: lib/diy_web/components/settings.ex:105
+#: lib/diy_web/components/settings.ex:106
 #, elixir-autogen, elixir-format
 msgid "Your price, in cents for one kWh (the total of the bill ÷ the kWh of the bill)"
 msgstr "Giá của bạn, tính bằng xu cho mỗi kWh (tổng tiền hóa đơn ÷ số kWh của hóa đơn)"
 
-#: lib/diy_web/components/settings.ex:53
+#: lib/diy_web/components/settings.ex:54
 #: lib/diy_web/components/start.ex:105
 #, elixir-autogen, elixir-format
 msgid "ZIP code"
 msgstr "Mã ZIP"
 
-#: lib/diy_web/components/settings.ex:137
+#: lib/diy_web/components/settings.ex:138
 #, elixir-autogen, elixir-format
 msgid "none"
 msgstr "không có"
@@ -445,7 +445,7 @@ msgstr "giá ở giữa (trung vị) của %{plans} gói điện cho mã ZIP c�
 msgid "the price that you gave"
 msgstr "giá do bạn nhập"
 
-#: lib/diy_web/device.ex:237
+#: lib/diy_web/device.ex:272
 #, elixir-autogen, elixir-format
 msgid "A different tab changed this build. This page shows that build now."
 msgstr "Một thẻ khác đã thay đổi mô hình này. Trang này hiện đang hiển thị mô hình đó."
@@ -595,12 +595,12 @@ msgstr "Ứng dụng không đọc được tệp này. Hãy mở tệp PDF củ
 msgid "The app now uses the price of your bill: %{price} for each kWh."
 msgstr "Ứng dụng hiện dùng giá trong hóa đơn của bạn: %{price} cho mỗi kWh."
 
-#: lib/diy_web/device.ex:82
+#: lib/diy_web/device.ex:91
 #, elixir-autogen, elixir-format
 msgid "The build is too large for this device. Remove some items."
 msgstr "Mô hình quá lớn cho thiết bị này. Hãy xóa bớt một số thiết bị trong nhà."
 
-#: lib/diy_web/device.ex:103
+#: lib/diy_web/device.ex:112
 #, elixir-autogen, elixir-format
 msgid "The build on this device comes from a newer version of the app. Load the page again."
 msgstr "Mô hình trên thiết bị này đến từ phiên bản mới hơn của ứng dụng. Hãy tải lại trang."
@@ -614,11 +614,6 @@ msgstr "Tệp này không phải là mô hình của ứng dụng này."
 #, elixir-autogen, elixir-format
 msgid "The night must start and end at different hours."
 msgstr "Ban đêm phải bắt đầu và kết thúc ở hai giờ khác nhau."
-
-#: lib/diy_web/device.ex:291
-#, elixir-autogen, elixir-format
-msgid "The page cannot read the build on this device. It starts a new build, and keeps a copy of the old one."
-msgstr "Trang không đọc được mô hình trên thiết bị này. Trang bắt đầu một mô hình mới và giữ một bản sao của mô hình cũ."
 
 #: lib/diy_web/live/home_live.ex:598
 #, elixir-autogen, elixir-format
@@ -672,7 +667,7 @@ msgstr "Các con số này cho ra %{price} mỗi kWh. Hãy kiểm tra tổng ti�
 msgid "This app needs JavaScript. Turn on JavaScript in the browser."
 msgstr "Ứng dụng này cần JavaScript. Hãy bật JavaScript trong trình duyệt."
 
-#: lib/diy_web/device.ex:186
+#: lib/diy_web/device.ex:225
 #, elixir-autogen, elixir-format
 msgid "This device did not save the build: %{error}"
 msgstr "Thiết bị này chưa lưu được mô hình: %{error}"
@@ -1646,7 +1641,27 @@ msgstr "Chạm vào một phòng hoặc một thiết bị để xem tên. Khôn
 msgid "The page then shows only the outside. The link still carries the rooms: a person sees them after Start from this house."
 msgstr "Khi đó trang chỉ hiện bên ngoài. Liên kết vẫn mang các phòng: người khác thấy chúng sau khi bấm Bắt đầu từ ngôi nhà này."
 
-#: lib/diy_web/device.ex:245
+#: lib/diy_web/components/settings.ex:272
 #, elixir-autogen, elixir-format
-msgid "The page cannot read the old build on this device. It keeps a copy of that build, and saves this one."
-msgstr "Trang không đọc được mô hình cũ trên thiết bị này. Trang giữ một bản sao của mô hình đó và lưu mô hình này."
+msgid "Keep a file of the old copy"
+msgstr "Lưu tệp của bản sao cũ"
+
+#: lib/diy_web/components/settings.ex:269
+#, elixir-autogen, elixir-format
+msgid "This device has a copy of an old build that the app cannot read."
+msgstr "Thiết bị này có bản sao của một mô hình cũ mà ứng dụng không đọc được."
+
+#: lib/diy_web/device.ex:268
+#, elixir-autogen, elixir-format
+msgid "The first read of the build on this device failed. This page shows that build now, without your new changes."
+msgstr "Lần đầu đọc mô hình trên thiết bị này bị lỗi. Trang này hiện đang hiển thị mô hình đó, không có các thay đổi mới của bạn."
+
+#: lib/diy_web/device.ex:329
+#, elixir-autogen, elixir-format
+msgid "The page cannot read the build on this device. It starts a new build, and keeps a copy of the old one in Settings."
+msgstr "Trang không đọc được mô hình trên thiết bị này. Trang bắt đầu một mô hình mới và giữ một bản sao của mô hình cũ trong Cài đặt."
+
+#: lib/diy_web/device.ex:282
+#, elixir-autogen, elixir-format
+msgid "The page cannot read the old build on this device. It keeps a copy of that build in Settings, and saves this one."
+msgstr "Trang không đọc được mô hình cũ trên thiết bị này. Trang giữ một bản sao của mô hình đó trong Cài đặt và lưu mô hình này."

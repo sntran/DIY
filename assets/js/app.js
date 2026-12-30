@@ -5,6 +5,7 @@ import {LiveSocket} from "phoenix_live_view"
 import {hooks as colocatedHooks} from "phoenix-colocated/diy"
 import topbar from "../vendor/topbar"
 import {deviceHook, storeOf, CHANNEL} from "./device.js"
+import {oldCopyHook} from "./old_copy.js"
 import {sheetHook} from "./sheet.js"
 import {shareHook} from "./share.js"
 import {stageHook} from "./stage.js"
@@ -16,15 +17,18 @@ import {homeAssistantHook, browserParts, signInHook, signInParts} from "./home_a
 import {makerLinkHook, makerParts} from "./maker_link.js"
 
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
+const store = storeOf(window)
 const liveSocket = new LiveSocket("/live", Socket, {
   params: {_csrf_token: csrfToken},
   hooks: {
     ...colocatedHooks,
     // The build on the device (assets/js/device.js).
     Device: deviceHook({
-      store: () => storeOf(window),
+      store: () => store,
       channel: () => typeof BroadcastChannel === "function" ? new BroadcastChannel(CHANNEL) : null,
     }),
+    // The file of the old copy (assets/js/old_copy.js).
+    OldCopy: oldCopyHook(store),
     // A sheet over the page: the Escape key and the focus (assets/js/sheet.js).
     Sheet: sheetHook,
     // The share of the link of a house (assets/js/share.js).

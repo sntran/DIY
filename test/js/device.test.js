@@ -129,6 +129,7 @@ test("save keeps a copy of the stored text when the message asks for it", async 
   assert.deepEqual(await saveOf(store, {text: doc("e"), base: "old", backup: true}), {saved: "e", copy: false})
   assert.equal(await raw(factory, BACKUP), doc("old"))
   assert.equal(await raw(factory, KEY), doc("e"))
+  assert.equal(await store.read(BACKUP), doc("old"))
 })
 
 test("a backup of no stored text writes no copy", async () => {
@@ -180,7 +181,7 @@ test("a text that the hook could not read stays as a copy", async () => {
   const hook = Object.assign(hookContext(), deviceHook({store: () => newStore(once), channel: () => null}))
   hook.mounted()
   await hook.queue
-  assert.deepEqual(hook.pushed.shift(), ["device:restore", {text: null, stamp: ""}])
+  assert.deepEqual(hook.pushed.shift(), ["device:restore", {text: null, stamp: "", failed: true}])
 
   hook.handlers["device:save"]({text: doc("a"), base: "", epoch: 1, backup: false})
   await hook.queue
@@ -517,14 +518,14 @@ test("the hook gives the errors of the store", async () => {
   hook.destroyed()
 })
 
-test("the hook restores an empty build when the read fails", async () => {
+test("the hook tells the LiveView that the read failed", async () => {
   const hook = Object.assign(hookContext(), deviceHook({
     store: () => ({read: () => Promise.reject(new Error("no")), save() {}}),
     channel: bus(),
   }))
   hook.mounted()
   await hook.queue
-  assert.deepEqual(hook.pushed, [["device:restore", {text: null, stamp: ""}]])
+  assert.deepEqual(hook.pushed, [["device:restore", {text: null, stamp: "", failed: true}]])
   // A write of a different tab, with a read that fails, sends nothing.
   hook.channel.onmessage({data: "write"})
   await hook.queue
