@@ -15,17 +15,6 @@ defmodule DIYWeb.Settings do
   alias DIY.Catalog
   alias DIYWeb.{Format, MakerLink}
 
-  attr :locale, :string, default: "en", doc: "the language of the page"
-  attr :build, :map, required: true
-  attr :price, :map, required: true
-  attr :market, :map, required: true
-  attr :uploads, :map, required: true
-  attr :ha, :map, required: true, doc: "the link to Home Assistant (`DIYWeb.HomeAssistant`)"
-  attr :makers, :map, default: %{}, doc: "the direct links to the makers (`DIYWeb.MakerLink`)"
-  attr :saved, :string, default: nil, doc: "the stamp of the stored build (`DIYWeb.Device`)"
-  attr :zip_error, :string, default: nil, doc: "the error of the last ZIP code"
-  attr :zip_text, :string, default: nil, doc: "the text that the person typed, after an error"
-
   # The kinds of the hubs.
   @hubs ~w(home_assistant home_hub)
 
@@ -36,6 +25,17 @@ defmodule DIYWeb.Settings do
         {:ok, room} <- [Build.room(build, item.room)],
         do: %{item: item, room: room}
   end
+
+  attr :locale, :string, default: "en", doc: "the language of the page"
+  attr :build, :map, required: true
+  attr :price, :map, required: true
+  attr :market, :map, required: true
+  attr :uploads, :map, required: true
+  attr :ha, :map, required: true, doc: "the link to Home Assistant (`DIYWeb.HomeAssistant`)"
+  attr :makers, :map, default: %{}, doc: "the direct links to the makers (`DIYWeb.MakerLink`)"
+  attr :saved, :string, default: nil, doc: "the stamp of the stored build (`DIYWeb.Device`)"
+  attr :zip_error, :string, default: nil, doc: "the error of the last ZIP code"
+  attr :zip_text, :string, default: nil, doc: "the text that the person typed, after an error"
 
   def settings(assigns) do
     {:ok, place} = Zip.lookup(assigns.build.zip)
