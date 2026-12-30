@@ -35,10 +35,10 @@ export const KEY = "build"
 export const BACKUP = "backup"
 export const CHANNEL = "diy.build"
 
-// The server closes the connection when a message has more than 1 MiB
-// (max_frame_size in lib/diy_web/endpoint.ex). MAX_TEXT is the largest
-// size of a stored text in a message, in bytes: it leaves some space for the
-// other parts of the message.
+// The server closes the connection for a frame of more than 1 MiB
+// (max_frame_size in lib/diy_web/endpoint.ex), and the Worker gives it each
+// message as one frame. MAX_TEXT is the largest size of a stored text in a
+// message, in bytes: it leaves some space for the other parts of the message.
 export const MAX_TEXT = 1000 * 1000
 
 // The form of a stamp. The app makes stamps of 16 of these characters.

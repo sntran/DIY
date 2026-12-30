@@ -266,8 +266,8 @@ does not make these copies the same.
 
 `assets/js/device.js` (the hook `Device`) and `DIYWeb.Device` (the
 LiveView part) do the protocol. The TLA+ model `specs/Device.tla` checks
-it with two and three tabs, with reconnects, reloads, a failed write or
-read, and a cleared store.
+it with one, two and three tabs, with reconnects, reloads, a failed write
+or read, and a cleared store.
 
 1. At the mount and after each reconnect, the hook reads the store and
    sends the text and its stamp (`device:restore`). The LiveView shows
@@ -351,14 +351,16 @@ Other cases:
   this tab then closes its connection, so that the new version does not
   wait.
 - A text that the page cannot read (also a value that is not a text, or a
-  text of more than 512 KiB) gives a new build. The next save keeps a copy
-  of the old text under the key `backup`, and the page tells the user. If
-  that save fails, the save after it keeps the copy.
-- The server closes the connection for a message of more than 1 MiB, or
-  with incorrect Unicode. The page would then connect again with the same
-  message, with no end. So the hook sends `false` in place of such a text,
-  and also for a value that is not a text. For the page, it is a text that
-  it cannot read. The hook takes a stamp only in the form of the app.
+  text of more than 512 KiB) gives a new build at a restore. At a conflict,
+  the page keeps its build. The next save keeps a copy of the old text under
+  the key `backup`, and the page tells the user. If that save fails, the
+  save after it keeps the copy.
+- The Worker gives each message to the server as one frame. The server
+  closes the connection for a frame of more than 1 MiB, or with incorrect
+  Unicode. The page would then connect again with the same message, with no
+  end. So the hook sends `false` in place of such a text, and also for a
+  value that is not a text. For the page, it is a text that it cannot read.
+  The hook takes a stamp only in the form of the app.
 - The page does not save a build of more than 512 KiB.
 - A build of a newer version of the app stops the saves, and the page
   asks the user to load the page again.

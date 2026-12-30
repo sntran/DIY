@@ -1,5 +1,6 @@
 // The tests of assets/js/device.js: the build on the device, in IndexedDB
 // (fake-indexeddb gives the same transactions in Node.js).
+import {readFileSync} from "node:fs"
 import {test} from "node:test"
 import assert from "node:assert/strict"
 import fc from "fast-check"
@@ -69,6 +70,17 @@ test("textOf gives the text, null for an empty store, or false", () => {
   for (const value of [`${large}a`, "\u0001".repeat(MAX_TEXT / 5), "\ud800", "a\udc00b", 5, {stamp: "a"}, 5n]) {
     assert.equal(textOf(value), false)
   }
+})
+
+test("the largest message is smaller than the largest frame of the server", () => {
+  const endpoint = readFileSync(new URL("../../lib/diy_web/endpoint.ex", import.meta.url), "utf8")
+  const frame = Number(/max_frame_size: ([\d_]+)/.exec(endpoint)[1].replaceAll("_", ""))
+  const text = textOf("a".repeat(MAX_TEXT - 2))
+  const stamp = stampOf(doc("a".repeat(64)))
+  assert.equal(text.length + stamp.length, MAX_TEXT + 62)
+  // The other parts of a message of LiveView need less than 1000 bytes.
+  const value = {text, stamp, epoch: Number.MAX_SAFE_INTEGER}
+  assert.ok(JSON.stringify(value).length + 1000 < frame)
 })
 
 // The server closes the connection for a message that it cannot decode, or
@@ -177,7 +189,7 @@ test("a text that the hook could not read stays as a copy", async () => {
   assert.equal(await raw(factory, BACKUP), "an old build")
 })
 
-test("save gives an error with the stored stamp when the transaction stops", async () => {
+test("save gives an error with the base of the save when the transaction stops", async () => {
   const store = await newStore()
   await saveOf(store, {text: doc("g"), base: ""})
   const result = await saveOf(store, {text: bad, base: "g"})
@@ -338,7 +350,7 @@ test("storeOf opens the database of the window", async () => {
 // one, and keeps its queue after a conflict. Each hook takes one save at a
 // time, and the saves of the two tabs run at the same time. A conflict of
 // the current epoch makes the tab show the stored build, in a new epoch; an
-// error takes the stored stamp as the base. Some saves fail. An edit that
+// error takes the base of its save as the base. Some saves fail. An edit that
 // was stored stays stored (no lost update).
 test("two tabs never lose a stored edit", async () => {
   const action = fc.record({

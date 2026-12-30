@@ -497,7 +497,7 @@ defmodule DIYWeb.DeviceTest do
     state = step(step, state, conn)
     view = state.tabs[t].view
     if saved?(view), do: assert(build(view).stamp in state.stamps)
-    if state.old, do: assert(state.old in [stored_text(state)["text"], state.copy])
+    if state.old, do: assert(state.old in [state.store && state.store["text"], state.copy])
     state
   end
 
@@ -596,7 +596,10 @@ defmodule DIYWeb.DeviceTest do
   defp stamp(%{store: %{"stamp" => stamp}}), do: stamp
 
   defp stored_text(%{store: nil}), do: %{"text" => nil, "stamp" => ""}
-  defp stored_text(%{store: store}), do: store
+  # The hook sends false for a value that is not a text.
+  defp stored_text(%{store: %{"text" => text} = store}) do
+    %{store | "text" => if(is_binary(text), do: text, else: false)}
+  end
 
   defp tell(state, t, message), do: update_in(state, [:tabs, t, :inbox], &(&1 ++ [message]))
 
