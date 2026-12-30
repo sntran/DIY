@@ -13,6 +13,9 @@ defmodule DIYWeb.DeviceTest do
     build
   end
 
+  # A correct build that is too large for the page.
+  defp large, do: Build.to_json(door("planning")) <> String.duplicate(" ", 512 * 1024)
+
   defp mount(conn), do: elem(live_isolated(conn, DIYWeb.DeviceLive), 1)
 
   defp open(conn, payload) do
@@ -113,7 +116,7 @@ defmodule DIYWeb.DeviceTest do
       assert %{backup: false, base: base, epoch: epoch} = save(view)
       assert base == other.stamp
 
-      # The browser refuses the database: the hook saw no stamp.
+      # An error with the stamp of the old text.
       render_hook(view, "device:error", %{"error" => "full", "stamp" => "", "epoch" => epoch})
       edit(view)
       assert %{backup: false, base: ""} = save(view)
@@ -123,7 +126,7 @@ defmodule DIYWeb.DeviceTest do
   test "a restore that is not a text, or is too large, gives a new build with a copy", %{
     conn: conn
   } do
-    for text <- [%{"version" => 1}, String.duplicate("x", 512 * 1024 + 1)] do
+    for text <- [false, %{"version" => 1}, large()] do
       view = open(conn, %{"text" => text, "stamp" => "x"})
       assert flash(view, :info) =~ "keeps a copy of the old one"
       edit(view)
@@ -135,6 +138,13 @@ defmodule DIYWeb.DeviceTest do
       render_hook(view, "device:restore", stored(door("my_house")))
       assert build(view) == before
     end
+  end
+
+  test "a restore with no text at all is not an empty store", %{conn: conn} do
+    view = open(conn, %{"stamp" => "x"})
+    assert flash(view, :info) =~ "keeps a copy of the old one"
+    edit(view)
+    assert %{base: "x", backup: true} = save(view)
   end
 
   test "a build of an old version is a text that the page cannot read", %{conn: conn} do
@@ -189,6 +199,61 @@ defmodule DIYWeb.DeviceTest do
     assert new_epoch != epoch
   end
 
+  # The read of the store failed, so the page did not know the text. The text
+  # has no build to show: the page keeps the change of the user.
+  test "a conflict with a text that the page cannot read keeps the build, and a copy", %{
+    conn: conn
+  } do
+    for text <- ["not a build", ~s({"version": 0}), false, large()] do
+      view = open(conn, empty())
+      edit(view)
+      %{text: mine, epoch: epoch} = save(view)
+      conflict = %{"text" => text, "stamp" => "x", "epoch" => epoch}
+      render_hook(view, "device:conflict", conflict)
+
+      assert flash(view, :info) =~ "keeps a copy of that build, and saves this one"
+      assert %{text: ^mine, base: "x", backup: true, epoch: new_epoch} = save(view)
+      assert new_epoch != epoch
+      refute saved?(view)
+
+      # A failed save asks for the copy again, and an old answer does nothing.
+      render_hook(view, "device:conflict", conflict)
+
+      render_hook(view, "device:error", %{"error" => "full", "stamp" => "x", "epoch" => new_epoch})
+
+      edit(view)
+      assert %{base: "x", backup: true, text: next} = save(view)
+      {:ok, next} = Build.from_json(next)
+      assert next.revision == 2
+
+      render_hook(view, "device:saved", %{"stamp" => next.stamp, "copy" => false})
+      assert saved?(view)
+    end
+  end
+
+  test "a conflict with a build of a newer version stops the saves", %{conn: conn} do
+    view = open(conn, empty())
+    edit(view)
+    %{epoch: epoch} = save(view)
+    newer = %{"text" => ~s({"version": 2}), "stamp" => "x", "epoch" => epoch}
+    render_hook(view, "device:conflict", newer)
+    assert flash(view, :error) =~ "comes from a newer version"
+    refute flash(view, :info) =~ "A different tab"
+    edit(view)
+    refute_push_event view, "device:save", _save
+  end
+
+  test "the page tells about a copy that the hook kept on its own", %{conn: conn} do
+    view = open(conn, empty())
+    edit(view)
+    save(view)
+    render_hook(view, "device:saved", %{"stamp" => build(view).stamp, "copy" => false})
+    refute flash(view, :info) =~ "keeps a copy"
+    render_hook(view, "device:saved", %{"stamp" => build(view).stamp, "copy" => true})
+    assert flash(view, :info) =~ "keeps a copy of that build, and saves this one"
+    assert saved?(view)
+  end
+
   test "a conflict of an old epoch changes no build", %{conn: conn} do
     view = open(conn, empty())
     edit(view)
@@ -227,6 +292,21 @@ defmodule DIYWeb.DeviceTest do
     assert %{base: base} = save(view)
     assert base == other.stamp
     refute saved?(view)
+  end
+
+  test "after a build of a different tab, the answer to an old save changes nothing", %{
+    conn: conn
+  } do
+    view = open(conn, empty())
+    edit(view)
+    %{epoch: epoch} = save(view)
+    other = Build.change(door("planning"), & &1)
+    render_hook(view, "device:changed", stored(other))
+    edit(view)
+    mine = build(view)
+    assert mine.revision == other.revision + 1
+    render_hook(view, "device:conflict", Map.put(stored(other), "epoch", epoch))
+    assert build(view) == mine
   end
 
   test "an older build, a text that is not a build, or a write before the restore changes nothing",
@@ -284,15 +364,15 @@ defmodule DIYWeb.DeviceTest do
   test "an event with bad parameters, or a large text, changes nothing", %{conn: conn} do
     view = open(conn, empty())
     before = {build(view), device(view)}
-    large = String.duplicate("x", 512 * 1024 + 1)
 
     for {event, params} <- [
           {"device:restore", %{"text" => 5}},
           {"device:saved", %{"stamp" => 1}},
           {"device:conflict", %{"text" => "x"}},
-          {"device:conflict", %{"text" => large, "stamp" => "", "epoch" => 1}},
+          {"device:conflict", %{"text" => large(), "stamp" => "", "epoch" => 1}},
           {"device:changed", %{}},
-          {"device:changed", %{"text" => large, "stamp" => ""}},
+          {"device:changed", %{"text" => false, "stamp" => ""}},
+          {"device:changed", %{"text" => large(), "stamp" => ""}},
           {"device:error", %{"error" => nil}},
           {"device:other", %{}}
         ] do
@@ -362,17 +442,50 @@ defmodule DIYWeb.DeviceTest do
     end
   end
 
+  # EditsStay of specs/Device.tla. With one tab, no other person changes the
+  # build: so the page keeps each change, with each text in the store, and with
+  # tasks that fail. The user can remove the data of the site (:clear). When
+  # the device has a copy, the page told the user. In the end, the next change
+  # saves all the build.
+  property "one tab keeps each change, and tells about the copy", %{conn: conn} do
+    name = frequency([{3, :edit}, {4, :hook}, {4, :view}, {2, :refuse}, {1, :full}, {1, :clear}])
+    texts = [nil, "not a build", ~s({"version": 0, "stamp": "x"}), %{"not" => "a text"}]
+
+    check all(text <- member_of(texts), steps <- list_of(name, max_length: 40), max_runs: 100) do
+      state =
+        for name <- steps ++ [:edit], reduce: device_with(text, conn) do
+          state ->
+            state = checked_step({0, name}, state, conn)
+            view = state.tabs[0].view
+            edits = if name == :edit and build(view), do: state.edits + 1, else: state.edits
+            if build(view), do: assert(build(view).revision == edits)
+            %{state | edits: edits}
+        end
+
+      view = state.tabs[0].view
+      state = drain(state, conn)
+      if state.copy, do: assert(flash(view, :info) =~ "keeps a copy")
+
+      edit(view)
+      state = state |> collect(0) |> drain(conn)
+      assert build(view).revision == state.edits + 1
+      assert saved?(view)
+      assert state.store["text"] == Build.to_json(build(view))
+    end
+  end
+
   # A device with a text (or nil) in its store, and two tabs. old: this text.
   # copy: the text under the key "backup". stamps: each stamp that was in the
-  # store.
+  # store. edits: the number of the changes of a test with one tab.
   defp device_with(text, conn) do
-    stamp = if text && text =~ "stamp", do: "x", else: ""
+    stamp = if is_binary(text) and text =~ "stamp", do: "x", else: ""
 
     %{
       store: text && %{"text" => text, "stamp" => stamp},
       old: text,
       copy: nil,
       stamps: [""],
+      edits: 0,
       tabs: %{0 => tab(conn), 1 => tab(conn)}
     }
   end
@@ -384,7 +497,7 @@ defmodule DIYWeb.DeviceTest do
     state = step(step, state, conn)
     view = state.tabs[t].view
     if saved?(view), do: assert(build(view).stamp in state.stamps)
-    if state.old, do: assert(state.old in [stored_text(state)["text"], state.copy])
+    if state.old, do: assert(state.old in [state.store && state.store["text"], state.copy])
     state
   end
 
@@ -417,11 +530,12 @@ defmodule DIYWeb.DeviceTest do
           text = %{"text" => save.text, "stamp" => build.stamp}
 
           # The hook also keeps a copy of each text with no stamp.
-          copy? = state.store && (save.backup or stamp(state) == "")
+          own? = state.store != nil and not save.backup and stamp(state) == ""
+          copy? = state.store != nil and (save.backup or own?)
           copy = if copy?, do: state.store["text"], else: state.copy
 
           %{state | store: text, copy: copy, stamps: [build.stamp | state.stamps]}
-          |> tell(t, {"device:saved", %{"stamp" => build.stamp}})
+          |> tell(t, {"device:saved", %{"stamp" => build.stamp, "copy" => own?}})
           |> update_in([:tabs, 1 - t, :queue], &(&1 ++ [:check]))
         else
           tell(state, t, {"device:conflict", Map.put(stored_text(state), "epoch", save.epoch)})
@@ -429,17 +543,17 @@ defmodule DIYWeb.DeviceTest do
     end
   end
 
-  # A save or a read that fails. The hook tells the stamp that a save saw. A
-  # different stamp gives a conflict before the write. A read that fails
-  # gives an empty store at a restore, and no news.
+  # A save or a read that fails. The error has the base of the save. With no
+  # space, a different stamp gives a conflict before the write. A read that
+  # fails gives an empty store at a restore, and no news.
   defp step({t, fail}, state, _conn) when fail in [:full, :refuse] do
-    seen = if fail == :full, do: stamp(state), else: ""
+    stored = stamp(state)
 
     case state.tabs[t].queue do
-      [%{base: base, epoch: epoch} | rest] when fail == :refuse or base == seen ->
+      [%{base: base, epoch: epoch} | rest] when fail == :refuse or base == stored ->
         state
         |> put_in([:tabs, t, :queue], rest)
-        |> tell(t, {"device:error", %{"error" => "x", "stamp" => seen, "epoch" => epoch}})
+        |> tell(t, {"device:error", %{"error" => "x", "stamp" => base, "epoch" => epoch}})
 
       [:read | rest] when fail == :refuse ->
         state
@@ -465,6 +579,9 @@ defmodule DIYWeb.DeviceTest do
     end
   end
 
+  # The user removes the data of the site, with the copy.
+  defp step({_t, :clear}, state, _conn), do: %{state | store: nil, old: nil, copy: nil}
+
   # A reconnect: a new LiveView, with the hook and its queue. The new read
   # replaces the old reads of the queue.
   defp step({t, :restart}, state, conn) do
@@ -479,7 +596,10 @@ defmodule DIYWeb.DeviceTest do
   defp stamp(%{store: %{"stamp" => stamp}}), do: stamp
 
   defp stored_text(%{store: nil}), do: %{"text" => nil, "stamp" => ""}
-  defp stored_text(%{store: store}), do: store
+  # The hook sends false for a value that is not a text.
+  defp stored_text(%{store: %{"text" => text} = store}) do
+    %{store | "text" => if(is_binary(text), do: text, else: false)}
+  end
 
   defp tell(state, t, message), do: update_in(state, [:tabs, t, :inbox], &(&1 ++ [message]))
 

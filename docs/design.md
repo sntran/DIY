@@ -266,8 +266,8 @@ does not make these copies the same.
 
 `assets/js/device.js` (the hook `Device`) and `DIYWeb.Device` (the
 LiveView part) do the protocol. The TLA+ model `specs/Device.tla` checks
-it with two and three tabs, with reconnects, reloads, a failed write or
-read, and a cleared store.
+it with one, two and three tabs, with reconnects, reloads, a failed write
+or read, and a cleared store.
 
 1. At the mount and after each reconnect, the hook reads the store and
    sends the text and its stamp (`device:restore`). The LiveView shows
@@ -289,7 +289,8 @@ read, and a cleared store.
    the end of its transaction. The LiveView shows that build if its
    revision is larger.
 5. When a save fails (for example, the device has no space), the hook
-   sends `device:error` with the stored stamp that it saw.
+   sends `device:error` with the base of that save. The next save then
+   comes from the same stored build.
 
 The page tells "Saved on this device" when the stamp of its build is the
 stamp of the stored build that it took or saved last. It takes one with a
@@ -327,7 +328,17 @@ configuration of the model with the fault, and TLC finds the fault:
   When the read at the start fails, the page does not know the stored text,
   and does not ask for a copy. A text with a stamp is safe, because the
   save gets a conflict. But a text with no stamp has the base of an empty
-  store, and the save writes over it.
+  store, and the save writes over it. `device:saved` tells the page about
+  this copy, and the page tells the user.
+- **A conflict with a text that the page cannot read keeps the build**
+  (`Device.keep.cfg`). When the read at the start fails, the first save on
+  a text with a stamp gets this conflict. The text has no build to show.
+  So the page keeps its build and saves it on the text, with a copy of the
+  text. With a new build, the changes of the user are lost.
+- **An error has the base of its save** (`Device.base.cfg`). When the
+  browser refuses the database, the hook does not see the stored stamp.
+  With no stamp, the next save gets a conflict with an older build of the
+  same tab. The page shows that build, and changes are lost.
 
 Other cases:
 
@@ -340,9 +351,16 @@ Other cases:
   this tab then closes its connection, so that the new version does not
   wait.
 - A text that the page cannot read (also a value that is not a text, or a
-  text of more than 512 KiB) gives a new build. The next save keeps a copy
-  of the old text under the key `backup`, and the page tells the user. If
-  that save fails, the save after it keeps the copy.
+  text of more than 512 KiB) gives a new build at a restore. At a conflict,
+  the page keeps its build. The next save keeps a copy of the old text under
+  the key `backup`, and the page tells the user. If that save fails, the
+  save after it keeps the copy.
+- The Worker gives each message to the server as one frame. The server
+  closes the connection for a frame of more than 1 MiB, or with incorrect
+  Unicode. The page would then connect again with the same message, with no
+  end. So the hook sends `false` in place of such a text, and also for a
+  value that is not a text. For the page, it is a text that it cannot read.
+  The hook takes a stamp only in the form of the app.
 - The page does not save a build of more than 512 KiB.
 - A build of a newer version of the app stops the saves, and the page
   asks the user to load the page again.
@@ -353,11 +371,15 @@ Other cases:
 The tests:
 
 - `test/js/device.test.js`: the hook and the transactions of IndexedDB
-  (fake-indexeddb), and a property test (fast-check) of two tabs that
-  send saves before the answers, with failed writes.
-- `test/diy_web/device_test.exs`: the LiveView part, and a property test
-  (StreamData) with real LiveViews, a fake device and reconnects, in
-  random order.
+  (fake-indexeddb). Property tests (fast-check) check two tabs that send
+  saves before the answers, with failed writes. They also check the copy of
+  texts with no stamp, and that the server can take each message.
+- `test/diy_web/device_test.exs`: the LiveView part. The property tests
+  (StreamData) use real LiveViews and a fake device, in random order. They
+  check that two tabs show the stored build in the end, with reconnects.
+  With failed reads and writes, they check that a text that the page cannot
+  read stays on the device. With one tab, the page keeps each change, and
+  tells about the copy.
 
 ## The house builder (phase 1)
 

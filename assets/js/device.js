@@ -18,9 +18,10 @@
 //   BroadcastChannel. The hook of each other tab then reads the store in
 //   its queue, and sends "device:changed" with that build. IndexedDB runs
 //   that read after the write. After the write, the hook sends
-//   "device:saved".
-// - When a save fails, the hook sends "device:error" with the stored stamp
-//   that it saw.
+//   "device:saved". copy is true when the hook kept a copy of the stored
+//   text and the LiveView did not ask for it.
+// - When a save fails, the hook sends "device:error" with the base of that
+//   save: the next save comes from the same stored build.
 //
 // The hook sends what it sees of the store in the order that it sees it: a
 // conflict goes at once, in the transaction, before a different tab can
@@ -34,16 +35,40 @@ export const KEY = "build"
 export const BACKUP = "backup"
 export const CHANNEL = "diy.build"
 
+// The server closes the connection for a frame of more than 1 MiB
+// (max_frame_size in lib/diy_web/endpoint.ex), and the Worker gives it each
+// message as one frame. MAX_TEXT is the largest size of a stored text in a
+// message, in bytes: it leaves some space for the other parts of the message.
+export const MAX_TEXT = 1000 * 1000
+
+// The form of a stamp. The app makes stamps of 16 of these characters.
+const STAMP = /^[\w-]{1,64}$/
+
+// Half of a character pair: the server cannot decode a message with it.
+const HALF = /\p{Surrogate}/u
+
 // The stamp of a stored text: "" for no text, or for a text with no stamp.
+// A value with a different form is not a stamp of the app.
 export function stampOf(text) {
   if (typeof text !== "string") return ""
   try {
     const build = JSON.parse(text)
     const stamp = build && build.stamp
-    return typeof stamp === "string" ? stamp : ""
+    return typeof stamp === "string" && STAMP.test(stamp) ? stamp : ""
   } catch {
     return ""
   }
+}
+
+// The stored value for a message to the LiveView: the text, or null for an
+// empty store. false tells that the LiveView cannot read the value: it is
+// not a text, or the server does not take a message with it. Without this
+// rule, the server closes the connection, and the page connects again with
+// the same message, with no end.
+export function textOf(stored) {
+  if (stored === null) return null
+  if (typeof stored !== "string" || HALF.test(stored)) return false
+  return new TextEncoder().encode(JSON.stringify(stored)).length <= MAX_TEXT ? stored : false
 }
 
 const message = (error) => String(error && error.message || error)
@@ -61,8 +86,9 @@ export function open(factory) {
 // The store of the build in IndexedDB: read() gives the stored text, and
 // save(message, report, notify) does the compare and set. report gets the
 // result at the time of the observation: {conflict, stamp} in the
-// transaction, {saved} or {error, stamp} at its end. notify runs in the
-// transaction of a write.
+// transaction, {saved, copy} or {error, stamp} at its end. copy: the store
+// kept a copy of the stored text, and the message did not ask for it. notify
+// runs in the transaction of a write.
 //
 // The store opens the database at the first use. The browser closes it
 // when the user removes the data of the site: then the store opens it
@@ -115,7 +141,7 @@ export function indexedStore(factory) {
     },
 
     save({text, base, backup}, report, notify = () => {}) {
-      let stamp = ""
+      let copy = false
       let done = false
       const end = (result) => {
         if (!done) {
@@ -130,29 +156,30 @@ export function indexedStore(factory) {
           const get = store.get(KEY)
           get.onsuccess = () => {
             const stored = get.result === undefined ? null : get.result
-            stamp = stampOf(stored)
+            const stamp = stampOf(stored)
             if (stamp !== base) {
               end({conflict: stored, stamp})
               return
             }
             // A text with no stamp has the base of an empty store. When the
             // read at the start failed, the LiveView does not know it. So
-            // the hook always keeps a copy of it.
-            if (stored !== null && (backup || stamp === "")) store.put(stored, BACKUP)
+            // the hook always keeps a copy of it, and tells the LiveView.
+            copy = stored !== null && !backup && stamp === ""
+            if (stored !== null && (backup || copy)) store.put(stored, BACKUP)
             store.put(text, KEY)
             notify()
           }
           // After a conflict, end() has its result already.
           tx.oncomplete = () => {
-            end({saved: stampOf(text)})
+            end({saved: stampOf(text), copy})
             resolve()
           }
           tx.onabort = () => {
-            end({error: message(tx.error || "The browser stopped the save."), stamp})
+            end({error: message(tx.error || "The browser stopped the save."), stamp: base})
             resolve()
           }
         })
-      }).catch((error) => end({error: message(error), stamp}))
+      }).catch((error) => end({error: message(error), stamp: base}))
     },
   }
 }
@@ -162,8 +189,8 @@ export function indexedStore(factory) {
 export function refusedStore(reason) {
   return {
     read: () => Promise.resolve(null),
-    save(_message, report) {
-      report({error: reason, stamp: ""})
+    save({base}, report) {
+      report({error: reason, stamp: base})
       return Promise.resolve()
     },
   }
@@ -198,7 +225,7 @@ export function deviceHook({store, channel}) {
       // A write of a different tab: read the store, in the queue.
       if (this.channel) {
         this.channel.onmessage = () => this.enqueue((s) => s.read().then(
-          (text) => this.push("device:changed", {text, stamp: stampOf(text)}),
+          (text) => this.push("device:changed", {text: textOf(text), stamp: stampOf(text)}),
           () => undefined))
       }
     },
@@ -220,7 +247,7 @@ export function deviceHook({store, channel}) {
       this.enqueue((s) => {
         if (read !== this.reads) return undefined
         return s.read().then(
-          (text) => this.push("device:restore", {text, stamp: stampOf(text)}),
+          (text) => this.push("device:restore", {text: textOf(text), stamp: stampOf(text)}),
           () => this.push("device:restore", {text: null, stamp: ""}))
       })
     },
@@ -238,9 +265,9 @@ export function deviceHook({store, channel}) {
 
     report(result, {epoch}) {
       if ("saved" in result) {
-        this.push("device:saved", {stamp: result.saved})
+        this.push("device:saved", {stamp: result.saved, copy: result.copy})
       } else if ("conflict" in result) {
-        this.push("device:conflict", {text: result.conflict, stamp: result.stamp, epoch})
+        this.push("device:conflict", {text: textOf(result.conflict), stamp: result.stamp, epoch})
       } else {
         this.push("device:error", {error: result.error, stamp: result.stamp, epoch})
       }
