@@ -25,6 +25,7 @@ defmodule DIYWeb.DeviceTest do
   end
 
   defp empty, do: %{"text" => nil, "stamp" => ""}
+  defp failed, do: Map.put(empty(), "failed", true)
 
   defp edit(view), do: render_click(view, "edit", %{})
 
@@ -199,6 +200,45 @@ defmodule DIYWeb.DeviceTest do
     assert new_epoch != epoch
   end
 
+  test "a stored build after a failed read shows, and the page tells the cause", %{conn: conn} do
+    first = door("planning")
+    view = open(conn, failed())
+    assert build(view).revision == 0
+    edit(view)
+    %{epoch: epoch} = save(view)
+    render_hook(view, "device:conflict", Map.put(stored(first), "epoch", epoch))
+    assert flash(view, :info) =~ "The first read of the build on this device failed."
+    assert build(view) == first
+
+    # A later conflict comes from a different tab.
+    edit(view)
+    %{epoch: epoch} = save(view)
+    render_hook(view, "device:conflict", Map.put(stored(door("my_house")), "epoch", epoch))
+    assert flash(view, :info) =~ "A different tab changed this build"
+  end
+
+  test "after a failed read, a save tells the page what the device has", %{conn: conn} do
+    # The store was empty.
+    view = open(conn, failed())
+    edit(view)
+    save(view)
+    render_hook(view, "device:saved", %{"stamp" => build(view).stamp, "copy" => false})
+
+    # The store had a text that the page cannot read.
+    other = open(conn, failed())
+    edit(other)
+    %{epoch: epoch} = save(other)
+    render_hook(other, "device:conflict", %{"text" => "x", "stamp" => "x", "epoch" => epoch})
+    save(other)
+
+    for view <- [view, other] do
+      edit(view)
+      %{epoch: epoch} = save(view)
+      render_hook(view, "device:conflict", Map.put(stored(door("planning")), "epoch", epoch))
+      assert flash(view, :info) =~ "A different tab changed this build"
+    end
+  end
+
   # The read of the store failed, so the page did not know the text. The text
   # has no build to show: the page keeps the change of the user.
   test "a conflict with a text that the page cannot read keeps the build, and a copy", %{
@@ -211,7 +251,7 @@ defmodule DIYWeb.DeviceTest do
       conflict = %{"text" => text, "stamp" => "x", "epoch" => epoch}
       render_hook(view, "device:conflict", conflict)
 
-      assert flash(view, :info) =~ "keeps a copy of that build, and saves this one"
+      assert flash(view, :info) =~ "keeps a copy of that build in Settings, and saves this one"
       assert %{text: ^mine, base: "x", backup: true, epoch: new_epoch} = save(view)
       assert new_epoch != epoch
       refute saved?(view)
@@ -250,7 +290,7 @@ defmodule DIYWeb.DeviceTest do
     render_hook(view, "device:saved", %{"stamp" => build(view).stamp, "copy" => false})
     refute flash(view, :info) =~ "keeps a copy"
     render_hook(view, "device:saved", %{"stamp" => build(view).stamp, "copy" => true})
-    assert flash(view, :info) =~ "keeps a copy of that build, and saves this one"
+    assert flash(view, :info) =~ "keeps a copy of that build in Settings, and saves this one"
     assert saved?(view)
   end
 
@@ -345,6 +385,38 @@ defmodule DIYWeb.DeviceTest do
     assert %{base: base, epoch: new_epoch} = save(view)
     assert base == first.stamp
     assert new_epoch != epoch
+  end
+
+  test "the message about a failed save goes when a save works", %{conn: conn} do
+    view = open(conn, empty())
+    edit(view)
+    %{epoch: epoch} = save(view)
+    error = %{"error" => "full", "stamp" => "", "epoch" => epoch}
+    render_hook(view, "device:error", error)
+    edit(view)
+    assert flash(view, :error) =~ "This device did not save the build: full"
+    render_hook(view, "device:saved", %{"stamp" => build(view).stamp})
+    refute flash(view, :error) =~ "This device did not save"
+
+    # A different error stays.
+    render_hook(view, "device:error", error)
+    render_click(view, "error", %{"text" => "A different error"})
+    render_hook(view, "device:saved", %{"stamp" => build(view).stamp})
+    assert flash(view, :error) =~ "A different error"
+  end
+
+  test "the message about a failed save goes when the page shows the stored build", %{
+    conn: conn
+  } do
+    view = open(conn, empty())
+    edit(view)
+    %{epoch: epoch} = save(view)
+    render_hook(view, "device:error", %{"error" => "full", "stamp" => "", "epoch" => epoch})
+    edit(view)
+    %{epoch: epoch} = save(view)
+    render_hook(view, "device:conflict", Map.put(stored(door("planning")), "epoch", epoch))
+    refute flash(view, :error) =~ "This device did not save"
+    assert flash(view, :info) =~ "A different tab changed this build"
   end
 
   test "an error of an old epoch only shows", %{conn: conn} do
@@ -474,9 +546,32 @@ defmodule DIYWeb.DeviceTest do
     end
   end
 
+  # With one tab, no message tells about a different tab, also when the
+  # stored build is correct and the first read fails. When the device has the
+  # build of the page, no message tells that a save failed.
+  property "the messages of one tab agree with its device", %{conn: conn} do
+    name = frequency([{3, :edit}, {4, :hook}, {4, :view}, {2, :refuse}, {1, :full}, {1, :clear}])
+    texts = [nil, "not a build", door("planning")]
+
+    check all(text <- member_of(texts), steps <- list_of(name, max_length: 40), max_runs: 100) do
+      for name <- steps, reduce: device_with(text, conn) do
+        state ->
+          state = step({0, name}, state, conn)
+          view = state.tabs[0].view
+          refute render(view) =~ "A different tab"
+          if saved?(view), do: refute(render(view) =~ "This device did not save the build")
+          state
+      end
+    end
+  end
+
   # A device with a text (or nil) in its store, and two tabs. old: this text.
   # copy: the text under the key "backup". stamps: each stamp that was in the
   # store. edits: the number of the changes of a test with one tab.
+  defp device_with(%Build{} = build, conn) do
+    %{device_with(nil, conn) | store: stored(build), stamps: ["", build.stamp]}
+  end
+
   defp device_with(text, conn) do
     stamp = if is_binary(text) and text =~ "stamp", do: "x", else: ""
 
@@ -545,7 +640,7 @@ defmodule DIYWeb.DeviceTest do
 
   # A save or a read that fails. The error has the base of the save. With no
   # space, a different stamp gives a conflict before the write. A read that
-  # fails gives an empty store at a restore, and no news.
+  # fails gives an empty store and "failed" at a restore, and no news.
   defp step({t, fail}, state, _conn) when fail in [:full, :refuse] do
     stored = stamp(state)
 
@@ -558,7 +653,7 @@ defmodule DIYWeb.DeviceTest do
       [:read | rest] when fail == :refuse ->
         state
         |> put_in([:tabs, t, :queue], rest)
-        |> tell(t, {"device:restore", %{"text" => nil, "stamp" => ""}})
+        |> tell(t, {"device:restore", failed()})
 
       [:check | rest] when fail == :refuse ->
         put_in(state, [:tabs, t, :queue], rest)

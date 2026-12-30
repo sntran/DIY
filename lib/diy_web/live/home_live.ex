@@ -2207,6 +2207,7 @@ defmodule DIYWeb.HomeLive do
               uploads={@uploads}
               ha={@ha}
               makers={@makers}
+              saved={@device.saved}
               zip_error={@zip_error}
               zip_text={@zip_text}
             />

@@ -1257,6 +1257,15 @@ defmodule DIYWeb.HomeLiveTest do
     assert html =~ "The price of power"
     assert has_element?(view, "#export")
 
+    # The hook shows the link of the old copy (assets/js/old_copy.js). A new
+    # stamp of the stored build tells it to look again.
+    copy = "#old-copy[hidden][phx-hook=OldCopy][phx-update=ignore]"
+    assert has_element?(view, copy)
+    refute has_element?(view, ~s(#old-copy[data-saved="#{build(view).stamp}"]))
+    render_hook(view, "device:saved", %{"stamp" => build(view).stamp, "copy" => false})
+    assert has_element?(view, ~s(#{copy}[data-saved="#{build(view).stamp}"]))
+    assert has_element?(view, "#old-copy a[download]", "Keep a file of the old copy")
+
     view |> form("#settings-price", %{"price" => "12.5"}) |> render_submit()
     assert build(view).price == 12.5
     assert render(view) =~ "the price that you gave"

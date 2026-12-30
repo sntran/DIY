@@ -22,6 +22,9 @@ defmodule DIYWeb.Device do
       read: a different tab wrote over the text, and kept the copy.
     - `unreadable`: the stamp of that text. A failed save on it asks for the
       copy again.
+    - `unread`: the read of the store at the start failed. The page shows a
+      new build, and does not know what the device has.
+    - `error`: the message about the last failed save, until a save works.
     - `newer`: the stored build comes from a newer version of the app. The
       page does not write over it.
 
@@ -54,6 +57,8 @@ defmodule DIYWeb.Device do
       saved: nil,
       backup: false,
       unreadable: nil,
+      unread: false,
+      error: nil,
       newer: false
     }
 
@@ -110,13 +115,16 @@ defmodule DIYWeb.Device do
 
   @doc false
   # Restore: only the first one, for a LiveView that waits. A restore with no
-  # text at all is not an empty store: the page cannot read it.
+  # text at all is not an empty store: the page cannot read it. failed: the
+  # hook did not read the store.
   def handle_event("device:restore", %{"stamp" => stamp} = params, socket)
       when is_binary(stamp) do
     if socket.assigns.device.restoring do
       device = %{socket.assigns.device | restoring: false}
       stored = params |> Map.get("text", :none) |> read()
-      {:halt, socket |> assign(:device, device) |> take(stored, stamp)}
+      socket = socket |> assign(:device, device) |> take(stored, stamp)
+      unread = params["failed"] == true
+      {:halt, assign(socket, :device, %{socket.assigns.device | unread: unread})}
     else
       {:halt, socket}
     end
@@ -126,8 +134,8 @@ defmodule DIYWeb.Device do
   # copy: the hook kept a copy that the page did not ask for. The read of
   # the store failed before, so the page did not tell the user.
   def handle_event("device:saved", %{"stamp" => stamp} = params, socket) when is_binary(stamp) do
-    device = %{socket.assigns.device | saved: stamp, unreadable: nil}
-    socket = assign(socket, :device, device)
+    device = %{socket.assigns.device | saved: stamp, unreadable: nil, unread: false}
+    socket = socket |> assign(:device, device) |> clear_error()
     {:halt, if(params["copy"] == true, do: tell_copy(socket), else: socket)}
   end
 
@@ -179,12 +187,9 @@ defmodule DIYWeb.Device do
         socket
       end
 
-    {:halt,
-     LiveView.put_flash(
-       socket,
-       :error,
-       gettext("This device did not save the build: %{error}", error: error)
-     )}
+    text = gettext("This device did not save the build: %{error}", error: error)
+    device = %{socket.assigns.device | error: text}
+    {:halt, socket |> assign(:device, device) |> LiveView.put_flash(:error, text)}
   end
 
   def handle_event("device:" <> _event, _params, socket), do: {:halt, socket}
@@ -212,6 +217,13 @@ defmodule DIYWeb.Device do
     assign(socket, :device, %{socket.assigns.device | epoch: new_epoch()})
   end
 
+  # The message about a failed save goes. A different error stays.
+  defp clear_error(%{assigns: %{device: device, flash: flash}} = socket) do
+    shows? = Phoenix.Flash.get(flash, :error) == device.error
+    socket = assign(socket, :device, %{device | error: nil})
+    if shows?, do: LiveView.clear_flash(socket, :error), else: socket
+  end
+
   # The store is empty (the user removed the data of the site): save the
   # build again on it.
   defp conflict(socket, :empty, stamp) do
@@ -223,19 +235,32 @@ defmodule DIYWeb.Device do
   # A text that the page cannot read has no build to show. So the page keeps
   # its build, and saves it again on the text, with a copy of the text.
   defp conflict(socket, :unreadable, stamp) do
-    device = %{socket.assigns.device | base: stamp, backup: true, unreadable: stamp}
+    device = %{
+      socket.assigns.device
+      | base: stamp,
+        backup: true,
+        unreadable: stamp,
+        unread: false
+    }
+
     socket |> assign(:device, device) |> tell_copy() |> put_build(socket.assigns.build)
   end
 
   defp conflict(socket, :newer, stamp), do: take(socket, :newer, stamp)
 
+  # The page did not know this build: a different tab wrote it, or the read at
+  # the start failed.
   defp conflict(socket, stored, stamp) do
-    socket
-    |> take(stored, stamp)
-    |> LiveView.put_flash(
-      :info,
-      gettext("A different tab changed this build. This page shows that build now.")
-    )
+    text =
+      if socket.assigns.device.unread do
+        gettext(
+          "The first read of the build on this device failed. This page shows that build now, without your new changes."
+        )
+      else
+        gettext("A different tab changed this build. This page shows that build now.")
+      end
+
+    socket |> take(stored, stamp) |> clear_error() |> LiveView.put_flash(:info, text)
   end
 
   defp tell_copy(socket) do
@@ -243,7 +268,7 @@ defmodule DIYWeb.Device do
       socket,
       :info,
       gettext(
-        "The page cannot read the old build on this device. It keeps a copy of that build, and saves this one."
+        "The page cannot read the old build on this device. It keeps a copy of that build in Settings, and saves this one."
       )
     )
   end
@@ -257,7 +282,8 @@ defmodule DIYWeb.Device do
       | base: stamp,
         saved: stamp,
         backup: false,
-        unreadable: nil
+        unreadable: nil,
+        unread: false
     }
 
     socket |> take_build(stored, device) |> changed()
@@ -289,7 +315,7 @@ defmodule DIYWeb.Device do
     |> LiveView.put_flash(
       :info,
       gettext(
-        "The page cannot read the build on this device. It starts a new build, and keeps a copy of the old one."
+        "The page cannot read the build on this device. It starts a new build, and keeps a copy of the old one in Settings."
       )
     )
   end

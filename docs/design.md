@@ -271,7 +271,8 @@ or read, and a cleared store.
 
 1. At the mount and after each reconnect, the hook reads the store and
    sends the text and its stamp (`device:restore`). The LiveView shows
-   that build, or a new build. It takes only the first restore.
+   that build, or a new build. It takes only the first restore. When the
+   read fails, the hook tells it (`failed`), and the page shows a new build.
 2. Each change makes a new build with a new random stamp and the next
    revision. The LiveView sends `device:save` with the text, the base (the
    stamp of the stored build that the change comes from) and its epoch.
@@ -343,7 +344,14 @@ configuration of the model with the fault, and TLC finds the fault:
 Other cases:
 
 - A failed write keeps the build of the page. The next save comes from
-  the stored build, and has all the build.
+  the stored build, and has all the build. The page tells about the failed
+  save until a save works, or until it shows the stored build of a conflict.
+  When it takes a newer build of a different tab, the message stays: no
+  other message tells that the change is not on the device.
+- When the read at the start fails and the stored build is correct, the
+  first save gets a conflict. The page shows the stored build, without the
+  new changes, and tells that the first read failed. For all other
+  conflicts, it tells about a different tab.
 - When the user removes the data of the site, the browser closes the
   database. The hook opens it again, and the save gets a conflict with no
   stored text. The LiveView saves its build again on the empty store.
@@ -355,6 +363,10 @@ Other cases:
   the page keeps its build. The next save keeps a copy of the old text under
   the key `backup`, and the page tells the user. If that save fails, the
   save after it keeps the copy.
+- Settings has a link that keeps a file of this copy (the hook `OldCopy` in
+  `assets/js/old_copy.js`). The link shows only when the device has a copy.
+  The browser makes the file, and the copy does not go to the server. So the
+  size of the copy has no limit, and no person can read it on the way.
 - The Worker gives each message to the server as one frame. The server
   closes the connection for a frame of more than 1 MiB, or with incorrect
   Unicode. The page would then connect again with the same message, with no
@@ -374,12 +386,15 @@ The tests:
   (fake-indexeddb). Property tests (fast-check) check two tabs that send
   saves before the answers, with failed writes. They also check the copy of
   texts with no stamp, and that the server can take each message.
+- `test/js/old_copy.test.js`: the link that keeps a file of the old copy.
+  The browser test starts with a build that the page cannot read, and reads
+  the file.
 - `test/diy_web/device_test.exs`: the LiveView part. The property tests
   (StreamData) use real LiveViews and a fake device, in random order. They
   check that two tabs show the stored build in the end, with reconnects.
   With failed reads and writes, they check that a text that the page cannot
   read stays on the device. With one tab, the page keeps each change, and
-  tells about the copy.
+  tells about the copy. No message then tells about a different tab.
 
 ## The house builder (phase 1)
 

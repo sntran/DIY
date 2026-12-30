@@ -1315,6 +1315,54 @@ for (const [lang, zip] of [["es", "75070"], ["vi", "75070"]]) {
   await context.close()
 }
 
+// The device has a build that the page cannot read. The person starts a new
+// build, and Settings then has the file of the old copy. With no copy, that
+// link does not show.
+{
+  const name = "320 px old copy"
+  const old = "not a build: nhà 🏠"
+  const context = await browser.newContext({ viewport: { width: 320, height: 700 } })
+  const page = await context.newPage()
+  page.on("pageerror", (error) => { faults++; console.log(`${name}: page error: ${error.message}`) })
+  const start = async () => {
+    await page.click("#door-planning")
+    await page.fill("#zip", "75070")
+    await page.click("#zip-form button[type=submit]")
+    await page.click("#start-preset")
+    await saved(page)
+    await page.click("nav >> text=Settings")
+    await page.waitForSelector("#settings #export")
+  }
+  await page.goto(site + "/")
+  await connected(page)
+  await start()
+  await saved(page)
+  assert.equal(await page.isVisible("#old-copy"), false)
+
+  await page.evaluate((old) => new Promise((resolve, reject) => {
+    const request = indexedDB.open("diy", 1)
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      const tx = request.result.transaction("build", "readwrite")
+      tx.objectStore("build").put(old, "build")
+      tx.oncomplete = () => { request.result.close(); resolve() }
+    }
+  }), old)
+  await page.goto(site + "/")
+  await connected(page)
+  await page.waitForSelector("#flash-info:has-text('keeps a copy of the old one in Settings')")
+  await page.click("#flash-info button")
+  await start()
+  await page.waitForSelector("#old-copy:has-text('that the app cannot read')")
+  const [download] = await Promise.all([page.waitForEvent("download"), page.click("#old-copy-file")])
+  assert.equal(download.suggestedFilename(), "small-steps-home-old.json")
+  assert.equal(readFileSync(await download.path(), "utf8"), old)
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth)
+  assert.ok(wide <= 320, `${name}: the page is ${wide} px wide`)
+  await check(page, name)
+  await context.close()
+}
+
 // On a desktop, the person wants less motion: an item is at once on its
 // stage. So the walk checks the flights and the way with less motion, and
 // it is shorter.
