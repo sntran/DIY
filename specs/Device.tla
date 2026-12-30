@@ -42,7 +42,8 @@
 (* - Fail: a save fails (the device has no space, or the browser refuses  *)
 (*   the database). The LiveView keeps its build, and takes the stored key *)
 (*   that the hook saw as the base: the next edit saves all the build      *)
-(*   again.                                                                *)
+(*   again. A read can fail too: then the LiveView shows a new build, as   *)
+(*   for an empty store.                                                   *)
 (* - Clear: the user removes the data of the site. The browser closes the  *)
 (*   database, and the hook opens it again. A conflict with an empty store *)
 (*   does not empty the build: the LiveView saves its build again on the   *)
@@ -56,6 +57,12 @@
 (* (ByTake = FALSE: it does, and the copy of that build goes over the copy *)
 (* of the text).                                                           *)
 (*                                                                         *)
+(* When a read fails, the LiveView does not know the text, and does not    *)
+(* ask for a copy. A text with a stamp is safe: the save gets a conflict.  *)
+(* But a text with no stamp has the key of an empty store. So the hook     *)
+(* keeps a copy of each text with no stamp, also when no tab asks for it   *)
+(* (ByBare = FALSE: it does not, and the save writes over the text).       *)
+(*                                                                         *)
 (* An edit here is a number. A build is the set of its edits, with a       *)
 (* revision and a stamp. The stamp of a build is the number of the edit    *)
 (* that made it: it is unique.                                             *)
@@ -66,14 +73,16 @@ CONSTANTS
   Tabs,         \* the open tabs of the browser
   MaxEdits,     \* the number of edits in a behavior
   MaxRestarts,  \* the number of reconnects and reloads in a behavior
-  MaxFails,     \* the number of failed writes in a behavior
+  MaxFails,     \* the number of failed writes and reads in a behavior
   MaxClears,    \* the number of clears of the store in a behavior
   ByStamp,      \* TRUE: the key of a build is its stamp. FALSE: its revision.
   ByEpoch,      \* TRUE: an answer of an old epoch changes nothing.
   ByReads,      \* TRUE: a new read removes the old reads of the queue.
   ByCheck,      \* TRUE: the news of a write goes in its transaction. FALSE: after it.
   Old,          \* TRUE: the store starts with a text that the page cannot read.
-  ByTake        \* TRUE: a tab that takes a build does not ask for a copy.
+  OldStamp,     \* the stamp of that text (0: it has no stamp)
+  ByTake,       \* TRUE: a tab that takes a build does not ask for a copy.
+  ByBare        \* TRUE: the hook keeps a copy of each text with no stamp.
 
 VARIABLES
   store,      \* the stored build
@@ -95,8 +104,9 @@ copies == <<ask, unread, copy>>
 vars == <<store, view, base, epoch, restoring, toHook, toView, next, fresh, counts, stored, copies>>
 
 Empty == [rev |-> 0, stamp |-> 0, edits |-> {}]
-\* A text that the page cannot read. It has no stamp, as an empty store.
-Text == [rev |-> 0, stamp |-> 0, edits |-> {0}]
+\* A text that the page cannot read. With no stamp, its key is the key of an
+\* empty store.
+Text == [rev |-> 0, stamp |-> OldStamp, edits |-> {0}]
 \* The build that the page shows for a stored build: a new one for the text.
 Shown(b) == IF b = Text THEN Empty ELSE b
 Key(b) == IF ByStamp THEN b.stamp ELSE b.rev
@@ -159,7 +169,8 @@ Hook(t) ==
          [] Key(store) = m.base ->
               /\ store' = m.build
               /\ stored' = stored \cup m.build.edits
-              /\ copy' = IF m.copy /\ store /= Empty THEN store = Text ELSE copy
+              /\ copy' = IF store /= Empty /\ (m.copy \/ (ByBare /\ Key(store) = Key(Empty)))
+                         THEN store = Text ELSE copy
               /\ toHook' = [u \in Tabs |->
                    IF u = t
                    THEN IF ByCheck THEN Tail(toHook[u])
@@ -173,17 +184,22 @@ Hook(t) ==
               /\ UNCHANGED <<store, stored, copy>>
   /\ UNCHANGED <<view, base, epoch, restoring, next, fresh, counts, ask, unread>>
 
-\* A save of the hook of t fails, and the store does not change: after the
-\* read (the device has no space), or before it (the browser refuses the
-\* database), with no stored key.
+\* A task of the hook of t fails, and the store does not change. A save
+\* fails after its read (the device has no space), or before it (the browser
+\* refuses the database), with no stored key. A read that fails gives an
+\* empty store at a restore, and no news after a write of a different tab.
 Fail(t) ==
   /\ counts.fails < MaxFails
   /\ toHook[t] /= <<>>
-  /\ Head(toHook[t]).kind = "save"
-  /\ \E seen \in {store, Empty} :
-       /\ seen = Empty \/ Key(store) = Head(toHook[t]).base
-       /\ toView' = [toView EXCEPT ![t] =
-            Tell(t, [kind |-> "error", build |-> seen, epoch |-> Head(toHook[t]).epoch])]
+  /\ LET m == Head(toHook[t]) IN
+       CASE m.kind = "save" ->
+              \E seen \in {store, Empty} :
+                /\ seen = Empty \/ Key(store) = m.base
+                /\ toView' = [toView EXCEPT ![t] =
+                     Tell(t, [kind |-> "error", build |-> seen, epoch |-> m.epoch])]
+         [] m.kind = "read" ->
+              toView' = [toView EXCEPT ![t] = Tell(t, [kind |-> "restore", build |-> Empty])]
+         [] OTHER -> UNCHANGED toView
   /\ toHook' = [toHook EXCEPT ![t] = Tail(@)]
   /\ counts' = [counts EXCEPT !.fails = @ + 1]
   /\ UNCHANGED <<store, view, base, epoch, restoring, next, fresh, stored, copies>>

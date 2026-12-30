@@ -266,8 +266,8 @@ does not make these copies the same.
 
 `assets/js/device.js` (the hook `Device`) and `DIYWeb.Device` (the
 LiveView part) do the protocol. The TLA+ model `specs/Device.tla` checks
-it with two and three tabs, with reconnects, reloads, a failed write and a
-cleared store.
+it with two and three tabs, with reconnects, reloads, a failed write or
+read, and a cleared store.
 
 1. At the mount and after each reconnect, the hook reads the store and
    sends the text and its stamp (`device:restore`). The LiveView shows
@@ -323,6 +323,11 @@ configuration of the model with the fault, and TLC finds the fault:
   a copy of it. Then the other tab takes the new build. If it still asks
   for a copy, its next save writes a copy of that build over the copy of
   the text. Then the text is lost.
+- **The hook keeps a copy of each text with no stamp** (`Device.bare.cfg`).
+  When the read at the start fails, the page does not know the stored text,
+  and does not ask for a copy. A text with a stamp is safe, because the
+  save gets a conflict. But a text with no stamp has the base of an empty
+  store, and the save writes over it.
 
 Other cases:
 

@@ -135,7 +135,10 @@ export function indexedStore(factory) {
               end({conflict: stored, stamp})
               return
             }
-            if (backup && stored !== null) store.put(stored, BACKUP)
+            // A text with no stamp has the base of an empty store. When the
+            // read at the start failed, the LiveView does not know it. So
+            // the hook always keeps a copy of it.
+            if (stored !== null && (backup || stamp === "")) store.put(stored, BACKUP)
             store.put(text, KEY)
             notify()
           }
