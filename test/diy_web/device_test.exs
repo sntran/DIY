@@ -553,8 +553,13 @@ defmodule DIYWeb.DeviceTest do
     name = frequency([{3, :edit}, {4, :hook}, {4, :view}, {2, :refuse}, {1, :full}, {1, :clear}])
     texts = [nil, "not a build", door("planning")]
 
-    check all(text <- member_of(texts), steps <- list_of(name, max_length: 40), max_runs: 100) do
-      for name <- steps, reduce: device_with(text, conn) do
+    check all(
+            text <- member_of(texts),
+            start <- member_of([[], [:refuse, :view, :edit]]),
+            steps <- list_of(name, max_length: 40),
+            max_runs: 100
+          ) do
+      for name <- start ++ steps, reduce: device_with(text, conn) do
         state ->
           state = step({0, name}, state, conn)
           view = state.tabs[0].view
