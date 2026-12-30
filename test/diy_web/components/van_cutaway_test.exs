@@ -86,6 +86,21 @@ defmodule DIYWeb.VanCutawayTest do
     assert Enum.any?(floor.objects, &(&1.kind == :item and &1.id =~ seat))
   end
 
+  test "a swivel seat takes the place of the seat that it is on" do
+    {build, van} = van("transit_148_passenger")
+    cab = Build.zone(build, van, :cab)
+    {:ok, build, seat} = Build.add_item(build, cab.id, "swivel_seat")
+
+    # The passenger is on the side of x = 0, and the driver on the other side.
+    for {x, gone, stays} <- [{0, "passenger", "driver"}, {200, "driver", "passenger"}] do
+      {:ok, build} = Build.place_item(build, seat, cab.id, %{x: x, y: 0})
+      [floor, _roof] = view(build, van).levels
+      ids = Enum.map(floor.objects, & &1.id)
+      refute "van-seat-#{gone}" in ids
+      assert "van-seat-#{stays}" in ids
+    end
+  end
+
   test "the engine bay is open in front of the dash, and the lid of the hood is up" do
     m = 0.0254
 
