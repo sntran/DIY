@@ -435,12 +435,16 @@ defmodule DIYWeb.DeviceTest do
   end
 
   # The page took the build of a different tab, and told nothing. The change of
-  # the user is not on the device: the error tells it.
+  # the user is not on the device: the error tells it. A conflict before the
+  # change of the user does not stop this message.
   test "an error of a save before a build of a different tab only shows", %{conn: conn} do
     view = open(conn, empty())
     edit(view)
     %{epoch: epoch} = save(view)
-    other = Build.change(door("planning"), & &1)
+    render_hook(view, "device:conflict", Map.put(stored(door("planning")), "epoch", epoch))
+    edit(view)
+    %{epoch: epoch} = save(view)
+    other = "planning" |> door() |> Build.change(& &1) |> Build.change(& &1)
     render_hook(view, "device:changed", stored(other))
     before = device(view)
 

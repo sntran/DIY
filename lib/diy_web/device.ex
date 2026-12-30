@@ -178,8 +178,8 @@ defmodule DIYWeb.Device do
   # save comes from the same stored build, and has all the build. If the
   # store still has a text that the page cannot read, the next save keeps a
   # copy of it. For an error of an old epoch, only tell the user: the save
-  # was before a reconnect, or before a build of a different tab. After a
-  # conflict, the page told the user.
+  # was before a reconnect, or before a build of a different tab. An error of
+  # a save before a conflict changes nothing (`conflict` in the moduledoc).
   def handle_event(
         "device:error",
         %{"error" => error, "stamp" => stamp, "epoch" => epoch},
